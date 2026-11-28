@@ -1787,11 +1787,13 @@
   // share of available points they've earned on that region's questions.
   const REGIONS = ["U.S.", "Europe", "Asia", "Africa & Middle East", "Latin America", "Canada, Mexico & Caribbean", "Oceania & oceans"];
   const REGION_MIN_Q = 10;
+  const REGION_ACTIVE_DAYS = 10; // drop anyone who hasn't played in this many days
   let region = REGIONS[0];
   function regionBoard(reg) {
-    const seen = new Set(), by = {};
+    const seen = new Set(), by = {}, last = {};
     mergedHistory().rows.forEach((r) => {
       const k = r.player + "|" + r.date;
+      if (!last[r.player] || r.date > last[r.player]) last[r.player] = r.date;
       if (seen.has(k) || !Array.isArray(r.scores)) return;
       seen.add(k);
       const qs = QUESTIONS[daysBetween(START, r.date)];
@@ -1802,7 +1804,8 @@
         p.pts += r.scores[i]; p.max += MAX_PTS[i]; p.n++;
       });
     });
-    return Object.keys(by).filter((n) => by[n].n >= REGION_MIN_Q)
+    const cutoff = addDays(todayCentral(), -(REGION_ACTIVE_DAYS - 1));
+    return Object.keys(by).filter((n) => by[n].n >= REGION_MIN_Q && last[n] >= cutoff)
       .map((n) => { const pct = Math.round(1000 * by[n].pts / by[n].max) / 10; return [n, pct.toFixed(1) + "%", by[n].n + " questions", pct]; })
       .sort((a, b) => b[3] - a[3]);
   }
@@ -1845,7 +1848,7 @@
         return;
       }
       rows = regionBoard(region);
-      note = "% of points earned on " + region + " questions, all time · " + REGION_MIN_Q + "+ questions";
+      note = "% of points earned on " + region + " questions, all time · " + REGION_MIN_Q + "+ questions and played in the last " + REGION_ACTIVE_DAYS + " days";
     }
     if (!rows.length) { ul.innerHTML = '<li class="muted">' + (tab === "region" ? "No one has answered " + REGION_MIN_Q + " of these yet." : "No scores yet.") + '</li>'; $("boardNote").textContent = note; $("boardMore").hidden = true; return; }
     // Ties share a place (1, 2, 2, 4 …).
