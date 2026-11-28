@@ -1787,6 +1787,9 @@
   // share of available points they've earned on that region's questions.
   const REGIONS = ["U.S.", "Europe", "Asia", "Africa & Middle East", "Latin America", "Canada, Mexico & Caribbean", "Oceania & oceans"];
   const REGION_MIN_Q = 10;
+  // Regions with few questions get a lower bar so the board isn't empty.
+  const REGION_MIN_OVERRIDE = { "Oceania & oceans": 5 };
+  const regionMin = (reg) => REGION_MIN_OVERRIDE[reg] || REGION_MIN_Q;
   const REGION_ACTIVE_DAYS = 10; // drop anyone who hasn't played in this many days
   let region = REGIONS[0];
   function regionBoard(reg) {
@@ -1805,7 +1808,7 @@
       });
     });
     const cutoff = addDays(todayCentral(), -(REGION_ACTIVE_DAYS - 1));
-    return Object.keys(by).filter((n) => by[n].n >= REGION_MIN_Q && last[n] >= cutoff)
+    return Object.keys(by).filter((n) => by[n].n >= regionMin(reg) && last[n] >= cutoff)
       .map((n) => { const pct = Math.round(1000 * by[n].pts / by[n].max) / 10; return [n, pct.toFixed(1) + "%", by[n].n + " questions", pct]; })
       .sort((a, b) => b[3] - a[3]);
   }
@@ -1848,9 +1851,9 @@
         return;
       }
       rows = regionBoard(region);
-      note = "% of points earned on " + region + " questions, all time · " + REGION_MIN_Q + "+ questions and played in the last " + REGION_ACTIVE_DAYS + " days";
+      note = "% of points earned on " + region + " questions, all time · " + regionMin(region) + "+ questions and played in the last " + REGION_ACTIVE_DAYS + " days";
     }
-    if (!rows.length) { ul.innerHTML = '<li class="muted">' + (tab === "region" ? "No one has answered " + REGION_MIN_Q + " of these yet." : "No scores yet.") + '</li>'; $("boardNote").textContent = note; $("boardMore").hidden = true; return; }
+    if (!rows.length) { ul.innerHTML = '<li class="muted">' + (tab === "region" ? "No one has answered " + regionMin(region) + " of these yet." : "No scores yet.") + '</li>'; $("boardNote").textContent = note; $("boardMore").hidden = true; return; }
     // Ties share a place (1, 2, 2, 4 …).
     const ranks = []; rows.forEach((r, i) => { ranks.push(i > 0 && r[3] === rows[i - 1][3] ? ranks[i - 1] : i + 1); });
     const addRow = (r, rank) => {
@@ -1882,7 +1885,7 @@
         ? " · Play " + (AVG_MIN_GAMES - (meAvg ? meAvg.games : 0)) + " more " + ((AVG_MIN_GAMES - (meAvg ? meAvg.games : 0)) === 1 ? "game" : "games") + " to join"
         : " · Play today to get back on";
     }
-    if (mine < 0 && tab === "region") you = " · Answer " + REGION_MIN_Q + " " + region + " questions to join";
+    if (mine < 0 && tab === "region") you = " · Answer " + regionMin(region) + " " + region + " questions to join";
     $("boardNote").textContent = note + " · " + count + you;
     const more = $("boardMore");
     more.hidden = rows.length <= TOP_N;
