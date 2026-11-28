@@ -1782,6 +1782,43 @@
     catch (e) { $("boardList").innerHTML = '<li class="muted">Couldn\'t load the leaderboard.</li>'; }
   }
   const TOP_N = 10;
+  // ---------- Region leaderboards ----------
+  // Each question in questions.json carries a "region"; players are ranked by the
+  // share of available points they've earned on that region's questions.
+  const REGIONS = ["U.S.", "Europe", "Asia", "Africa & Middle East", "Latin America", "Canada, Mexico & Caribbean", "Oceania & oceans"];
+  const REGION_MIN_Q = 10;
+  let region = REGIONS[0];
+  function regionBoard(reg) {
+    const seen = new Set(), by = {};
+    mergedHistory().rows.forEach((r) => {
+      const k = r.player + "|" + r.date;
+      if (seen.has(k) || !Array.isArray(r.scores)) return;
+      seen.add(k);
+      const qs = QUESTIONS[daysBetween(START, r.date)];
+      if (!qs) return;
+      qs.forEach((q, i) => {
+        if (q.region !== reg || typeof r.scores[i] !== "number") return;
+        const p = by[r.player] || (by[r.player] = { pts: 0, max: 0, n: 0 });
+        p.pts += r.scores[i]; p.max += MAX_PTS[i]; p.n++;
+      });
+    });
+    return Object.keys(by).filter((n) => by[n].n >= REGION_MIN_Q)
+      .map((n) => { const pct = Math.round(1000 * by[n].pts / by[n].max) / 10; return [n, pct.toFixed(1) + "%", by[n].n + " questions", pct]; })
+      .sort((a, b) => b[3] - a[3]);
+  }
+  function renderRegionPick() {
+    const box = $("regionPick");
+    if (!box) return;
+    box.hidden = tab !== "region";
+    if (box.childElementCount) { box.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.region === region)); return; }
+    REGIONS.forEach((reg) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = reg; b.dataset.region = reg;
+      b.classList.toggle("on", reg === region);
+      b.onclick = () => { region = reg; showAll = false; renderRegionPick(); renderBoard(); };
+      box.appendChild(b);
+    });
+  }
   const AVG_MIN_GAMES = 5;
   let showAll = false;
   function renderBoard() {
@@ -1801,7 +1838,16 @@
       note = "Average daily score, all time · " + AVG_MIN_GAMES + "+ games and played this week";
     }
     if (tab === "streak") { rows = board.streak.map((r) => [r.name, r.streak + (r.streak === 1 ? " day" : " days"), "", r.streak]); note = "Days played in a row"; }
-    if (!rows.length) { ul.innerHTML = '<li class="muted">No scores yet.</li>'; $("boardNote").textContent = note; return; }
+    if (tab === "region") {
+      if (!histReady) {
+        ul.innerHTML = '<li class="muted">Loading…</li>';
+        loadHistory().then((ok) => { if (tab === "region") { if (ok) renderBoard(); else ul.innerHTML = '<li class="muted">Couldn\'t load the region board.</li>'; } });
+        return;
+      }
+      rows = regionBoard(region);
+      note = "% of points earned on " + region + " questions, all time · " + REGION_MIN_Q + "+ questions";
+    }
+    if (!rows.length) { ul.innerHTML = '<li class="muted">' + (tab === "region" ? "No one has answered " + REGION_MIN_Q + " of these yet." : "No scores yet.") + '</li>'; $("boardNote").textContent = note; $("boardMore").hidden = true; return; }
     // Ties share a place (1, 2, 2, 4 …).
     const ranks = []; rows.forEach((r, i) => { ranks.push(i > 0 && r[3] === rows[i - 1][3] ? ranks[i - 1] : i + 1); });
     const addRow = (r, rank) => {
@@ -1833,6 +1879,7 @@
         ? " · Play " + (AVG_MIN_GAMES - (meAvg ? meAvg.games : 0)) + " more " + ((AVG_MIN_GAMES - (meAvg ? meAvg.games : 0)) === 1 ? "game" : "games") + " to join"
         : " · Play today to get back on";
     }
+    if (mine < 0 && tab === "region") you = " · Answer " + REGION_MIN_Q + " " + region + " questions to join";
     $("boardNote").textContent = note + " · " + count + you;
     const more = $("boardMore");
     more.hidden = rows.length <= TOP_N;
@@ -1844,6 +1891,7 @@
     b.onclick = () => {
       tab = b.dataset.tab;
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
+      renderRegionPick();
       renderBoard();
     };
   });
