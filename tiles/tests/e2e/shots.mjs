@@ -15,6 +15,7 @@ for (const d of ['iPhone SE', 'iPhone 13', 'iPad (gen 7)', 'iPad (gen 7) landsca
   const page = await ctx.newPage();
   await page.goto('http://localhost:8794/tiles/?nosw=1&autoplay=1');
   await page.locator('[data-a="play"]').click();
+  await page.locator('.player-tile').first().click();
   await page.locator('.song-card').first().click();
   await page.locator('.btn.diff.hard').click();
   await page.waitForSelector('canvas.playfield');
