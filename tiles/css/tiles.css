@@ -316,3 +316,21 @@ body.playing #scene { display: none; }
 .medal { width: 130px; height: auto; filter: drop-shadow(0 0 22px rgba(255, 210, 63, 0.55)); animation: medal .7s cubic-bezier(.2,1.6,.4,1) backwards .2s; }
 @keyframes medal { from { transform: translateY(-60px) scale(0.3) rotate(-25deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .logo-img, .medal { animation: none; } }
+
+/* players */
+.avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #1b0830; font-weight: 900; font-size: 1rem; box-shadow: 0 0 12px var(--c); flex: none; }
+.avatar.small { width: 26px; height: 26px; font-size: 0.9rem; }
+.avatar.big { width: 64px; height: 64px; font-size: 2rem; }
+.player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.player-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border-radius: 20px; border: 2px solid var(--edge); background: var(--glass); min-height: 150px; justify-content: center; }
+.player-tile.on { border-color: #fff; box-shadow: 0 0 22px rgba(255,255,255,0.3); }
+.player-tile:active { transform: scale(0.96); }
+.player-tile.add { border-style: dashed; color: var(--muted); }
+.player-tile.add .ico { width: 44px; height: 44px; }
+.pt-name { font-weight: 800; font-size: 1.15rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-stars { display: inline-flex; align-items: center; gap: 4px; color: #ffd23f; font-weight: 800; }
+.pt-stars .ico { width: 18px; height: 18px; }
+.color-row { display: flex; justify-content: center; gap: 12px; }
+.color-dot { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.color-dot.on { border-color: #fff; transform: scale(1.12); }
+.pname { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; }

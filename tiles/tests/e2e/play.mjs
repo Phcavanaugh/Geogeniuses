@@ -41,7 +41,15 @@ try {
   ok('home screen loads');
 
   await page.locator('[data-a="play"]').tap();
+  await page.waitForSelector('.player-tile.add');
+  await shot(page, '01b-who');
+  await page.locator('.player-tile.add').tap();
+  await page.fill('#np-name', 'Ava');
+  await page.locator('.color-dot').nth(3).tap();
+  await page.locator('#np-ok').tap();
   await page.waitForSelector('.song-card');
+  if (!(await page.locator('.player-chip').innerText()).includes('Ava')) fail('new player not selected: ' + await page.locator('.player-chip').innerText());
+  ok('Play asks "Who\'s playing?"; a kid can add themselves with a name and color');
   const titles = await page.locator('.song-title').allTextContents();
   if (titles[0] !== 'Starlight Skip' || titles.length !== 6 || titles.some(t => /Riptide|BATID|Tipsy/.test(t))) fail('kids should only see finished songs, saw ' + titles);
   if (await page.locator('a[href^="http"]').count()) fail('external link on a kid screen');
@@ -109,7 +117,20 @@ try {
 
   await page.locator('[data-a="songs"]').tap();
   await page.waitForSelector('.song-card');
-  if (!QUICK) { await page.waitForSelector('.song-card .stars .on'); ok('best score saved and shown as stars on the song list'); }
+  if (!QUICK) {
+    await page.waitForSelector('.song-card .stars .on'); ok('best score saved and shown as stars on the song list');
+    // a second kid has their own, empty scores; switching back shows Ava's again
+    await page.locator('.player-chip').tap();
+    await page.locator('.player-tile.add').tap(); await page.fill('#np-name', 'Ben'); await page.locator('#np-ok').tap();
+    await page.waitForSelector('.song-card');
+    if (await page.locator('.song-card').first().locator('.stars .on').count()) fail('new player should start with no stars');
+    await page.locator('.player-chip').tap();
+    await page.waitForSelector('.player-tile');
+    await shot(page, '05b-players');
+    await page.locator('.player-tile', { hasText: 'Ava' }).tap();
+    await page.waitForSelector('.song-card .stars .on');
+    ok('each kid keeps their own scores: Ben starts at zero, Ava still has her stars');
+  }
   await page.locator('[data-a="home"]').tap();
 
   // ---- parent gate

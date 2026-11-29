@@ -43,7 +43,7 @@ function home() {
     <div class="home">
       <h1 class="logo"><img class="logo-img" src="art/logo.webp" alt="Tile Tumble" width="1000" height="428"></h1>
       <button class="btn huge primary" data-a="play">${icon('play')} Play</button>
-      <button class="player-chip" data-a="players">${icon('user')} <span>${esc(p.name)}</span></button>
+      <button class="player-chip" data-a="players">${avatar(p)} <span>${esc(p.name)}</span></button>
       <div class="home-foot">
         <button class="grownup" data-hold="parent" aria-label="Grown-ups: press and hold">
           <span class="hold-ring"></span>${icon('gear')}<span>Grown-ups</span></button>
@@ -58,7 +58,7 @@ async function songsScreen() {
     <header class="topbar">
       <button class="icon-btn" data-a="home" aria-label="Back">${icon('back')}</button>
       <h2>Pick a song</h2>
-      <button class="player-chip small" data-a="players">${icon('user')} <span>${esc(p.name)}</span></button>
+      <button class="player-chip small" data-a="players">${avatar(p, 'small')} <span>${esc(p.name)}</span></button>
     </header>
     <div class="song-list">
       ${list.length ? list.map((s, i) => {
@@ -153,7 +153,7 @@ function results(song, diff, relaxed, r, real) {
       ${r.stars ? `<img class="medal" src="art/medal-${['', 'bronze', 'silver', 'gold'][r.stars]}.webp" alt="${['', 'Bronze', 'Silver', 'Gold'][r.stars]} medal">` : ''}
       ${stars(r.stars, 3, 'big pop')}
       <div class="score-big">${r.score.toLocaleString()}</div>
-      ${best ? '<div class="badge">New best!</div>' : ''}
+      ${best ? `<div class="badge">New best for ${esc(p.name)}!</div>` : ''}
       ${r.fullCombo ? '<div class="badge gold">Full combo!</div>' : ''}
       <div class="tally">
         <span><b>${c.perfect}</b> Perfect</span><span><b>${c.great}</b> Great</span><span><b>${c.good}</b> Good</span><span><b>${c.miss}</b> Miss</span>
@@ -187,14 +187,64 @@ function confetti(count) {
   requestAnimationFrame(step);
 }
 
-async function players() {
+const AVATAR_COLORS = ['#ff4f9a', '#ffb627', '#1fe0bf', '#4f8cff', '#a66bff', '#ff7a45'];
+function avatar(p, size = '') {
+  const c = AVATAR_COLORS[(p.color ?? 0) % AVATAR_COLORS.length];
+  return `<span class="avatar ${size}" style="--c:${c}">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+}
+function totalStars(pid) {
+  let n = 0;
+  for (const s of S.catalog) for (const d of ['easy', 'hard']) n += store.getBest(pid, s.id, d)?.stars || 0;
+  return n;
+}
+
+// "Who's playing?" Kids pick themselves (or add themselves); every player has their own scores
+// and settings on this device. Deleting players stays in the Grown-ups area.
+async function players({ thenSongs = false } = {}) {
   const prof = store.getProfiles();
   const v = await sheet(`
-    <h2>Who is playing?</h2>
-    <div class="player-list">${prof.list.map((p, i) => `<button class="btn big player ${p.id === prof.current ? 'on' : ''}" data-v="${esc(p.id)}" style="--accent:${LANE_COLORS[i % 4]}">${icon('user')} ${esc(p.name)}</button>`).join('')}</div>
-    <p class="muted small">Grown-ups can add players in the Grown-ups area.</p>`);
-  if (v) { prof.current = v; store.saveProfiles(prof); }
-  if (app.className === 'screen-songs') songsScreen(); else home();
+    <h2>Who's playing?</h2>
+    <div class="player-grid">${prof.list.map(p => `<button class="player-tile ${p.id === prof.current ? 'on' : ''}" data-v="${esc(p.id)}">
+      ${avatar(p, 'big')}<span class="pt-name">${esc(p.name)}</span><span class="pt-stars">${icon('star')} ${totalStars(p.id)}</span></button>`).join('')}
+      <button class="player-tile add" data-v="__add">${icon('plus')}<span class="pt-name">New player</span></button>
+    </div>`);
+  if (v === '__add') return addPlayer({ thenSongs });
+  if (v) { prof.current = v; store.saveProfiles(prof); S.chosePlayer = true; click(); }
+  if (!v && thenSongs && !S.chosePlayer) return home();
+  if (thenSongs || app.className === 'screen-songs') songsScreen(); else home();
+}
+
+async function addPlayer({ thenSongs = false } = {}) {
+  const prof = store.getProfiles();
+  let color = prof.list.length % AVATAR_COLORS.length;
+  const v = await sheet(`
+    <h2>New player</h2>
+    <input class="input big" id="np-name" maxlength="14" placeholder="Your name" autocomplete="off" autocapitalize="words">
+    <div class="color-row">${AVATAR_COLORS.map((c, i) => `<button class="color-dot ${i === color ? 'on' : ''}" data-color="${i}" data-v="" data-keep="1" style="--c:${c}" aria-label="Color ${i + 1}"></button>`).join('')}</div>
+    <div class="row"><button class="btn ghost" data-v="">Back</button><button class="btn primary" data-v="ok" id="np-ok">Let's go!</button></div>`, {
+    onOpen: (m, done) => {
+      const i = m.querySelector('#np-name'); setTimeout(() => i.focus(), 60);
+      i.oninput = () => { S._np = i.value; };
+      i.onkeydown = e => { if (e.key === 'Enter') done('ok'); };
+      S._np = '';
+      m.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => {
+        color = +b.dataset.color; m.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x === b));
+      }));
+    },
+  });
+  const name = (S._np || '').trim();
+  if (v === 'ok' && name) {
+    if (prof.list.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast(`There's already a ${name}. Pick a different name.`); return addPlayer({ thenSongs }); }
+    const id = 'p' + Date.now().toString(36);
+    // The very first real player takes over the unused default "Player 1".
+    const def = prof.list.length === 1 && prof.list[0].name === 'Player 1' && !totalStars(prof.list[0].id) ? prof.list[0] : null;
+    if (def) { def.name = name; def.color = color; }
+    else prof.list.push({ id, name, color, relaxed: true });
+    prof.current = def ? def.id : id; store.saveProfiles(prof); S.chosePlayer = true;
+    click('win');
+    return thenSongs ? songsScreen() : (app.className === 'screen-songs' ? songsScreen() : home());
+  }
+  return players({ thenSongs });
 }
 
 // ---------------------------------------------------------------- parent gate
@@ -268,7 +318,7 @@ function parentTab(tab) {
     const prof = store.getProfiles();
     return `<div class="plist">${prof.list.map((p, i) => `
       <div class="pcard row between" data-pid="${esc(p.id)}">
-        <span class="pname" style="--accent:${LANE_COLORS[i % 4]}">${icon('user')} ${esc(p.name)}</span>
+        <span class="pname">${avatar(p, 'small')} ${esc(p.name)} <small class="muted">${totalStars(p.id)} stars</small></span>
         <span class="row"><label class="switch-row compact"><small>Relaxed</small><input type="checkbox" class="switch" data-relaxed="${esc(p.id)}" ${p.relaxed !== false ? 'checked' : ''}></label>
         <button class="btn small" data-pl="rename">Rename</button>
         <button class="btn small ghost" data-pl="clear">Clear scores</button>
@@ -399,7 +449,7 @@ async function playerAction(act, pid) {
       { onOpen: m => { const i = m.querySelector('#pn'); i.oninput = () => { S._pn = i.value; }; S._pn = val; setTimeout(() => i.focus(), 50); } });
     return v === 'ok' ? (S._pn || '').trim() : null;
   };
-  if (act === 'add') { const n = await ask('New player'); if (n) { const id = 'p' + Date.now().toString(36); prof.list.push({ id, name: n, relaxed: true }); store.saveProfiles(prof); } }
+  if (act === 'add') { const n = await ask('New player'); if (n) { const id = 'p' + Date.now().toString(36); prof.list.push({ id, name: n, color: prof.list.length % AVATAR_COLORS.length, relaxed: true }); store.saveProfiles(prof); } }
   else if (act === 'rename') { const n = await ask('Rename player', p.name); if (n) { p.name = n; store.saveProfiles(prof); } }
   else if (act === 'clear') { if ((await sheet(`<h2>Clear ${esc(p.name)}'s scores?</h2><div class="row"><button class="btn ghost" data-v="">Cancel</button><button class="btn primary danger" data-v="ok">Clear</button></div>`)) === 'ok') store.clearScoresFor(pid); }
   else if (act === 'delete') {
@@ -496,7 +546,13 @@ app.addEventListener('click', async e => {
   if (!b) return;
   const a = b.dataset.a;
   unlock();
-  if (a === 'play') { click(); S.catalog = await loadCatalog(); songsScreen(); }
+  if (a === 'play') {
+    click(); S.catalog = await loadCatalog();
+    const prof = store.getProfiles();
+    const onlyDefault = prof.list.length === 1 && prof.list[0].name === 'Player 1';
+    if (!S.chosePlayer && (prof.list.length > 1 || onlyDefault)) players({ thenSongs: true });
+    else songsScreen();
+  }
   else if (a === 'home') { click('back'); home(); }
   else if (a === 'songs') { click('back'); S.catalog = await loadCatalog(); songsScreen(); }
   else if (a === 'song') { click(); chooseDiff(S.catalog.find(s => s.id === b.dataset.id)); }

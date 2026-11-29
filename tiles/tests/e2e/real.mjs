@@ -16,6 +16,7 @@ const check = (cond, msg) => { console.log(`  ${cond ? '✓' : '✗'} ${msg}`); 
 try {
   await page.goto('http://localhost:8796/tiles/?nosw=1');
   await page.locator('[data-a="play"]').tap();
+  await page.locator('.player-tile').first().tap();
   await page.locator('.song-card').first().tap();
   await page.locator('[data-mode="real"]').tap();
   check(await page.locator('[data-mode="real"].on').count() === 1, 'Real mode can be picked on the song screen');
