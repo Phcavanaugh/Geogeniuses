@@ -5,8 +5,8 @@
 //              While paused, a pad tap adds a tile at the line.
 // Changes save on this device automatically. Export writes the chart file for the website.
 import { LANE_COLORS } from './game.js';
-import { normalizeChart, normalizeNotes, snapTime, snapStep, upsertNote, easyFromHard, validateNotes, chartStats, formatTime, DIFFS, MIN_HOLD } from './chart.js';
-import { analyzeAudio, draftChart } from './beats.js';
+import { normalizeChart, normalizeNotes, snapTime, snapStep, upsertNote, easyFromHard, validateNotes, chartStats, formatTime, DIFFS, DIFF_NAMES, MIN_HOLD } from './chart.js';
+import { analyzeAudio, draftChart, extremeFromAnalysis } from './beats.js';
 import * as store from './store.js';
 import { icon, esc, toast, sheet, pickFile, saveFile } from './ui.js';
 
@@ -61,7 +61,7 @@ export class Editor {
     el.innerHTML = `
       <header class="ed-top">
         <button class="icon-btn" data-e="exit" aria-label="Back">${icon('back')}</button>
-        <div class="seg">${DIFFS.map(d => `<button class="seg-btn" data-diff="${d}">${d === 'easy' ? 'Easy' : 'Hard'}</button>`).join('')}</div>
+        <div class="seg">${DIFFS.map(d => `<button class="seg-btn" data-diff="${d}">${DIFF_NAMES[d]}</button>`).join('')}</div>
         <button class="icon-btn" data-e="undo" aria-label="Undo">${icon('undo')}</button>
         <button class="icon-btn" data-e="redo" aria-label="Redo">${icon('redo')}</button>
         <button class="icon-btn" data-e="more" aria-label="More">${icon('more')}</button>
@@ -461,24 +461,26 @@ export class Editor {
     if (this.engine.playing) this.togglePlay();
     const c = this.chart;
     const v = await sheet(`
-      <h2>${esc(this.song.title)} · ${this.diff === 'easy' ? 'Easy' : 'Hard'}</h2>
+      <h2>${esc(this.song.title)} · ${DIFF_NAMES[this.diff]}</h2>
       <div class="menu">
         <button class="btn" data-v="playtest-start">${icon('play')} Playtest from the start</button>
         <button class="btn" data-v="draft">${icon('wave')} Auto draft from the audio</button>
         ${this.diff === 'easy' ? `<button class="btn" data-v="easy">Make Easy from Hard</button>` : ''}
+        ${this.diff === 'extreme' ? `<button class="btn" data-v="extreme">Make Extreme from Hard + the audio</button>` : ''}
         <button class="btn" data-v="grid">Beat grid${c.bpm ? ` (${c.bpm} BPM)` : ' (not set)'}</button>
         <button class="btn" data-v="clap">${this.clap ? 'Turn clap track off' : 'Turn clap track on'}</button>
         <button class="btn" data-v="reviewed">${c.status === 'reviewed' ? 'Mark as draft again' : 'Mark as reviewed'}</button>
         <button class="btn" data-v="publish">${c.published ? 'Hide from kids' : 'Kids can play'}</button>
         <button class="btn" data-v="export">${icon('share')} Export chart file</button>
         <button class="btn" data-v="import">${icon('file')} Import chart file</button>
-        <button class="btn ghost danger" data-v="clear">${icon('trash')} Clear all ${this.diff === 'easy' ? 'Easy' : 'Hard'} tiles</button>
+        <button class="btn ghost danger" data-v="clear">${icon('trash')} Clear all ${DIFF_NAMES[this.diff]} tiles</button>
       </div>
       <button class="btn ghost" data-v="">Close</button>`);
     if (!v) return;
     if (v === 'playtest-start') return this.playtest(true);
     if (v === 'draft') return this.autoDraft();
     if (v === 'easy') return this.makeEasy();
+    if (v === 'extreme') return this.makeExtreme();
     if (v === 'grid') return this.gridSheet();
     if (v === 'clap') { this.clap = !this.clap; return toast(this.clap ? 'Clap track on' : 'Clap track off'); }
     if (v === 'reviewed') {
@@ -494,7 +496,7 @@ export class Editor {
     }
     if (v === 'export') { this.save(); const r = await saveFile(`${this.song.id}.chart.json`, JSON.stringify(c, null, 1) + '\n'); if (r === 'downloaded') toast('Chart file saved to Downloads'); return; }
     if (v === 'import') return this.importChart();
-    if (v === 'clear') { if ((await sheet(`<h2>Clear all ${this.diff === 'easy' ? 'Easy' : 'Hard'} tiles?</h2><p>You can undo this.</p><div class="row"><button class="btn ghost" data-v="">Cancel</button><button class="btn primary danger" data-v="ok">Clear</button></div>`)) === 'ok') { this.pushUndo(); this.notes = []; this.sel = null; this.changed(); } }
+    if (v === 'clear') { if ((await sheet(`<h2>Clear all ${DIFF_NAMES[this.diff]} tiles?</h2><p>You can undo this.</p><div class="row"><button class="btn ghost" data-v="">Cancel</button><button class="btn primary danger" data-v="ok">Clear</button></div>`)) === 'ok') { this.pushUndo(); this.notes = []; this.sel = null; this.changed(); } }
   }
 
   makeEasy() {
@@ -504,6 +506,16 @@ export class Editor {
     this.chart.difficulties.easy.notes = easyFromHard(hard, { bpm: this.chart.bpm, beatOffset: this.chart.beatOffset });
     this.diff = 'easy'; this.sel = null; this.changed();
     toast(`Easy chart made from Hard: ${this.notes.length} tiles. Play it through and tidy it.`, 4000);
+  }
+
+  async makeExtreme() {
+    const hard = this.chart.difficulties.hard.notes;
+    if (!hard.length) return toast('Make the Hard chart first');
+    let an; try { an = await this.analyze(); } catch { return toast('Could not analyze this audio.'); }
+    this.pushUndo();
+    this.chart.difficulties.extreme.notes = extremeFromAnalysis(hard, an);
+    this.diff = 'extreme'; this.sel = null; this.changed();
+    toast(`Extreme made: ${this.notes.length} tiles (Hard plus extra sounds from the audio). Play it through and tidy it.`, 4500);
   }
 
   async analyze() {
@@ -533,15 +545,16 @@ export class Editor {
     let an;
     try { an = await this.analyze(); } catch { return toast('Could not analyze this audio.'); }
     if (v === 'grid') { if (!an.bpm) return toast('No steady beat found'); this.pushUndo(); this.chart.bpm = an.bpm; this.chart.beatOffset = an.beatOffset; this.snap = 2; this.changed(); return toast(`Beat grid set: ${an.bpm} BPM. Check it lines up with the music.`, 4000); }
-    const { hard, easy, report } = draftChart(an, { duration: this.duration });
+    const { hard, easy, extreme, report } = draftChart(an, { duration: this.duration });
     this.pushUndo();
     this.chart.difficulties.hard.notes = hard;
     this.chart.difficulties.easy.notes = easy;
+    this.chart.difficulties.extreme.notes = extreme;
     if (report.snapped) { this.chart.bpm = report.bpm; this.chart.beatOffset = report.beatOffset; this.snap = 2; }
     this.chart.status = 'draft'; this.chart.published = false;
     this.sel = null; this.changed();
     await sheet(`<h2>Draft made</h2>
-      <p>Hard: <b>${report.hardCount}</b> tiles. Easy: <b>${report.easyCount}</b> tiles.</p>
+      <p>Easy: <b>${report.easyCount}</b> tiles. Hard: <b>${report.hardCount}</b>. Extreme: <b>${report.extremeCount}</b>.</p>
       <p>Tempo guess: <b>${report.bpm ?? 'none'}</b> BPM. ${Math.round(report.gridFit * 100)}% of the strong sounds line up with that beat${report.snapped ? ', so tiles were snapped to it.' : '. That is low, so tiles were not snapped. The song may change speed, or the guess may be wrong.'}</p>
       <p class="warn-text">This is not a finished chart. It is hidden from kids until you review it and turn on Kids can play.</p>
       <button class="btn primary" data-v="ok">OK</button>`);

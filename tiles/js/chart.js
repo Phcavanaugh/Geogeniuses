@@ -17,7 +17,8 @@
 
 export const LANES = 4;
 export const FORMAT = 'tile-tumble-chart';
-export const DIFFS = ['easy', 'hard'];
+export const DIFFS = ['easy', 'hard', 'extreme'];
+export const DIFF_NAMES = { easy: 'Easy', hard: 'Hard', extreme: 'Extreme' };
 export const CHORD_EPS = 0.02;       // notes this close in time count as "together"
 export const MIN_HOLD = 0.1;
 
@@ -31,7 +32,7 @@ export function emptyChart(meta = {}) {
     bpm: null, beatOffset: 0,
     status: 'draft', published: false,
     updated: new Date().toISOString(),
-    difficulties: { easy: { notes: [] }, hard: { notes: [] } },
+    difficulties: { easy: { notes: [] }, hard: { notes: [] }, extreme: { notes: [] } },
   };
 }
 
@@ -178,6 +179,32 @@ export function easyFromHard(hard, { bpm = null, beatOffset = 0, minGap } = {}) 
     }
   }
   return normalizeNotes(kept);
+}
+
+// Builds an Extreme chart: the Hard chart plus real accompaniment notes (bass, arpeggios) from
+// the song, placed on the other side of the track from the tune so both hands stay busy.
+// accomp: [{ t, midi }]. Never more than two notes at once; nothing lands inside a hold.
+export function extremeFromParts(hard, accomp, { minLaneGap = 0.13 } = {}) {
+  const notes = normalizeNotes(hard).map(n => ({ ...n }));
+  const lows = [...accomp].sort((a, b) => a.t - b.t);
+  const pitches = lows.map(a => a.midi).sort((a, b) => a - b);
+  const mid = pitches[Math.floor(pitches.length / 2)] ?? 48;
+  const busy = (lane, t, d = 0) => notes.some(n => n.lane === lane && (
+    Math.abs(n.t - t) < minLaneGap || (n.d > 0 && t > n.t - 0.05 && t < n.t + n.d + 0.12) || (d > 0 && n.t > t && n.t < t + d + 0.12)));
+  const countAt = t => notes.filter(n => Math.abs(n.t - t) <= CHORD_EPS).length;
+  let flip = 0;
+  for (const a of lows) {
+    if (countAt(a.t) >= 2) continue;
+    const near = notes.filter(n => Math.abs(n.t - a.t) < 0.25).map(n => n.lane);
+    const melodyLeft = near.length ? near.reduce((x, y) => x + y, 0) / near.length < 1.5 : false;
+    const side = near.length ? (melodyLeft ? [2, 3] : [0, 1]) : (a.midi < mid ? [0, 1] : [2, 3]);
+    const order = flip++ % 2 ? [side[1], side[0]] : side;
+    const lane = order.find(l => !near.includes(l) && !busy(l, a.t));
+    if (lane === undefined) continue;
+    notes.push({ t: Math.round(a.t * 1000) / 1000, lane, d: 0 });
+    notes.sort((x, y) => x.t - y.t || x.lane - y.lane);
+  }
+  return normalizeNotes(notes);
 }
 
 // Insert/replace one note: removes notes in the same lane within `eps` seconds first.

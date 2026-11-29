@@ -4,6 +4,7 @@
 export const WINDOWS = {
   normal:  { perfect: 0.05, great: 0.09, good: 0.14 },
   relaxed: { perfect: 0.08, great: 0.13, good: 0.20 },
+  extreme: { perfect: 0.035, great: 0.065, good: 0.10 },
 };
 export const POINTS = { perfect: 300, great: 200, good: 100 };
 export const WEIGHT = { perfect: 1, great: 0.75, good: 0.45 };
@@ -13,10 +14,11 @@ const HOLD_POINTS_PER_SEC = 200;
 export function starsFor(acc) { return STAR_THRESHOLDS.filter(x => acc >= x - 1e-9).length; }
 
 export class Judge {
-  constructor(notes, { relaxed = false } = {}) {
-    this.relaxed = relaxed;
-    this.win = relaxed ? WINDOWS.relaxed : WINDOWS.normal;
-    this.holdGrace = relaxed ? 0.3 : 0.15;
+  constructor(notes, { relaxed = false, extreme = false } = {}) {
+    this.relaxed = relaxed && !extreme;
+    this.extreme = extreme;
+    this.win = extreme ? WINDOWS.extreme : this.relaxed ? WINDOWS.relaxed : WINDOWS.normal;
+    this.holdGrace = this.relaxed ? 0.3 : extreme ? 0.1 : 0.15;
     this.notes = notes.map((n, i) => ({ t: n.t, lane: n.lane, d: n.d || 0, i, state: 'pending', grade: null, dt: null, heldTo: null }));
     this.byLane = [[], [], [], []];
     for (const n of this.notes) this.byLane[n.lane].push(n);
@@ -103,7 +105,7 @@ export class Judge {
         n.state = 'missed'; n.grade = 'miss';
         this.counts.miss++;
         this.accN += n.d > 0 ? 2 : 1;
-        this._bad(0.08);
+        this._bad(this.extreme ? 0.1 : 0.08);
         events.push({ type: 'miss', note: n });
       }
     }

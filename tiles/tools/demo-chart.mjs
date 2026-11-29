@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { emptyChart, normalizeNotes, easyFromHard, validateNotes } from '../js/chart.js';
+import { emptyChart, normalizeNotes, easyFromHard, extremeFromParts, validateNotes } from '../js/chart.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const score = JSON.parse(readFileSync(join(here, 'demo-score.json'), 'utf8'));
@@ -29,7 +29,8 @@ chart.status = 'reviewed'; chart.published = true;
 chart.source = 'Generated from the song\'s own score (tools/make_demo.py), so timing is exact.';
 chart.difficulties.hard.notes = hardNotes;
 chart.difficulties.easy.notes = easyNotes;
-for (const d of ['easy', 'hard']) {
+chart.difficulties.extreme.notes = extremeFromParts(hardNotes, score.accomp || []);
+for (const d of ['easy', 'hard', 'extreme']) {
   const v = validateNotes(chart.difficulties[d].notes, { duration: score.duration });
   if (v.errors.length) { console.error(d, v.errors); process.exit(1); }
   console.log(`${d}: ${chart.difficulties[d].notes.length} notes, ${v.warnings.length} warnings`);

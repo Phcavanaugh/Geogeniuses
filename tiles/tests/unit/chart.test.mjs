@@ -66,3 +66,15 @@ test('every song on the site with a chart has its files and a valid, published c
     for (const d of ['easy', 'hard']) assert.equal(validateNotes(c.difficulties[d].notes, { duration: c.audio.duration }).errors.length, 0, `${s.id} ${d}`);
   }
 });
+
+test('extremeFromParts adds accompaniment notes without breaking the chart', async () => {
+  const { extremeFromParts } = await import('../../js/chart.js');
+  const hard = [{ t: 1, lane: 0, d: 0 }, { t: 2, lane: 1, d: 1 }, { t: 4, lane: 3, d: 0 }];
+  const acc = [1, 1.5, 2, 2.5, 3, 3.5, 4].map(t => ({ t, midi: 40 }));
+  const ex = extremeFromParts(hard, acc);
+  assert.ok(ex.length > hard.length);
+  for (const h of hard) assert.ok(ex.some(n => n.t === h.t && n.lane === h.lane), 'keeps every Hard note');
+  assert.equal(validateNotes(ex).errors.length, 0);
+  const at = t => ex.filter(n => Math.abs(n.t - t) < 0.02).length;
+  assert.ok(ex.every(n => at(n.t) <= 2), 'never more than two at once');
+});

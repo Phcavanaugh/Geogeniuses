@@ -109,6 +109,8 @@ def hat():
     n = n - np.convolve(n, np.ones(4) / 4, 'same')
     return n * np.exp(-t * 70)
 
+ACCOMP = []
+
 def main():
     notes, chords, bars = build_score()
     total = bars * 4 * BEAT + 2.5
@@ -127,6 +129,7 @@ def main():
         root = midi(CHORDS[ch][0]) - 12 if midi(CHORDS[ch][0]) >= 45 else midi(CHORDS[ch][0])
         for b in (0, 1.5, 2, 3):
             add(acc, st + b * BEAT, 0.28 * tone(hz(root), 0.45 * BEAT, 'bass'))
+            ACCOMP.append({'t': round((beat + b) * BEAT, 4), 'midi': root})
     last_drum_beat = (bars - 1) * 4
     for b in range(0, last_drum_beat + 1):
         st = b * BEAT
@@ -157,7 +160,7 @@ def main():
     mix = st[:, 0]
     first = next(i for i, v in enumerate(np.max(np.abs(st), 1)) if v > 0.01) / SR
     score = {'bpm': BPM, 'beat': BEAT, 'leadBars': LEAD_BARS, 'duration': round(len(mix) / SR, 3),
-             'firstSound': round(first, 4), 'notes': notes}
+             'firstSound': round(first, 4), 'notes': notes, 'accomp': ACCOMP}
     with open(os.path.join(HERE, 'demo-score.json'), 'w') as f:
         json.dump(score, f, indent=1)
     print(f"wrote songs/starlight-skip.mp3 ({total:.1f}s), {len(notes)} melody notes")

@@ -58,6 +58,7 @@ try {
 
   await page.locator('.song-card').first().tap();
   await page.waitForSelector('.btn.diff.hard');
+  if (!(await page.locator('.btn.diff.extreme').count())) fail('Extreme level missing');
   await shot(page, '03-difficulty');
   // Normal mode for a strict test.
   if (await page.locator('#relaxed').isChecked()) await page.locator('#relaxed').click();

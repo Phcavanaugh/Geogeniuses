@@ -133,6 +133,7 @@ def render(sid, s):
         st, du = T(b), T(b + l) - T(b)
         add(lead, st, piano(hz(m), du * 0.95, 0.9 + 0.1 * rng.random()))
     meter, style = s['meter'], s['style']
+    acc_ev = []  # accompaniment note starts (for the Extreme chart)
     for (b, l, n) in chords:
         if n == 'r': continue
         root, iv = CHORDS[n]; r = midi(root); notes = [r + i for i in iv]
@@ -140,20 +141,21 @@ def render(sid, s):
         if style == 'block':
             for k in range(int(l)):
                 for m in notes: add(back, T(b + k), piano(hz(m + 12), (T(b + k + 1) - T(b + k)) * 0.9, 0.35))
+                acc_ev.append((T(b + k), r))
             add(back, st, piano(hz(r - 12 if r >= 48 else r), T(b + l) - st, 0.5))
         elif style == 'alberti':
             pat = [notes[0], notes[2], notes[1], notes[2]]
             k = 0.0
             while k < l - 1e-9:
-                add(back, T(b + k), piano(hz(pat[int(k * 2) % 4]), (T(b + k + .5) - T(b + k)) * 1.6, 0.42)); k += 0.5
+                add(back, T(b + k), piano(hz(pat[int(k * 2) % 4]), (T(b + k + .5) - T(b + k)) * 1.6, 0.42)); acc_ev.append((T(b + k), pat[int(k * 2) % 4])); k += 0.5
             for m in notes[:3]: add(back, st, strings(hz(m + 12), T(b + l) - st, 0.6))
         elif style == 'arp16':  # Für Elise left hand: root, fifth, octave in the first half of the bar
-            for k, m in enumerate([r, r + 7, r + 12]): add(back, T(b + k * .5), piano(hz(m), T(b + 3) - T(b + k * .5), 0.5))
+            for k, m in enumerate([r, r + 7, r + 12]): add(back, T(b + k * .5), piano(hz(m), T(b + 3) - T(b + k * .5), 0.5)); acc_ev.append((T(b + k * .5), m))
         elif style == 'pizz':
             k = 0
             while k < l:
                 m = r if k % 2 == 0 else r + 7
-                add(back, T(b + k), pizz(hz(m - 12 if m >= 45 else m), T(b + k + 1) - T(b + k), 0.9))
+                add(back, T(b + k), pizz(hz(m - 12 if m >= 45 else m), T(b + k + 1) - T(b + k), 0.9)); acc_ev.append((T(b + k), m))
                 k += 1
             frac = b / total
             if frac > 0.5: add(back, st, timp(hz(r - 12 if r > 40 else r)) * (0.5 + frac))
@@ -176,6 +178,7 @@ def render(sid, s):
     beat_unit = 0.5 if s.get('beat_note') == 'eighth' else 1  # chart beat grid is in quarter notes
     score = dict(id=sid, title=s['title'], artist=s['artist'], meter=s['meter'], duration=round(len(mix) / SR, 3), firstSound=round(first, 4),
                  bpm=(const_bpm * beat_unit if const_bpm else None),
+                 accomp=[dict(t=round(t, 4), midi=m) for (t, m) in sorted(set(acc_ev))],
                  notes=[dict(t=round(T(b), 4), d=round(T(b + l) - T(b), 4), midi=m, beat=b, len=l) for (b, l, m) in mel])
     os.makedirs(os.path.join(HERE, 'scores'), exist_ok=True)
     json.dump(score, open(os.path.join(HERE, 'scores', sid + '.json'), 'w'), indent=1)

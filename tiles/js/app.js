@@ -11,7 +11,7 @@ const app = document.getElementById('app');
 const engine = new AudioEngine();
 const sfx = new Sfx(engine);
 const S = { catalog: [], settings: store.getSettings(), parent: false };
-const DIFF_NAME = { easy: 'Easy', hard: 'Hard' };
+const DIFF_NAME = { easy: 'Easy', hard: 'Hard', extreme: 'Extreme' };
 // Timing offset in ms: the saved offset for the current output (speaker / Bluetooth) plus any
 // output delay the browser itself reports.
 // An uncalibrated default (e.g. the 180 ms Bluetooth guess) is skipped when the browser already
@@ -89,7 +89,7 @@ async function chooseDiff(song) {
       <small class="muted mode-hint">${p.real ? HINT_REAL : HINT_NORMAL}</small></div>` : ''}
     <div class="listen-row"><small class="muted">Listening with</small>
       <div class="seg">${['speaker', 'headphones'].map(k => `<button class="seg-btn ${S.settings.offsetProfile === k ? 'on' : ''}" data-listen="${k}" data-v="" data-keep="1">${k === 'speaker' ? 'Speaker' : 'AirPods / Bluetooth'}</button>`).join('')}</div></div>
-    <label class="switch-row"><span><b>Relaxed mode</b><br><small>Bigger timing window, never runs out of energy</small></span>
+    <label class="switch-row"><span><b>Relaxed mode</b><br><small>Bigger timing window, never runs out of energy (not on Extreme)</small></span>
       <input type="checkbox" class="switch" id="relaxed" ${relaxed ? 'checked' : ''}></label>
     <button class="btn ghost" data-v="">Cancel</button>`, {
     onOpen: m => {
@@ -131,7 +131,7 @@ async function play(song, diff, relaxed, { autoplay = false } = {}) {
   setScreen('game', '');
   const game = new Game({
     real, leadBuffer: S.leadBuffer,
-    root: app, engine, sfx, notes: chart.difficulties[diff].notes, settings: S.settings, relaxed, bpm: chart.bpm, beatOffset: chart.beatOffset,
+    root: app, engine, sfx, notes: chart.difficulties[diff].notes, settings: S.settings, relaxed: relaxed && diff !== 'extreme', extreme: diff === 'extreme', bpm: chart.bpm, beatOffset: chart.beatOffset,
     offsetMs: offsetMs(S.settings), autoplay: autoplay || /[?&]autoplay=1/.test(location.search),
     onDone: r => results(song, diff, relaxed, r, real),
     onQuit: () => songsScreen(),
@@ -149,7 +149,7 @@ function results(song, diff, relaxed, r, real) {
   setScreen('results', `
     <div class="results">
       <h2>${r.stars === 3 ? 'Amazing!' : r.stars === 2 ? 'Great job!' : r.stars === 1 ? 'Nice!' : 'Good try!'}</h2>
-      <p class="muted">${esc(song.title)} · ${DIFF_NAME[diff]}${relaxed ? ' · Relaxed' : ''}${real ? ' · Real mode' : ''}</p>
+      <p class="muted">${esc(song.title)} · ${DIFF_NAME[diff]}${relaxed && diff !== 'extreme' ? ' · Relaxed' : ''}${real ? ' · Real mode' : ''}</p>
       ${r.stars ? `<img class="medal" src="art/medal-${['', 'bronze', 'silver', 'gold'][r.stars]}.webp" alt="${['', 'Bronze', 'Silver', 'Gold'][r.stars]} medal">` : ''}
       ${stars(r.stars, 3, 'big pop')}
       <div class="score-big">${r.score.toLocaleString()}</div>
@@ -194,7 +194,7 @@ function avatar(p, size = '') {
 }
 function totalStars(pid) {
   let n = 0;
-  for (const s of S.catalog) for (const d of ['easy', 'hard']) n += store.getBest(pid, s.id, d)?.stars || 0;
+  for (const s of S.catalog) for (const d of ['easy', 'hard', 'extreme']) n += store.getBest(pid, s.id, d)?.stars || 0;
   return n;
 }
 
@@ -533,7 +533,8 @@ function playtest(song, chart, diff, from, ed) {
   const back = () => { host.remove(); ed.show(); };
   const game = new Game({
     root: host, engine, sfx, notes, settings: S.settings, relaxed: false, offsetMs: offsetMs(S.settings), bpm: chart.bpm, beatOffset: chart.beatOffset,
-    fromPos: from > 0 ? from - travelTime(S.settings.speed, false) - 0.6 : undefined,
+    extreme: diff === 'extreme',
+    fromPos: from > 0 ? from - travelTime(S.settings.speed, false, diff === 'extreme') - 0.6 : undefined,
     onDone: r => { back(); toast(`Playtest: ${r.counts.perfect} perfect, ${r.counts.great} great, ${r.counts.good} good, ${r.counts.miss} missed. Your taps averaged ${Math.round(r.meanError * 1000)} ms ${r.meanError >= 0 ? 'late' : 'early'}.`, 6000); },
     onQuit: back, onRetry: () => { back(); },
   });

@@ -49,3 +49,10 @@ test('enough misses in normal mode fail the song', () => {
 });
 
 test('stars thresholds', () => { assert.equal(starsFor(0.49), 0); assert.equal(starsFor(0.5), 1); assert.equal(starsFor(0.8), 2); assert.equal(starsFor(0.95), 3); });
+
+test('extreme mode has tighter windows and ignores relaxed', () => {
+  const j = new Judge([{ t: 1, lane: 0, d: 0 }], { extreme: true, relaxed: true });
+  assert.equal(j.relaxed, false);
+  assert.equal(j.press(0, 1.08).grade, 'good'); // would be 'great' in normal mode
+  assert.equal(new Judge([{ t: 1, lane: 0, d: 0 }], { extreme: true }).press(0, 1.12), null);
+});
