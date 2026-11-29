@@ -334,3 +334,11 @@ body.playing #scene { display: none; }
 .color-dot { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .color-dot.on { border-color: #fff; transform: scale(1.12); }
 .pname { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; }
+/* extreme */
+.diff-row { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.btn.diff { min-height: 100px; padding: 0.6em 0.4em; }
+.btn.diff span:first-child { font-size: 1.25rem; }
+.btn.diff.extreme { background: linear-gradient(180deg, #b26bff, #6a1fd1 55%, #3b0a7a); color: #fff; box-shadow: 0 6px 0 #2a0659, 0 0 28px rgba(178, 107, 255, 0.6); text-shadow: 0 0 10px rgba(255,255,255,0.6); }
+.btn.diff.extreme span:first-child { font-style: italic; letter-spacing: 0.03em; }
+.btn.diff.extreme .stars .off { color: rgba(255,255,255,0.25); }
+.song-stars { gap: 6px 12px; }

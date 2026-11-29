@@ -21,7 +21,7 @@ for (let i = 0; i < L.length; i++) { L[i] = all[2 * i]; R[i] = all[2 * i + 1]; }
 const duration = L.length / SR;
 
 const an = await analyzeAudio([L, R], SR);
-const { hard, easy, report } = draftChart(an, { duration });
+const { hard, easy, extreme, report } = draftChart(an, { duration });
 const id = opt('id') || slugify(basename(file).replace(/\.[^.]+$/, ''));
 const chart = emptyChart({ songId: id, title: opt('title') || id, artist: opt('artist') || '', file: basename(file), duration: Math.round(duration * 1000) / 1000, firstSound: Math.round(firstSoundTime([L, R], SR) * 10000) / 10000 });
 chart.bpm = report.snapped ? report.bpm : null;
@@ -29,6 +29,7 @@ chart.beatOffset = report.beatOffset;
 chart.source = `Automatic draft (beat detector). Needs a grown-up to play it through and fix it. BPM guess ${report.bpm}, grid fit ${(report.gridFit * 100).toFixed(0)}%.`;
 chart.difficulties.hard.notes = hard;
 chart.difficulties.easy.notes = easy;
+chart.difficulties.extreme.notes = extreme;
 console.log(JSON.stringify({ ...report, duration: chart.audio.duration, firstSound: chart.audio.firstSound }, null, 1));
 
 const cmp = opt('compare');

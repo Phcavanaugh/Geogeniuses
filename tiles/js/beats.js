@@ -1,7 +1,7 @@
 // Starter-chart helper: finds onsets (sudden sounds) and a steady beat in decoded audio, then
 // proposes a DRAFT chart. It cannot hear melody the way a person does, so every draft must be
 // played through and fixed in the editor before kids see it.
-import { normalizeNotes, easyFromHard, snapTime, LANES } from './chart.js';
+import { normalizeNotes, easyFromHard, extremeFromParts, snapTime, LANES } from './chart.js';
 
 function fft(re, im) {
   const n = re.length;
@@ -150,7 +150,7 @@ export function gridFitFor(onsets, bpm, beatOffset) {
 
 const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0; };
 
-// Proposes Hard + Easy note lists from an analysis. Returns { hard, easy, report }.
+// Proposes Easy, Hard and Extreme note lists from an analysis. Returns { hard, easy, extreme, report }.
 export function draftChart(an, { duration } = {}) {
   const useGrid = an.bpm && an.gridFit >= 0.45;
   const beat = an.bpm ? 60 / an.bpm : 0;
@@ -194,11 +194,19 @@ export function draftChart(an, { duration } = {}) {
   }
   const hard = normalizeNotes(notes);
   const easy = easyFromHard(hard, { bpm: useGrid ? an.bpm : null, beatOffset: an.beatOffset });
+  const extreme = extremeFromAnalysis(hard, an, { useGrid, div });
   return {
-    hard, easy,
+    hard, easy, extreme,
     report: {
       bpm: an.bpm, beatOffset: an.beatOffset, confidence: an.confidence, gridFit: an.gridFit, snapped: !!useGrid,
-      onsets: an.onsets.length, hardCount: hard.length, easyCount: easy.length,
+      onsets: an.onsets.length, hardCount: hard.length, easyCount: easy.length, extremeCount: extreme.length,
     },
   };
+}
+
+// Extreme draft: the Hard notes plus the quieter sounds the detector heard (often bass and drums).
+export function extremeFromAnalysis(hard, an, { useGrid = !!an.bpm && an.gridFit >= 0.45, div = 2 } = {}) {
+  const extra = an.onsets.filter(o => o.s >= 0.08 && !hard.some(n => Math.abs(n.t - o.t) < 0.07))
+    .map(o => ({ t: useGrid ? snapTime(o.t, an.bpm, an.beatOffset, div) : o.t, midi: [40, 60, 76][o.band] ?? 60 }));
+  return extremeFromParts(hard, extra);
 }

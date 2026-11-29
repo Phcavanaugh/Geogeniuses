@@ -8,14 +8,15 @@ export { LANE_COLORS };
 const KEYS = { d: 0, f: 1, j: 2, k: 3, 1: 0, 2: 1, 3: 2, 4: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
 const WORDS = { perfect: 'Perfect!', great: 'Great!', good: 'Good', miss: 'Miss', holdDone: 'Nice hold!' };
 
-export function travelTime(speed, relaxed) { return (2.6 - (Math.max(1, Math.min(10, speed)) - 1) * 0.18) * (relaxed ? 1.1 : 1); }
+export function travelTime(speed, relaxed, extreme = false) { return (2.6 - (Math.max(1, Math.min(10, speed)) - 1) * 0.18) * (extreme ? 0.72 : relaxed ? 1.1 : 1); }
 
 export class Game {
   constructor(opts) {
     Object.assign(this, opts); // root, engine, sfx, notes, settings, relaxed, onDone, onQuit, onRetry, autoplay
-    this.judge = new Judge(this.notes, { relaxed: this.relaxed });
+    if (this.extreme) this.relaxed = false;
+    this.judge = new Judge(this.notes, { relaxed: this.relaxed, extreme: this.extreme });
     this.offset = (this.offsetMs || 0) / 1000;
-    this.travel = travelTime(this.settings.speed, this.relaxed);
+    this.travel = travelTime(this.settings.speed, this.relaxed, this.extreme);
     this.endT = lastEnd(this.notes) + 1.2;
     this.pressed = [0, 0, 0, 0];
     this.pointers = new Map();

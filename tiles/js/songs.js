@@ -30,7 +30,7 @@ export async function loadCatalog() {
 export function playableDiffs(song) {
   const c = song.chartData;
   if (!c || !song.hasAudio) return [];
-  return ['easy', 'hard'].filter(d => c.difficulties[d].notes.length > 0);
+  return ['easy', 'hard', 'extreme'].filter(d => c.difficulties[d].notes.length > 0);
 }
 export function visibleToKids(song) { return !!song.chartData?.published && playableDiffs(song).length > 0; }
 

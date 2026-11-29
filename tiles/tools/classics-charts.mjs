@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { emptyChart, normalizeNotes, easyFromHard, validateNotes } from '../js/chart.js';
+import { emptyChart, normalizeNotes, easyFromHard, extremeFromParts, validateNotes } from '../js/chart.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NO_CHORDS = new Set(['fur-elise']);
@@ -30,7 +30,8 @@ for (const f of readdirSync(join(here, 'scores')).filter(f => f.endsWith('.json'
   chart.source = 'Generated from the piece\'s own notes (tools/make_classics.py), so timing is exact.';
   chart.difficulties.hard.notes = hardNotes;
   chart.difficulties.easy.notes = easyNotes;
-  for (const d of ['easy', 'hard']) {
+  chart.difficulties.extreme.notes = extremeFromParts(hardNotes, sc.accomp || []);
+  for (const d of ['easy', 'hard', 'extreme']) {
     const v = validateNotes(chart.difficulties[d].notes, { duration: sc.duration });
     if (v.errors.length) { console.error(sc.id, d, v.errors.slice(0, 3)); process.exit(1); }
     console.log(`${sc.id} ${d}: ${chart.difficulties[d].notes.length} notes, ${v.warnings.length} warnings`);
