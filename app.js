@@ -1694,12 +1694,10 @@
 
   // ---------- Leaderboard ----------
   let board = null, tab = "today";
-  // ---------- "Another game to try" card: Gobble Town, one tap away ----------
-  // (GeoGrabber still lives at geogeniuses.win/geograbber; it's just no longer promoted here.)
+  // ---------- "Another game to try" card: thumbnails for the other games (no pop-up) ----------
   function renderGrab() {
     $("grabCard").hidden = false;
     if (KIDS) { $("pracCard").hidden = false; askPractice(); }
-    askGrab();
   }
 
   // ---------- Kids: the practice pop-up (pick a map, then practice as long as you like) ----------
@@ -1749,31 +1747,8 @@
     showQuestion();
   }
 
-  // Once a day, after today's score, suggest Gobble Town in a pop-up.
-  const GRAB_ASK_KEY = "ggg:gobbleAsk";
-  function askGrab() {
-    if (KIDS) return; // no Gobble Town pop-up in the kids game
-    const today = todayCentral();
-    if (!session || session.practice || session.date !== today) return;
-    if (store.get(GRAB_ASK_KEY) === today) return;
-    setTimeout(() => {
-      if ($("doneScreen").hidden || !$("sheet").hidden || !$("grabPop").hidden) return;
-      store.set(GRAB_ASK_KEY, today);
-      const pop = $("grabPop"), dim = $("gpDim");
-      pop.hidden = false; dim.hidden = false;
-      requestAnimationFrame(() => { pop.classList.add("show"); dim.classList.add("show"); });
-      $("gpGo").focus();
-    }, 1800);
-  }
-  function closeGrabAsk() {
-    const pop = $("grabPop"), dim = $("gpDim");
-    if (pop.hidden) return;
-    pop.classList.remove("show"); dim.classList.remove("show");
-    setTimeout(() => { pop.hidden = true; dim.hidden = true; }, 260);
-  }
-  $("gpLater").onclick = closeGrabAsk;
-  $("gpDim").onclick = () => { closeGrabAsk(); closePractice(); };
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeGrabAsk(); closePractice(); } });
+  $("gpDim").onclick = closePractice;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePractice(); });
 
   async function loadBoard() {
     $("boardList").innerHTML = '<li class="muted">Loading…</li>';
