@@ -331,6 +331,8 @@
     if (where.startsWith("ct:") && p.ct !== where.slice(3)) return false;
     if (where.startsWith("c:") && p.c !== where.slice(2)) return false;
     if (what === "cities") return p.k === "city" || p.k === "capital";
+    if (what === "capital") return p.cap === "w";      // every country's national capital
+    if (what === "statecap") return p.cap === "s";     // all 50 U.S. state capitals
     if (what !== "all" && p.k !== what) return false;
     return true;
   }
@@ -349,7 +351,12 @@
     try { localStorage.setItem("trainerPick", JSON.stringify([$("pickWhere").value, $("pickWhat").value])); } catch (e) {}
   }
   $("pickWhere").onchange = updateCount;
-  $("pickWhat").onchange = updateCount;
+  $("pickWhat").onchange = () => {
+    // State capitals only live in the U.S., so jump the map choice there if it's set elsewhere.
+    const w = $("pickWhere").value;
+    if ($("pickWhat").value === "statecap" && w !== "all" && w !== "c:US" && w !== "ct:NA") $("pickWhere").value = "c:US";
+    updateCount();
+  };
   try {
     const saved = JSON.parse(localStorage.getItem("trainerPick") || "null");
     if (saved) {
@@ -376,7 +383,7 @@
     stat();
     nextClue(true);
     // Start the camera over the chosen region.
-    if ($("pickWhere").value !== "all") {
+    if ($("pickWhere").value !== "all" || $("pickWhat").value === "statecap") {
       const c = d3.geoCentroid({ type: "MultiPoint", coordinates: order.map((i) => [places[i].lon, places[i].lat]) });
       Globe.center(c);
     }
@@ -386,7 +393,7 @@
     const p = nextPlace();
     if (!p) { endRun("You found every place in this set!"); return; }
     run.place = p; run.busy = false;
-    $("clueKind").textContent = KIND[p.k] || "Place";
+    $("clueKind").textContent = p.cap === "s" ? "State capital" : p.cap === "w" ? "Capital" : KIND[p.k] || "Place";
     $("clueName").textContent = p.n;
     $("confirmBtn").disabled = true; $("confirmBtn").textContent = "Confirm";
     $("clueInfo").hidden = true; $("clueInfo").textContent = "";
@@ -506,7 +513,7 @@
 
   (async function boot() {
     try {
-      const [list] = await Promise.all([fetch("places.json?v=3").then((r) => r.json()), Globe.load()]);
+      const [list] = await Promise.all([fetch("places.json?v=4").then((r) => r.json()), Globe.load()]);
       places = list;
       $("startBtn").textContent = "Start";
       updateCount();
