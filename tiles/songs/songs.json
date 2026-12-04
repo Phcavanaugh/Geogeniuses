@@ -88,8 +88,8 @@
       "id": "a-bar-song-tipsy",
       "title": "A Bar Song (Tipsy)",
       "artist": "Shaboozey",
-      "audio": null,
-      "chart": null,
+      "audio": "songs/a-bar-song-tipsy.mp3",
+      "chart": "songs/a-bar-song-tipsy.chart.json",
       "cover": "art/cover-a-bar-song-tipsy.jpg"
     }
   ]
