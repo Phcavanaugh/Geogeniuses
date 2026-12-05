@@ -469,3 +469,20 @@
   .achoices.listen .achoice{opacity:.45;filter:grayscale(.4);pointer-events:none;transition:opacity .2s}
   .defcard .dok.listen{opacity:.4;pointer-events:none}
   .defcard .dok.listen::before{content:'👂 '}
+
+  /* word strength: faded stickers + Repaso button (core.js fadeOf) */
+  .stk{position:relative}
+  .stk.f1 span{filter:saturate(.6);opacity:.8}
+  .stk.f2 span{filter:saturate(.25);opacity:.55}
+  .stk.f3 span{filter:grayscale(1);opacity:.35}
+  .stk .pm{position:absolute;left:2px;right:2px;bottom:2px;font-style:normal;font-size:8px;font-weight:700;background:#FFD66B;border-radius:6px;padding:1px 0;line-height:1.2}
+  .stk.f1 .pm{display:none}
+  .afade{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+  .repbtn{position:relative}
+  .repbtn b{position:absolute;top:-6px;right:-6px;background:#E8505B;color:#fff;border-radius:10px;font-size:11px;padding:1px 5px;line-height:1.3}
+  .repbtn b:empty{display:none}
+  /* map bar: the buttons fill their own row under the stars when they don't fit beside them */
+  .mapbar{flex-wrap:wrap;row-gap:8px}
+  .mapbar .mapbtns{flex:1 1 300px}
+  .mapbar .mapbtns > button{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}
+  .mapbar .mapbtns small{white-space:nowrap}

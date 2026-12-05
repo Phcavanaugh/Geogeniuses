@@ -223,7 +223,8 @@ const _go=gameOver;
 function renderAlbum(){
   const cats=Object.entries(VOCAB).filter(([k,c])=>k!=='todos'&&k!=='todas'&&!c.recap&&c.words.length);
   const total=VOCAB.todas.words.length, got=VOCAB.todas.words.filter(found).length;
-  $('albumN').textContent=`${got} / ${total} estampas`;
+  const fading=VOCAB.todas.words.filter(isFading).length;
+  $('albumN').innerHTML=`${got} / ${total} estampas`+(fading?`<div class="afade">🌫️ ${fading} need practice · tap 🔁 Repaso on the map</div>`:'');
   $('albumBody').innerHTML='';
   cats.forEach(([k,c])=>{
     const s=document.createElement('div'); s.className='asec';
@@ -231,7 +232,8 @@ function renderAlbum(){
     const g=s.querySelector('.agrid');
     c.words.forEach(w=>{
       const t=document.createElement('button'); const has=found(w);
-      t.className='stk'+(has?'':' locked'); t.innerHTML=`<span>${picHTML(w[2])}</span>`;
+      const f=fadeOf(w), lv = f===null ? '' : isFading(w) ? (f>.66 ? ' f3' : f>.33 ? ' f2' : ' f1') : '';
+      t.className='stk'+(has?'':' locked')+lv; t.innerHTML=`<span>${picHTML(w[2])}</span>`+(lv?'<i class="pm">¡Practícame!</i>':'');
       t.onclick=()=>{ t.classList.remove('wig'); void t.offsetWidth; t.classList.add('wig'); talk([has?'w|'+w[2]:'c|¿Qué será?']); };
       g.appendChild(t);
     });

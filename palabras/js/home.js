@@ -120,6 +120,7 @@ function levelPic(W, k, n){
   return pool[Math.floor(k*pool.length/(n-1))][2];
 }
 function renderMap(prevLevel){
+  repasoBadge();
   const wrap=$('mapwrap'); wrap.innerHTML='';
   let total=0; Object.values(J.stars).forEach(v=>total+=v);
   $('mapStars').textContent=`${total} / ${LEVELS.length*3}`;
@@ -176,6 +177,24 @@ function openLevelCard(l){
   talk([info.k]);
 }
 $('lcClose').onclick=()=>$('lvlCard').classList.remove('on');
+// ¡Repaso del día!: the kid's most-faded words from every world, mixed games
+function repasoWords(){
+  return uniq(VOCAB.todas.words).filter(isFading).sort((a,b)=>(fadeOf(b)-fadeOf(a)) || ((stats[a[2]].k||0)-(stats[b[2]].k||0))).slice(0,12);
+}
+function repasoBadge(){
+  const b=$('repBtn'); if(!b) return; const n=uniq(VOCAB.todas.words).filter(isFading).length;
+  b.querySelector('b').textContent = n ? (n>99?'99+':n) : ''; b.classList.toggle('has', n>0);
+}
+$('repBtn').onclick=async()=>{
+  const ws=repasoWords();
+  if(ws.length<6){ toast('💪 ¡Todo fuerte! Nothing has faded yet.'); talk(['c|¡Muy bien!']); return; }
+  const from=Object.keys(VOCAB).filter(k=>k!=='todos'&&k!=='todas'&&!VOCAB[k].recap&&VOCAB[k].words.some(w=>ws.includes(w)));
+  VOCAB.hoy={ es:'¡Repaso del día!', en:'Words that are fading', icon:'🔁', color:'#FFF3D6', recap:true, from, words:ws };
+  S.from='map'; S.level=null;
+  S.mix = AGE===4 ? ['donde','quees','feed'] : AGE===7 ? ['donde','quees','feed'] : ['escribe','comodice','donde'];
+  S.mode='mix'; ['lvlCard','over'].forEach(id=>$(id).classList.remove('on'));
+  await start('hoy');
+};
 $('freeBtn').onclick=()=>{ S.from='free'; renderCats(); show('home'); talk(['c|Hola, amigo.']); };
 $('toMap').onclick=()=>{ S.from='map'; goHome(); };
 async function startLevel(i){
@@ -192,7 +211,7 @@ function startMix(){ S.mode=pickMix(); newRun(); mixRound(true); }
 function mixRound(first){
   if(!first){ S.mode=pickMix(); }
   S.lastMix=S.mode;
-  document.querySelectorAll('.gtitle').forEach(t=>t.textContent = S.level&&S.level.final ? '🏆 ¡Gran final!' : S.level&&S.level.recap ? '🔁 ¡Repaso!' : '👑 ¡Desafío!');
+  document.querySelectorAll('.gtitle').forEach(t=>t.textContent = S.level&&S.level.final ? '🏆 ¡Gran final!' : S.level&&S.level.recap ? '🔁 ¡Repaso!' : S.cat==='hoy' ? '🔁 ¡Repaso del día!' : '👑 ¡Desafío!');
   show(S.mode);
   sec().querySelector('.hud').innerHTML=hudHTML(); renderHud();
   ({donde:dondeRound, quees:queesRound, feed:feedRound, adivina:adivinaRound, ella:ellaRound, verdad:verdadRound, cual:cualRound, escribe:escribeRound, comodice:comodiceRound})[S.mode]();

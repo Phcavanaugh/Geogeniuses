@@ -153,7 +153,7 @@ function petPanel(L, grew, newHat){
         : grew ? `<div class="lvlup">🎉 ¡${petName()} creció! Nivel ${L.level}${newHat&&newHat.h?` · new ${newHat.h}!`:''}</div>` : `<div class="petsub">Nivel ${L.level} · ${L.into}/${L.need}</div>`}
     </div>`;
 }
-$('again').onclick=()=>{ if(S.level) startLevel(S.level.i); else start(S.cat); };
+$('again').onclick=()=>{ if(S.level) startLevel(S.level.i); else if(S.cat==='hoy') $('repBtn').onclick(); else start(S.cat); };
 $('nextLvl').onclick=()=>{ const nx=S.level && LEVELS[S.level.i+1]; if(nx) startLevel(nx.i); };
 
 
