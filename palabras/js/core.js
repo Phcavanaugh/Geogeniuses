@@ -283,12 +283,32 @@ const praise = () => PRAISE[Math.floor(Math.random()*PRAISE.length)];
 function toast(html){ document.querySelectorAll('.toast').forEach(t=>t.remove()); const t=document.createElement('div'); t.className='toast'; t.innerHTML=html; document.body.appendChild(t); setTimeout(()=>t.remove(),1900); }
 
 /* ======================= smart practice ======================= */
-// Words missed recently come back more; words answered right 3+ times in a row show up less.
+// Each word a kid has met has a strength k (0–5) and the time they last got it right (t).
+// Each strength lasts a while before the word starts to fade: 1 day, 3, 7, 14, then 30.
+// Right answers build it up (only once it's due, so 5 in one sitting don't make it a month);
+// a miss knocks it down 2. Faded words come up more and look pale in the album.
+const DAY = 864e5, HOLD = [0, 1, 3, 7, 14, 30];
+(function upgradeStats(){            // older saves: give known words a starting strength, fresh from today
+  let ch=false; const now=Date.now();
+  for(const st of Object.values(stats)){
+    if(st.k===undefined){ st.k = st.s>=3 ? 3 : st.s>=1 ? 2 : st.r>0 ? 1 : 0; st.t = now; ch=true; }
+  }
+  if(ch) store.set('stats', stats);
+})();
+// 0 = fresh, up to 1 = completely faded; null = never got it right
+function fadeOf(w){
+  const st=stats[w[2]]; if(!st || !st.r) return null;
+  const hold=HOLD[Math.max(1,st.k||0)]*DAY, gone=Date.now()-(st.t||0);
+  return Math.max(0, Math.min(1, (gone-hold)/(hold*1.5)));
+}
+const isFading = w => { const f=fadeOf(w); return f!==null && (f>0 || (stats[w[2]]||{}).k===0); };
 function weight(w){
   const st=stats[w[2]];
   if(!st) return 2;                  // never tried
   if(st.s===0 && st.w>0) return 4;   // missed last time
-  if(st.s>=3) return 0.35;           // mastered
+  const f=fadeOf(w);
+  if(f>0) return 1.5 + 3*f;          // fading: the more faded, the more it comes up
+  if((st.k||0)>=3) return 0.35;      // strong
   return 1.2;
 }
 function pickTarget(words){
@@ -303,9 +323,13 @@ function pickTarget(words){
 }
 function distractors(words, target, n){ return shuffle(uniq(words.filter(w=>w[2]!==target[2]))).slice(0,n); }
 function record(w, ok){
-  const st = stats[w[2]] || (stats[w[2]]={r:0,w:0,s:0});
-  const first = ok && st.r===0;
-  if(ok){ st.r++; st.s++; } else { st.w++; st.s=0; }
+  const st = stats[w[2]] || (stats[w[2]]={r:0,w:0,s:0,k:0,t:0});
+  const first = ok && st.r===0, now=Date.now(), k=st.k||0;
+  if(ok){
+    st.r++; st.s++;
+    if(k<=1 || now-(st.t||0) >= HOLD[k]*DAY*0.5) st.k=Math.min(5, k+1);   // due (or new): it gets stronger
+    st.t=now;
+  } else { st.w++; st.s=0; st.k=Math.max(0, k-2); st.t=now; }
   store.set('stats', stats);
   if(first) toast(`<b>${picHTML(w[2])}</b> ¡Nueva estampa!`);
 }
