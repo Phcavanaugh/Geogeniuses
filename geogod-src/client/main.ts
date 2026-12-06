@@ -198,7 +198,7 @@ async function enterGame(startMsg: any) {
   worker!.postMessage(startMsg);
   const world = await worldP;
   await once('ready').catch(() => {});
-  const overlays = { territory: prefs.get('territory', true), field: null as string | null };
+  const overlays = { territory: prefs.get('territory', true), field: null as string | null, night: prefs.get('night', true) };
   const bridge: Bridge = {
     worker: worker!, overlays, watch: watchState,
     onPick: async (x, y, sx, sy) => {
@@ -254,6 +254,7 @@ function buildHud(world: any, bridge: Bridge) {
   const fieldNames = ['Map overlay: off', 'Overlay: soil fertility', 'Overlay: wild food', 'Overlay: temperature'];
   let fi = 0;
   const fieldBtn = h('button', { class: 'btn small dark', onclick: () => { fi = (fi + 1) % fieldModes.length; fieldBtn.textContent = fieldNames[fi]; const f = fieldModes[fi]; if (f) worker?.postMessage({ type: 'field', field: f }); else scene?.showField(null); } }, fieldNames[0]);
+  const nightBtn = h('button', { class: 'btn small ' + (bridge.overlays.night ? 'on' : 'dark'), title: 'Show day and night (only when time is slow enough to see it)', onclick: () => { bridge.overlays.night = !bridge.overlays.night; prefs.set('night', bridge.overlays.night); nightBtn.className = 'btn small ' + (bridge.overlays.night ? 'on' : 'dark'); } }, 'Night');
   const terrBtn = h('button', { class: 'btn small ' + (bridge.overlays.territory ? 'on' : 'dark'), onclick: () => { bridge.overlays.territory = !bridge.overlays.territory; prefs.set('territory', bridge.overlays.territory); terrBtn.className = 'btn small ' + (bridge.overlays.territory ? 'on' : 'dark'); scene?.drawBorders(); } }, 'Borders');
   const left = h('div', { class: 'hud-left' },
     h('div', { class: 'row', style: { gap: '6px' } },
@@ -267,7 +268,7 @@ function buildHud(world: any, bridge: Bridge) {
         scene?.centerOnTile(sts[homeIdx]?.center ?? frame.civs[panelCiv]?.center ?? frame.civs[0].center);
         if (sts.length > 1) toast(sts[homeIdx].name);
       } }, img(icon('house', 3)))),
-    h('div', { class: 'row', style: { gap: '6px' } }, terrBtn, fieldBtn));
+    h('div', { class: 'row', style: { gap: '6px' } }, nightBtn, terrBtn, fieldBtn));
   const tool = (ic: string, title: string, f: () => void) => h('button', { class: 'btn toolbtn', title, onclick: f }, img(icon(ic, 3)));
   const manaFill = h('i', {});
   const manaTxt = h('span', { class: 'mute', style: { fontSize: '12px' } });

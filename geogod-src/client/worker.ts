@@ -70,7 +70,7 @@ function loop() {
     const budgetEnd = now + 44; // ms of simulation per slice; the renderer runs on another thread
     let done = 0;
     while (carry >= 1 && performance.now() < budgetEnd) { sim.step(1); carry -= 1; done++; }
-    if (carry > speed * BASE_TPS) carry = speed * BASE_TPS; // can't keep up: drop backlog rather than spiral
+    if (carry > Math.max(1.5, speed * BASE_TPS)) carry = Math.max(1.5, speed * BASE_TPS); // can't keep up: drop backlog rather than spiral (never below one tick, or slow speeds stall)
     measured.window.push({ t: now, ticks: done });
     while (measured.window.length && now - measured.window[0].t > 2000) measured.window.shift();
     const span = Math.max(0.5, (now - (measured.window[0]?.t ?? now)) / 1000);

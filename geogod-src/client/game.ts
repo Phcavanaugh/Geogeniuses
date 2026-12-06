@@ -14,7 +14,7 @@ export interface Bridge {
   onPick: (x: number, y: number, screenX: number, screenY: number) => void;
   onFrame: (f: any) => void;
   getFollow: () => number;
-  overlays: { territory: boolean; field: string | null };
+  overlays: { territory: boolean; field: string | null; night: boolean };
   watch: { on: boolean; tickMs: number };
 }
 
@@ -42,7 +42,7 @@ export class WorldScene extends Phaser.Scene {
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
   latest: any = null;
-  tickF = 0; lastTickAt = 0; tps = 0;
+  tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0;
   targetZoom = 2;
   drag = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0, pinchZoom: 1 };
   ready = false;
@@ -67,7 +67,7 @@ export class WorldScene extends Phaser.Scene {
     const peopleCanvas = buildPeopleSheet(repl.people ?? makePeopleTemplate(), colors);
     this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
     if (this.textures.exists('acticons')) this.textures.remove('acticons');
-    this.textures.addSpriteSheet('acticons', makeActIconSheet() as any, { frameWidth: 8, frameHeight: 8 });
+    this.textures.addSpriteSheet('acticons', (repl.acticons ?? makeActIconSheet()) as any, { frameWidth: 8, frameHeight: 8 });
     if (this.textures.exists('animals')) this.textures.remove('animals');
     this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
@@ -266,7 +266,8 @@ export class WorldScene extends Phaser.Scene {
   onFrame(f: any) {
     this.latest = f;
     const now = performance.now();
-    this.tickF = f.tick; this.lastTickAt = now; this.tps = f.tps;
+    if (f.tick !== this.tickF) { this.tickF = f.tick; this.lastTickAt = now; }
+    if (f.tps > 0) this.tps = f.tps;
     const s = SEASON_IDX[f.season] ?? 1;
     if (s !== this.season) { this.season = s; this.paintGround(); this.refreshOverlayAll(); }
     const arr: Float32Array = f.people;
@@ -392,11 +393,18 @@ export class WorldScene extends Phaser.Scene {
     // day/night: tick % 4 → 0 morning, 1 afternoon, 2 evening, 3 night
     const f = this.latest;
     if (f) {
-      const sub = Math.min(0.999, (performance.now() - this.lastTickAt) / 1000 * Math.max(0.01, this.tps));
-      const tod = ((this.tickF % 4) + (f.speed > 0 ? sub : 0)) / 4; // 0..1 across the day
-      const darkness = Math.max(0, Math.cos((tod - 0.08) * Math.PI * 2) * -1); // dark around tod≈0.83
-      const amp = f.speed <= 2 ? 0.5 : f.speed <= 8 ? 0.28 : 0.12;
-      const nightA = Math.min(0.55, darkness * amp + (this.season === 3 ? 0.05 : 0));
+      // Night only shows when a day lasts long enough on screen to read as dusk and dawn
+      // (watch mode, slow speeds). At fast speeds it would strobe, so it fades out entirely.
+      const tps = f.speed > 0 ? Math.max(0.01, Math.min(this.tps || 1e9, f.wantTps ?? this.tps)) : 0;
+      const dayLenSec = tps > 0 ? 4 / tps : Infinity;
+      const amp = !this.bridge.overlays.night ? 0 : dayLenSec >= 8 ? 0.45 : dayLenSec <= 2.5 ? 0 : 0.45 * (dayLenSec - 2.5) / 5.5;
+      const sub = tps > 0 ? Math.min(0.999, (performance.now() - this.lastTickAt) / 1000 * tps) : 0;
+      const tod = ((this.tickF % 4) + sub) / 4; // 0..1 across the day
+      const darkness = Math.max(0, -Math.cos((tod - 0.08) * Math.PI * 2)); // darkest around tod≈0.58-0.83
+      const target = Math.min(0.5, darkness * amp);
+      // ease toward the target so late or bunched frames never make the screen jump
+      this.nightShown += (target - this.nightShown) * Math.min(1, dtMs / 350);
+      const nightA = this.nightShown < 0.004 ? 0 : this.nightShown;
       this.night.setFillStyle(0x0a1440, nightA);
       this.drawLights(nightA);
       const dry = f.weather.rain < 0.6 && this.season !== 3;
@@ -407,8 +415,7 @@ export class WorldScene extends Phaser.Scene {
 
   drawLights(nightA: number) {
     const g = this.glow; g.clear();
-    if (nightA < 0.12) return;
-    void 0;
+    if (nightA < 0.03) return;
     for (const [i, s] of this.fires) {
       void i;
       const flick = 0.9 + Math.sin(performance.now() / 90 + s.x) * 0.1;
