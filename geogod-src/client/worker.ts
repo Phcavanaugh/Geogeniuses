@@ -2,7 +2,9 @@
 // Runs the simulation off the main thread so rendering stays smooth at any speed.
 import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
-import { animalsFrame } from '../shared/sim/view';
+import { animalsFrame, trailsFrame, describe } from '../shared/sim/view';
+let followId = -1;
+let lastTrailTick = -1;
 import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
 import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
 import { TECHS, ERAS } from '../shared/sim/sim';
@@ -47,14 +49,17 @@ function sendFrame() {
   if (!sim) return;
   const people = peopleFrame(sim);
   const animals = animalsFrame(sim);
+  let trails: Float32Array | null = null;
+  if (sim.recordTrails && sim.tick !== lastTrailTick) { trails = trailsFrame(sim); lastTrailTick = sim.tick; }
   post({
+    trails, caption: followId >= 0 ? describe(sim, followId) : '',
     type: 'frame', tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
     weather: { ...sim.weather, rain: sim.rain, temp: sim.tempAnom }, people, scenario: sim.scenario().name, difficulty: sim.options.difficulty, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
     god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited,
       powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
     animals,
-  }, [people.buffer, animals.buffer]);
+  }, trails ? [people.buffer, animals.buffer, trails.buffer] : [people.buffer, animals.buffer]);
 }
 
 function loop() {
@@ -88,7 +93,8 @@ self.onmessage = (e: MessageEvent) => {
         speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
       case 'load': { sim = loadSim(m.json); speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
-      case 'speed': speed = m.speed; carry = 0; break;
+      case 'speed': speed = m.speed; carry = 0; if (sim) sim.recordTrails = speed > 0 && speed < 1; break;
+      case 'follow': followId = m.id; break;
       case 'stepDay': if (sim) { sim.step(sim.cfg.ticksPerDay); sendFrame(); sendTiles(); } break;
       case 'stepYear': if (sim) { sim.step(sim.cfg.ticksPerDay * sim.cfg.daysPerYear); sendFrame(); sendTiles(); } break;
       case 'save': if (sim) post({ type: 'saved', req: m.req, json: saveSim(sim), meta: meta() }); break;

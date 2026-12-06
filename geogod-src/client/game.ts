@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE, SEASONS, VARIANTS, OV, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES } from './art';
+import { TILE, SEASONS, VARIANTS, OV, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES, makeActIconSheet, ICONS } from './art';
 import { makePeopleTemplate, buildPeopleSheet, peopleFrame, BODY, PF } from './people';
 import { Act } from '../shared/sim/types';
 import { loadReplacementArt } from './assets';
@@ -15,9 +15,10 @@ export interface Bridge {
   onFrame: (f: any) => void;
   getFollow: () => number;
   overlays: { territory: boolean; field: string | null };
+  watch: { on: boolean; tickMs: number };
 }
 
-interface PSprite { id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+interface PSprite { trail?: number[]; trailLen?: number; trailStart?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
 
 export class WorldScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -65,6 +66,8 @@ export class WorldScene extends Phaser.Scene {
     this.civSlots = colors.length;
     const peopleCanvas = buildPeopleSheet(repl.people ?? makePeopleTemplate(), colors);
     this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+    if (this.textures.exists('acticons')) this.textures.remove('acticons');
+    this.textures.addSpriteSheet('acticons', makeActIconSheet() as any, { frameWidth: 8, frameHeight: 8 });
     if (this.textures.exists('animals')) this.textures.remove('animals');
     this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
@@ -280,7 +283,17 @@ export class WorldScene extends Phaser.Scene {
       }
       ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
     }
-    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); this.sprites.delete(id); }
+    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); this.sprites.delete(id); }
+    const tr: Float32Array | null = f.trails;
+    if (tr) {
+      const now = performance.now();
+      for (let k = 0; k < tr.length;) {
+        const id = tr[k], n = tr[k + 1]; const pts = Array.from(tr.subarray(k + 2, k + 2 + n * 2)); k += 2 + n * 2;
+        const ps = this.sprites.get(id); if (!ps) continue;
+        let len = 0; for (let j = 2; j < pts.length; j += 2) len += Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]);
+        ps.trail = pts; ps.trailLen = len; ps.trailStart = now;
+      }
+    }
     const an: Float32Array | undefined = f.animals;
     if (an) {
       for (let k = 0; k < an.length; k += 5) {
@@ -314,15 +327,29 @@ export class WorldScene extends Phaser.Scene {
     const v = cam.worldView, margin = TILE * 4;
     const k = Math.min(1, dtMs / 120);
     const walk4 = Math.floor(time / 110) % 4, walk2 = Math.floor(time / 170) % 2, idlePhase = Math.floor(time / 700) % 2;
+    const fid = this.bridge.getFollow();
     for (const ps of this.sprites.values()) {
       const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
       const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
       s.setVisible(vis);
-      if (!vis) { s.x = tx; s.y = ty; continue; }
-      const dx = tx - s.x, dy = ty - s.y;
-      const far = dx * dx + dy * dy > (TILE * 8) ** 2;
-      s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
-      const moving = Math.abs(dx) + Math.abs(dy) > 0.6;
+      if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); continue; }
+      let dx = tx - s.x, dy = ty - s.y, moving: boolean;
+      if (this.bridge.watch.on && ps.trail && ps.trailLen! > 0.05) {
+        // walk the real route at an even pace across the tick
+        const t = Math.min(1, (performance.now() - ps.trailStart!) / this.bridge.watch.tickMs);
+        let want = t * ps.trailLen!, px = ps.trail[0], py = ps.trail[1];
+        for (let j = 2; j < ps.trail.length; j += 2) {
+          const sl = Math.hypot(ps.trail[j] - ps.trail[j - 2], ps.trail[j + 1] - ps.trail[j - 1]);
+          if (want <= sl) { const f = sl ? want / sl : 0; px = ps.trail[j - 2] + (ps.trail[j] - ps.trail[j - 2]) * f; py = ps.trail[j - 1] + (ps.trail[j + 1] - ps.trail[j - 1]) * f; break; }
+          want -= sl; px = ps.trail[j]; py = ps.trail[j + 1];
+        }
+        dx = px * TILE - s.x; dy = py * TILE - s.y;
+        s.x = px * TILE; s.y = py * TILE; moving = t < 1;
+      } else {
+        const far = dx * dx + dy * dy > (TILE * 8) ** 2;
+        s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
+        moving = Math.abs(dx) + Math.abs(dy) > 0.6;
+      }
       const act = ps.flags & 31, child = (ps.flags >> 6) & 1, carrying = (ps.flags >> 7) & 1, sick = (ps.flags >> 8) & 1, infant = (ps.flags >> 9) & 1, elder = (ps.flags >> 10) & 1, male = (ps.flags >> 5) & 1;
       const body = child ? BODY.child : elder ? BODY.elder : male ? BODY.male : BODY.female;
       let f: number;
@@ -336,6 +363,14 @@ export class WorldScene extends Phaser.Scene {
       s.setScale(infant ? 0.6 : 1);
       s.setDepth(10 + s.y * 0.001);
       s.setAlpha(((ps.flags >> 8) & 1) ? 0.75 : 1);
+      const showIcon = cam.zoom >= 2.4 && (this.bridge.watch.on || ps.id === fid);
+      if (showIcon) {
+        const ic = iconFor(act, sick);
+        if (ic >= 0) {
+          if (!ps.icon) ps.icon = this.add.image(0, 0, 'acticons', ic).setOrigin(0.5, 1);
+          ps.icon.setFrame(ic).setVisible(true).setPosition(s.x, s.y - TILE * (infant ? 0.6 : child ? 0.75 : 0.95)).setDepth(2000);
+        } else ps.icon?.setVisible(false);
+      } else ps.icon?.setVisible(false);
     }
 
     for (const b of this.beasts.values()) {
@@ -352,7 +387,6 @@ export class WorldScene extends Phaser.Scene {
       s.setDepth(10 + s.y * 0.001);
     }
     // follow
-    const fid = this.bridge.getFollow();
     if (fid >= 0) { const ps = this.sprites.get(fid); if (ps) cam.centerOn(ps.s.x, ps.s.y); }
 
     // day/night: tick % 4 → 0 morning, 1 afternoon, 2 evening, 3 night
@@ -483,4 +517,14 @@ export function createGame(parent: HTMLElement, bridge: Bridge, world: any): Pro
     game.scene.add('world', WorldScene, true, { bridge, world, onReady: resolve });
     (window as any).__game = game;
   });
+}
+
+const ICON_OF: Record<number, string> = {
+  [Act.Eat]: 'food', [Act.Drink]: 'water', [Act.Sleep]: 'zzz', [Act.Forage]: 'berries', [Act.Chop]: 'axe', [Act.Build]: 'hammer', [Act.Farm]: 'wheat',
+  [Act.Socialize]: 'chat', [Act.SeekPartner]: 'heart', [Act.Family]: 'heart', [Act.CareChild]: 'heart', [Act.Pray]: 'pray', [Act.Explore]: 'compass',
+  [Act.Fight]: 'swords', [Act.Raid]: 'swords', [Act.Flee]: 'alert', [Act.Hunt]: 'bow', [Act.Quarry]: 'pick', [Act.Deposit]: 'box', [Act.Play]: 'play',
+};
+function iconFor(act: number, sick: number): number {
+  if (sick && act !== Act.Sleep) return ICONS.indexOf('sick');
+  const k = ICON_OF[act]; return k ? ICONS.indexOf(k) : -1;
 }

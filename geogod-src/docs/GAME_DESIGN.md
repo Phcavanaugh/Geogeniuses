@@ -17,6 +17,13 @@
 - **Multiplayer Free Play** (Phase 5): shared worlds over WebSockets with invitation codes.
 
 ## Time
+**Watch mode.** When you zoom in close (or follow someone) time slows to 1 game hour per real second (choose 1, 2, 4
+or 8 hours per second, or "Normal speed" to opt out until you zoom back out). In watch mode the simulation records the
+exact route each person walked during each 6-hour step, and the renderer replays it at an even pace, so movement on
+screen is the real movement, not an approximation. Small icons over heads show what each person is doing, and the
+person you follow gets a one-line caption explaining what they are doing and why. Pressing a normal speed button while
+zoomed in leaves watch mode until you zoom out.
+
 1 tick = ¼ day (morning, afternoon, evening, night). 360 days per year, 4 seasons of 90 days.
 At 1× the simulation runs 2 ticks per second (a day every 2 seconds); 32× runs 64 ticks per second when the
 device can manage it — the HUD shows the speed actually achieved.

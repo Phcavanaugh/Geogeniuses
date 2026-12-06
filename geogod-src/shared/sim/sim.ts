@@ -101,6 +101,8 @@ export class Sim {
   effCache = new Map<number, Record<string, number>>();
   relations: Record<string, Relation> = {};
   animals: Animal[] = [];
+  /** When true (watch mode), each person records the points they walked through this tick, for smooth honest animation. */
+  recordTrails = false;
   nextAnimalId = 1;
   animalCaps: Record<number, number> = {};
   /** Health damage by source this year (balancing diagnostics). */
@@ -1120,6 +1122,7 @@ export class Sim {
 
   // ---------- per-tick behaviour ----------
   tickPerson(p: Person) {
+    if (this.recordTrails) p.trail = [p.x, p.y];
     const n = this.cfg.needs;
     const sleeping = p.act === Act.Sleep && p.stand < 0;
     // metabolism
@@ -1451,10 +1454,12 @@ export class Sim {
       const reach = budget / cost;
       if (d <= reach) {
         p.x = tx; p.y = ty; budget -= d * cost;
+        if (p.trail) p.trail.push(p.x, p.y);
         const at = this.tileOf(p); if (this.traffic[at] < 60000) this.traffic[at] += 1;
         if (p.path.length) p.path.shift(); else return true;
       } else {
         p.x += dx / d * reach; p.y += dy / d * reach; budget = 0;
+        if (p.trail) p.trail.push(p.x, p.y);
       }
     }
     return false;

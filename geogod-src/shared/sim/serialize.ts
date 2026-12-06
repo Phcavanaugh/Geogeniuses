@@ -29,7 +29,7 @@ const WORLD_FIELDS: [keyof World, any][] = [
 ];
 
 function packPerson(p: Person) {
-  return { ...p, genome: b64(p.genome), p: b64(p.p), skills: Array.from(p.skills), mut: b64(p.mut) };
+  return { ...p, trail: undefined, genome: b64(p.genome), p: b64(p.p), skills: Array.from(p.skills), mut: b64(p.mut) };
 }
 function unpackPerson(o: any): Person {
   return { ...o, genome: unb64(o.genome, Float32Array), p: unb64(o.p, Uint8Array), skills: Float32Array.from(o.skills), mut: o.mut ? unb64(o.mut, Uint8Array) : emptyMutAlleles(), mx: o.mx ?? 0, mutBoost: o.mutBoost ?? 0 };
