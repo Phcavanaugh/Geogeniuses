@@ -145,11 +145,25 @@ export class WorldScene extends Phaser.Scene {
     if (code === 12) return OV.BUSH + this.season * 2 + 1;
     if (code >= 20 && code <= 24) return OV.FARM + (this.season === 3 && code === 20 ? 4 : code - 20);
     if (code === 30) return OV.HUT_SITE;
-    if (code === 31) return this.snow && this.snow[i] ? OV.HUT_SNOW : OV.HUT;
+    const sn = this.snow && this.snow[i];
+    if (code === 31) return sn ? OV.HUT_SNOW : OV.HUT;
+    if (code === 33) return sn ? OV.HOUSE_SNOW : OV.HOUSE;
+    if (code === 34) return sn ? OV.STONE_HOUSE_SNOW : OV.STONE_HOUSE;
+    if (code === 35) return OV.GRANARY;
+    if (code === 36) return OV.WELL;
+    if (code === 37) return OV.SCHOOL;
+    if (code === 38) return OV.SITE;
+    if (code === 50) return OV.FIRE + ((i + this.fireFrame) & 3);
+    if (code >= 60 && code < 76) return OV.ROAD + (code - 60);
     return -1;
   }
 
   applyTiles(m: any) {
+    if (m.terrain) {
+      let changed = false;
+      for (let i = 0; i < m.terrain.length; i++) if (m.terrain[i] !== this.terrain[i]) { this.terrain[i] = m.terrain[i]; changed = true; const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) { t.index = this.groundIndex(i, this.season, this.waterFrame); t.tint = 0xffffff; } }
+      if (changed) this.worldMsg.terrain = this.terrain;
+    }
     const prevOv = this.ov, prevSnow = this.snow, prevOwner = this.owner;
     this.ov = m.overlay; this.snow = m.snow; this.owner = m.owner;
     const n = this.W * this.H;
@@ -169,7 +183,7 @@ export class WorldScene extends Phaser.Scene {
         const f = this.overlayFrame(c, i);
         if (f >= 0) this.over.putTileAt(f, x, y); else this.over.removeTileAt(x, y);
       }
-      const snowy = this.snow![i] && !WATER.has(this.terrain[i]) && c !== 31 && !(c >= 20 && c <= 24);
+      const snowy = this.snow![i] && !WATER.has(this.terrain[i]) && !(c >= 30 && c <= 38) && !(c >= 20 && c <= 24) && c !== 50 && !(c >= 60 && c < 76);
       if (snowy) this.snowL.putTileAt(OV.SNOW_LIGHT, x, y); else this.snowL.removeTileAt(x, y);
     }
     if (force || !prevOwner || this.ownerChanged(prevOwner)) this.drawBorders();
@@ -269,7 +283,11 @@ export class WorldScene extends Phaser.Scene {
     }
     if (time - this.lastWater > 380) { this.lastWater = time; this.animateWater(); }
     if (time - this.lastSway > 900) { this.lastSway = time; this.swayTrees(); }
-    if (time - this.lastFire > 140) { this.lastFire = time; this.fireFrame = (this.fireFrame + 1) % 4; for (const s of this.fires.values()) s.setFrame(OV.CAMPFIRE + this.fireFrame); }
+    if (time - this.lastFire > 140) {
+      this.lastFire = time; this.fireFrame = (this.fireFrame + 1) % 4;
+      for (const s of this.fires.values()) s.setFrame(OV.CAMPFIRE + this.fireFrame);
+      if (this.ov) { const r = this.visibleRect(); for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { const i = y * this.W + x; if (this.ov[i] === 50) { const t = this.over.getTileAt(x, y); if (t) t.index = this.overlayFrame(50, i); } } }
+    }
 
     // people
     const v = cam.worldView, margin = TILE * 4;
@@ -320,6 +338,7 @@ export class WorldScene extends Phaser.Scene {
   drawLights(nightA: number) {
     const g = this.glow; g.clear();
     if (nightA < 0.12) return;
+    void 0;
     for (const [i, s] of this.fires) {
       void i;
       const flick = 0.9 + Math.sin(performance.now() / 90 + s.x) * 0.1;
@@ -328,8 +347,10 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.ov) {
       const r = this.visibleRect();
-      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (this.ov[y * this.W + x] === 31) {
-        g.fillStyle(0xffd080, 0.10 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.7) * TILE, TILE * 0.9);
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+        const c = this.ov[y * this.W + x];
+        if (c === 31 || c === 33 || c === 34 || c === 37) { g.fillStyle(0xffd080, 0.10 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.7) * TILE, TILE * 0.9); }
+        else if (c === 50) { g.fillStyle(0xff7030, 0.18 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.5) * TILE, TILE * 1.6); }
       }
     }
   }
@@ -366,6 +387,7 @@ export class WorldScene extends Phaser.Scene {
       this.drag = { ...this.drag, down: true, moved: false, x: p.x, y: p.y, sx: p.x, sy: p.y };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.target) this.drawTarget(p.x, p.y);
       const p1 = this.input.pointer1, p2 = this.input.pointer2;
       if (p1.isDown && p2.isDown && this.drag.pinch > 0) {
         const d = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
@@ -388,6 +410,22 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  target: { radius: number; color: number } | null = null;
+  targetGfx: Phaser.GameObjects.Graphics | null = null;
+  setTargeting(t: { radius: number; color: number } | null) {
+    this.target = t;
+    if (!this.targetGfx) this.targetGfx = this.add.graphics().setDepth(1100);
+    this.targetGfx.clear();
+  }
+  drawTarget(px: number, py: number) {
+    if (!this.target || !this.targetGfx) return;
+    const cam = this.cameras.main, wp = cam.getWorldPoint(px, py);
+    const tx = Math.floor(wp.x / TILE), ty = Math.floor(wp.y / TILE), r = this.target.radius;
+    const g = this.targetGfx; g.clear();
+    g.fillStyle(this.target.color, 0.28); g.lineStyle(2, this.target.color, 0.95);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 0.5) g.fillRect((tx + dx) * TILE, (ty + dy) * TILE, TILE, TILE);
+    g.strokeCircle((tx + 0.5) * TILE, (ty + 0.5) * TILE, (r + 0.5) * TILE);
+  }
   zoomBy(f: number) { this.targetZoom = Phaser.Math.Clamp(this.targetZoom * f, 0.35, 8); }
 }
 

@@ -50,8 +50,27 @@ The map is indexed in 8×8 chunks (total and best tile for wild food and wood). 
 over distance within a range that grows with risk tolerance, curiosity and courage, then the best unclaimed
 tile in it. Tile claims spread workers out.
 
+## Technology, buildings, roads, fire
+- `Sim.eff(civ)` aggregates technology effects (multipliers such as gather, chop, fish, build, farmYield, spoil,
+  illness, childRisk, poison, move, carry, knowledge; additive fireWarmth, coldComfort, quarry, farmDrought) and is
+  cached until a technology is learned.
+- `researchDaily` adds knowledge and picks research by need ÷ cost; `learnTech` logs discoveries and era changes.
+- Buildings carry an optional `upgrade` target; builders deliver every material in the target's cost (wood, stone).
+- Footsteps increment a per-tile traffic counter; every 10 days tiles with heavy traffic inside a territory become roads
+  (with hysteresis) and traffic decays by 20%.
+- Fire: `world.fire` holds remaining burn ticks; burning tiles consume wood and food, can destroy buildings, spread to
+  neighbours by fuel and rain, hurt people standing in them (who flee), and are processed every tick only while
+  something burns. Natural lightning fires use a per-day stream `Rng(seed, 'events:' + day)`.
+- Terrain edits (spring, raise land, meteor, well completion) mark tiles dirty; `refreshTerrain` rebuilds landmasses,
+  the drinking-water field (wells count as sources), shorelines and resource chunks.
+
+## Divine powers
+`shared/sim/powers.ts`: `powerAvailability` (mana, cooldown) and `applyPower` (validates target, mutates state,
+charges mana, sets cooldown, logs an event). Divine weather is a per-world override layered on top of the shared
+weather roll, so it never changes the shared stream.
+
 ## Conservation
-`Ledger` tracks food harvested, eaten, spoiled, lost on death; wood chopped, used, lost. A test checks
+`Ledger` tracks food harvested, divine (Feast), eaten, spoiled, lost on death; wood chopped, used, lost. A test checks
 harvested = eaten + spoiled + lost + stored + carried.
 
 ## Browser hosting

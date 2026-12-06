@@ -13,9 +13,9 @@
       "frames": {
         "TREE_TEMPERATE": "0-7  (season*2 + swayFrame)", "TREE_JUNGLE": "8-15", "TREE_PINE": "16-23", "TREE_ACACIA": "24-31", "REEDS": "32-39",
         "BUSH": "40-47 (season*2 + [0 berries, 1 bare])", "FARM": "48 tilled, 49 sprouts, 50 growing, 51 ripe, 52 frozen",
-        "HUT_SITE": 56, "HUT": 57, "HUT_SNOW": 58, "CAMPFIRE": "60-63", "SNOW": 64, "SNOW_LIGHT": 65
+        "HUT_SITE": 56, "HUT": 57, "HUT_SNOW": 58, "CAMPFIRE": "60-63", "SNOW": 64, "SNOW_LIGHT": 65, "HOUSE": 66, "HOUSE_SNOW": 67, "STONE_HOUSE": 68, "STONE_HOUSE_SNOW": 69, "GRANARY": 70, "WELL": 71, "SCHOOL": 72, "SITE": 73, "FIRE": "76-79", "ROAD": "80-95 (80 + neighbour mask N1 E2 S4 W8)"
       },
-      "animation": { "treeSway": { "frames": 2, "frameMs": 900 }, "campfire": { "frames": 4, "frameMs": 140 } },
+      "animation": { "treeSway": { "frames": 2, "frameMs": 900 }, "campfire": { "frames": 4, "frameMs": 140 }, "fire": { "frames": 4, "frameMs": 140 } },
       "anchor": [0.5, 0.5]
     },
     {

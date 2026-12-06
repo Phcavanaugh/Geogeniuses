@@ -38,7 +38,7 @@ export function confirmBox(title: string, text: string, okLabel: string): Promis
   return new Promise(res => {
     let close = () => {};
     const box = h('div', { class: 'modal panel col' }, h('h2', {}, title), h('p', {}, text),
-      h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { close(); res(false); } }, 'Cancel'), h('button', { class: 'btn red', onclick: () => { close(); res(true); } }, okLabel)));
+      h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { res(false); close(); } }, 'Cancel'), h('button', { class: 'btn red', onclick: () => { res(true); close(); } }, okLabel)));
     close = modal(box, () => res(false));
   });
 }

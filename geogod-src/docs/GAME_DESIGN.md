@@ -40,6 +40,34 @@ Starvation, thirst, cold, heat, illness (with household contagion), accidents (r
 agility, night vision, terrain), poisonous forage, quarrels, childhood illness (worse without attentive
 parents) and old age (Gompertz hazard around a lifespan set by longevity).
 
+## Technology
+Knowledge is produced every day by adults (intelligence, creativity, curiosity and learning, scaled by how well fed
+they are), by explorers, by a school, and by the *magical affinity* mutation. The people pick what to study from their
+troubles: agriculture first, medicine after illness deaths, weaving after cold deaths, wells when water is far, pottery
+when food is rotting. Data lives in `shared/config/techs.json`. Eras: Primitive, Tribal and Ancient are built; later
+eras are listed in the panel as not built yet.
+
+## Buildings and visible progress
+Homes are built when adults are homeless and no beds are free; once carpentry or masonry is known and materials are
+in store, builders upgrade huts to timber houses and then stone houses. A granary (pottery), well (wells) and school
+(writing) are built once. Woodcutters quarry stone after masonry. Paths that many people walk become roads, which are
+faster to walk on.
+
+## Divine powers
+Mana refills slowly (0.6 a day, max 100) unless "unlimited" is chosen for the world. Each power has a cost and a
+cooldown in game days and is defined in `shared/config/powers.json`. Destructive powers ask for confirmation. Powers
+change real state: Bountiful wilds refills wild food, Grow forest converts open land, Fertile soil, Spring of water,
+Raise land, Gift of settlers (two newcomers with the civilization's founder genes), Healing light, Feast (+300 food),
+Gentle rains / Drought (this world's rain until the year ends), Bless harvest, Fertility blessing (two years),
+Inspiration (+120 knowledge), Grant technology, Peace of mind (no quarrels for two years), Meteor, Lightning,
+Wildfire, Plague, Earthquake, Blizzard, Mutation storm (ten times the mutation rate for children for a year),
+Rare gift (a random rare mutation, heritable), Bless a bloodline (+15 to a person's weakest trait in their genes).
+
+## Rare mutations
+Ten discrete inherited traits (`shared/config/mutations.json`), each a single locus with two copies. Dominant ones
+show with one copy, recessive ones need two, so they can hide in carriers for generations. They arise by chance at
+birth or through divine powers and spread only if their carriers have children.
+
 ## Child-appropriate content
 Family formation and births are abstract: a couple's "family time" may lead to an "expecting" state and
 later a child. Combat is a short "quarrel" with an injury number. No graphic content.

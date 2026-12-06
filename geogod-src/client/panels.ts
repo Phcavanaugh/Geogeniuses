@@ -59,6 +59,7 @@ const LIFE: Record<string, (o: string) => string> = {
   founder: () => 'Arrived as a founder', born: () => 'Born', partner: o => `Formed a family with ${o}`, child: o => `Welcomed a child, ${o}`,
   expecting: o => `Expecting a child with ${o}`, widowed: o => `Lost their partner ${o}`, sick: () => 'Fell ill', injured: () => 'Was injured in an accident',
   poisoned: () => 'Ate something poisonous', quarrel: o => `Quarrelled with ${o}`,
+  twin: () => 'Born a twin', gift: () => 'Touched by a god', settler: () => 'Arrived as a gift of the gods',
 };
 function lifeText(e: any) {
   if (e.k.startsWith('died:')) return 'Died (' + e.k.slice(5) + ')';
@@ -89,6 +90,11 @@ export function renderPerson(body: HTMLElement, d: any, ctx: { inspect: (id: num
     body.appendChild(h('div', { class: 'mute', style: { fontSize: '13px' } }, `Eats about ${d.dailyFood.toFixed(2)} food a day · grown up at ${d.maturity.toFixed(0)} · natural lifespan about ${d.lifespan.toFixed(0)} years`));
     body.appendChild(h('div', { class: 'sect' }, 'Learned skills (not inherited)'));
     for (const s of d.skills) body.appendChild(needBar(s.name[0].toUpperCase() + s.name.slice(1), s.value, '#c08aff'));
+  }
+  if (d.mutations?.length || d.carrier?.length) {
+    body.appendChild(h('div', { class: 'sect' }, 'Rare traits'));
+    if (d.mutations?.length) body.appendChild(h('div', {}, ...d.mutations.map((m: string) => h('span', { class: 'pill', style: { background: '#4a2a5a' } }, m))));
+    if (d.carrier?.length) body.appendChild(h('div', { class: 'mute', style: { fontSize: '13px' } }, 'Hidden carrier of: ' + d.carrier.join(', ')));
   }
   body.appendChild(h('div', { class: 'sect' }, 'Genes (inherited, fixed for life)'));
   body.appendChild(h('div', { class: 'mute', style: { fontSize: '12px', marginBottom: '4px' } }, d.civAvg ? 'Bar = this person. Gold mark = average of their people today.' : ''));
@@ -128,7 +134,13 @@ export async function renderOverview(body: HTMLElement, req: Req, frame: any, ci
     h('dt', {}, 'Settlement'), h('dd', {}, c.settlement ?? '—'),
     h('dt', {}, 'Food store'), h('dd', {}, `${fmt(c.food)} (about ${c.pop ? Math.round(c.food / c.pop) : 0} days)`),
     h('dt', {}, 'Wood'), h('dd', {}, fmt(c.wood)),
-    h('dt', {}, 'Huts / farm plots'), h('dd', {}, `${c.huts} / ${c.farms}`),
+    h('dt', {}, 'Era'), h('dd', {}, c.era),
+    h('dt', {}, 'Researching'), h('dd', {}, c.research ? `${c.research.replace(/_/g, ' ')} (${Math.floor(c.knowledge)} / ${c.researchCost})` : '—'),
+    h('dt', {}, 'Homes / beds'), h('dd', {}, `${c.huts} / ${c.housing}`),
+    h('dt', {}, 'Farm plots'), h('dd', {}, String(c.farms)),
+    h('dt', {}, 'Stone'), h('dd', {}, fmt(c.stone)),
+    Object.keys(c.buffs).length ? [h('dt', {}, 'Blessings'), h('dd', {}, Object.entries(c.buffs).map(([k, v]) => `${k} (${v} yr)`).join(', '))] : null,
+    c.mutants ? [h('dt', {}, 'Rare traits'), h('dd', {}, `${c.mutants} people`)] : null,
     h('dt', {}, 'Generations'), h('dd', {}, String(c.maxGen + 1)),
     h('dt', {}, 'Well fed'), h('dd', {}, Math.round(c.fed * 100) + '%'),
     h('dt', {}, 'Happiness'), h('dd', {}, Math.round(c.happiness * 100) + '%'),
@@ -179,6 +191,11 @@ export async function renderGenetics(body: HTMLElement, req: Req, civ: number, t
     body.appendChild(lineChart([{ values: ys.map((y: any) => y.traits[trait].mean), color: '#f2c14e', label: 'mean' }],
       { xLabels: ys.map((y: any) => y.year), min: 0, max: 100, band: { lo: ys.map((y: any) => y.traits[trait].mean - y.traits[trait].sd), hi: ys.map((y: any) => y.traits[trait].mean + y.traits[trait].sd), color: 'rgba(91,141,224,0.25)' } }));
   }
+  const mut = await req({ type: 'mutations', civ });
+  body.appendChild(h('div', { class: 'sect' }, 'Rare mutations'));
+  const seen = mut.list.filter((m: any) => m.expressed || m.carriers);
+  if (!seen.length) body.appendChild(h('p', { class: 'mute', style: { margin: '4px 0' } }, 'None yet. Rare traits appear by chance at birth (or by divine gift) and spread only if their carriers have children.'));
+  for (const m of seen) body.appendChild(h('div', { class: 'event' }, h('b', {}, m.name), ` — ${m.expressed} show it, ${m.carriers} hidden carriers · ${m.inheritance}`, h('div', { class: 'mute', style: { fontSize: '12px' } }, m.desc)));
   body.appendChild(h('div', { class: 'sect' }, 'All traits: change since founding'));
   const rows = TRAITS.map((t, i) => ({ i, name: t.name, d: cur[i].mean - founders[i].mean, sd: cur[i].sd })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
   const grid = h('div', { class: 'tgrid', style: { gridTemplateColumns: '1fr 54px 54px' } }, h('b', {}, 'Trait'), h('b', {}, 'Δ mean'), h('b', {}, 'SD'));
@@ -200,4 +217,32 @@ export async function renderHistory(body: HTMLElement, req: Req, civs: any[], in
       c ? h('span', { style: { color: hexc(c.color) } }, '■ ') : null,
       e.who != null ? h('span', { class: 'link', onclick: () => inspect(e.who) }, e.text) : e.text));
   }
+}
+
+export async function renderTech(body: HTMLElement, req: Req, frame: any, civ: number) {
+  const r = await req({ type: 'techs' });
+  clear(body);
+  const c = r.civs[civ];
+  body.appendChild(h('div', { class: 'row' }, img(icon('bulb')), h('h2', { class: 'grow' }, 'Technology'), h('span', { class: 'pill' }, r.eras[c.era] + ' era')));
+  const cur = c.research ? r.techs.find((t: any) => t.key === c.research) : null;
+  if (cur) {
+    body.appendChild(h('p', { style: { margin: '8px 0 2px' } }, 'Researching ', h('b', {}, cur.name)));
+    body.appendChild(h('div', { class: 'bar' }, h('i', { style: { width: Math.min(100, c.knowledge / cur.cost * 100) + '%', background: '#f2c14e' } })));
+    body.appendChild(h('div', { class: 'mute', style: { fontSize: '13px' } }, `${Math.floor(c.knowledge)} of ${cur.cost} knowledge`));
+  }
+  body.appendChild(h('p', { class: 'mute', style: { fontSize: '13px' } }, 'Knowledge comes from adults thinking (intelligence, creativity, curiosity, learning), from explorers and from schools. It is learned culture, not genes. The people choose what to study based on their troubles.'));
+  for (let era = 0; era < r.eras.length; era++) {
+    const list = r.techs.filter((t: any) => t.era === era);
+    if (!list.length) { body.appendChild(h('div', { class: 'sect mute' }, r.eras[era] + ' — not built yet')); continue; }
+    body.appendChild(h('div', { class: 'sect' }, r.eras[era]));
+    const g = h('div', { class: 'techgrid' });
+    for (const t of list) {
+      const known = c.techs.includes(t.key), ready = t.requires.every((q: string) => c.techs.includes(q));
+      g.appendChild(h('div', { class: 'tech' + (known ? ' known' : '') + (c.research === t.key ? ' now' : '') + (!known && !ready ? ' locked' : '') },
+        h('b', {}, (known ? '✓ ' : '') + t.name, h('span', { class: 'mute', style: { fontWeight: 400 } }, ` · ${t.cost}`)),
+        h('small', {}, t.desc, t.requires.length ? ` Needs: ${t.requires.map((q: string) => r.techs.find((x: any) => x.key === q)?.name).join(', ')}.` : '', t.unlocks.length ? ` Unlocks: ${t.unlocks.join(', ').replace(/_/g, ' ')}.` : '')));
+    }
+    body.appendChild(g);
+  }
+  void frame;
 }

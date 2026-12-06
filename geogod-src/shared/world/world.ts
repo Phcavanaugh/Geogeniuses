@@ -240,14 +240,14 @@ export function computeLandmass(w: World) {
 }
 
 /** Multi-source BFS: for every walkable tile, the nearest tile where fresh water can be drunk. */
-export function computeDrinkField(w: World) {
+export function computeDrinkField(w: World, extraSources: number[] = []) {
   const n = w.w * w.h; w.drinkAt.fill(-1); w.drinkDist.fill(65535);
   const q = new Int32Array(n); let qh = 0, qt = 0;
   for (let i = 0; i < n; i++) {
     if (!isWalkable(w, i)) continue;
     const t = w.terrain[i];
     const src = TERRAIN[t].drinkable || nbrs4(w.w, i % w.w, (i / w.w) | 0).some(j => TERRAIN[w.terrain[j]].drinkable);
-    if (src) { w.drinkAt[i] = i; w.drinkDist[i] = 0; q[qt++] = i; }
+    if (src || extraSources.includes(i)) { w.drinkAt[i] = i; w.drinkDist[i] = 0; q[qt++] = i; }
   }
   while (qh < qt) {
     const i = q[qh++];

@@ -2,11 +2,11 @@ import type { Genome, FounderSpec } from '../genetics/genetics';
 
 export const enum Act {
   Idle = 0, Eat, Drink, Sleep, Forage, Deposit, Chop, Build, Farm, Socialize, SeekPartner,
-  Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander,
+  Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander, Quarry,
 }
 export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
   'Building', 'Farming', 'Socializing', 'Looking for a partner', 'Family time', 'Caring for a child', 'Praying',
-  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering'];
+  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone'];
 
 export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child }
 export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child'];
@@ -30,7 +30,7 @@ export interface Person {
   happiness: number;    // 0..1
   urge: number;         // 0..1 reproductive urge
   social: number;       // 0..1 recent social contact
-  invFood: number; invWood: number;
+  invFood: number; invWood: number; invStone?: number;
   x: number; y: number;
   act: Act; actTicks: number; target: number; stand: number; stuck: number; workSite: number;
   sick: number;
@@ -43,12 +43,14 @@ export interface Person {
   generation: number;
   carer: number;        // tick last cared for (infants)
   path: number[]; pathFor: number; // cached route to `stand`
+  mut: Uint8Array; mx: number;     // rare-mutation alleles and expressed mask
+  mutBoost: number;                // tick until which this person's children mutate ten times as often
 }
 
 export interface DeadRecord {
   id: number; name: string; sex: 0 | 1; born: number; died: number; cause: string;
   civ: number; mother: number; father: number; children: number[]; p: Uint8Array; generation: number;
-  life: LifeEvent[]; genome?: Genome;
+  life: LifeEvent[]; genome?: Genome; mut?: Uint8Array; mx?: number;
 }
 
 export interface Building {
@@ -60,6 +62,7 @@ export interface Building {
   // farm plot state
   stage?: number;       // 0 empty, 1 growing, 2 ripe
   growth?: number;      // days grown
+  upgrade?: string;     // type this building is being upgraded to
 }
 
 export interface Settlement {
@@ -75,6 +78,8 @@ export interface Civ {
   founded: number; alive: boolean; extinctAt: number;
   births: number; deaths: number;
   founderStats: TraitStat[];
+  knowledge: number; techs: string[]; research: string | null;
+  buffs: Record<string, number>; // buff key -> tick it expires
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }
@@ -89,7 +94,7 @@ export interface YearStat {
 
 /** Food/wood conservation ledger — tested so nothing is created from nothing. */
 export interface Ledger {
-  foodHarvested: number; foodEaten: number; foodSpoiled: number; foodLost: number; foodBirth: number;
+  foodHarvested: number; foodDivine?: number; foodEaten: number; foodSpoiled: number; foodLost: number; foodBirth: number;
   woodChopped: number; woodUsed: number; woodLost: number;
 }
 

@@ -1,0 +1,24 @@
+{
+  "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups.",
+  "eras": ["Primitive", "Tribal", "Ancient", "Medieval", "Renaissance", "Industrial", "Modern", "Futuristic"],
+  "knowledgePerAdultPerDay": 0.012,
+  "techs": [
+    {"key":"fire","name":"Fire","era":0,"cost":35,"requires":[],"effects":{"fireWarmth":4,"illness":0.95},"unlocks":[],"desc":"Hearths keep people warm and cook food."},
+    {"key":"stone_tools","name":"Stone tools","era":0,"cost":55,"requires":[],"effects":{"gather":1.15,"chop":1.3},"unlocks":[],"desc":"Sharp edges for cutting plants and wood."},
+    {"key":"forage_lore","name":"Foraging lore","era":0,"cost":55,"requires":[],"effects":{"poison":0.4,"gather":1.08},"unlocks":[],"desc":"Knowing which plants are safe."},
+    {"key":"agriculture","name":"Agriculture","era":1,"cost":140,"requires":["stone_tools"],"effects":{},"unlocks":["farm"],"desc":"Sowing and harvesting crops on farm plots."},
+    {"key":"fishing","name":"Fishing","era":1,"cost":110,"requires":["stone_tools"],"effects":{"fish":1.6},"unlocks":[],"desc":"Lines and traps: far more food from water."},
+    {"key":"pottery","name":"Pottery","era":1,"cost":170,"requires":["fire"],"effects":{"spoil":0.75},"unlocks":["granary"],"desc":"Sealed pots keep food from spoiling."},
+    {"key":"herbalism","name":"Herbal medicine","era":1,"cost":190,"requires":["forage_lore"],"effects":{"illness":0.65,"childRisk":0.8},"unlocks":[],"desc":"Remedies for fevers and wounds."},
+    {"key":"carpentry","name":"Carpentry","era":1,"cost":220,"requires":["stone_tools"],"effects":{"build":1.35},"unlocks":["house"],"desc":"Timber frames: larger, warmer houses."},
+    {"key":"weaving","name":"Weaving","era":1,"cost":230,"requires":["agriculture"],"effects":{"coldComfort":5},"unlocks":[],"desc":"Cloth and blankets against the cold."},
+    {"key":"wells","name":"Wells","era":1,"cost":240,"requires":["pottery"],"effects":{},"unlocks":["well"],"desc":"Fresh water inside the village."},
+    {"key":"domestication","name":"Domestication","era":1,"cost":300,"requires":["agriculture"],"effects":{"farmYield":1.3},"unlocks":[],"desc":"Tame animals pull ploughs and give milk."},
+    {"key":"writing","name":"Writing","era":2,"cost":450,"requires":["pottery"],"effects":{"knowledge":1.5},"unlocks":["school"],"desc":"Knowledge outlives the people who found it."},
+    {"key":"bronze","name":"Bronze working","era":2,"cost":550,"requires":["pottery","carpentry"],"effects":{"gather":1.12,"chop":1.25,"farmYield":1.1,"build":1.15},"unlocks":[],"desc":"Metal tools for every job."},
+    {"key":"wheel","name":"The wheel","era":2,"cost":480,"requires":["carpentry"],"effects":{"move":1.12,"carry":1.3},"unlocks":[],"desc":"Carts carry more, faster."},
+    {"key":"masonry","name":"Masonry","era":2,"cost":560,"requires":["carpentry"],"effects":{"quarry":1},"unlocks":["stone_house"],"desc":"Cut stone for lasting homes."},
+    {"key":"irrigation","name":"Irrigation","era":2,"cost":650,"requires":["wells","domestication"],"effects":{"farmYield":1.35,"farmDrought":1},"unlocks":[],"desc":"Channels keep crops alive in dry years."},
+    {"key":"mathematics","name":"Mathematics","era":2,"cost":800,"requires":["writing"],"effects":{"knowledge":1.3,"build":1.1},"unlocks":[],"desc":"Counting, measuring, planning."}
+  ]
+}

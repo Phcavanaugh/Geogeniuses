@@ -1,8 +1,9 @@
 import { h, clear, img, toast, modal, confirmBox, fmt } from './dom';
-import { icon, flagURL, CIV_COLORS } from './art';
+import { icon, flagURL, CIV_COLORS, powerIcon, POWER_COLORS } from './art';
+import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
-import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory } from './panels';
+import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
 import { TERRAIN } from '../shared/world/terrain';
@@ -109,9 +110,10 @@ function defaultCiv(i: number): CivSetup {
   return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20 };
 }
 
-function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[] }) {
+function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean }) {
   clear(ui);
-  const st = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)] };
+  const st: any = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)], unlimited: false, disasters: true };
+  st.unlimited ??= false; st.disasters ??= true;
   const seed = h('input', { type: 'text', value: st.seed, oninput: () => { st.seed = seed.value.trim() || 'seed'; preview(); } });
   const size = h('select', { onchange: () => { st.size = +size.value; preview(); } }, ...SIZES.map(([v, l]) => h('option', { value: v, selected: v === st.size }, `${v}×${v} · ${l}`)));
   const prevImg = h('img', { class: 'px', style: { width: '100%', maxWidth: '320px', aspectRatio: '1', border: '3px solid #0b0e1c', display: 'block', margin: '0 auto', imageRendering: 'pixelated' } });
@@ -126,9 +128,9 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[] }) {
   const civBox = h('div', { class: 'list' });
   const drawCivs = () => {
     clear(civBox);
-    st.civs.forEach((c, i) => civBox.appendChild(h('div', { class: 'panel save-item' }, img(flagURL(c.flag, c.color), 'flag'),
+    st.civs.forEach((c: CivSetup, i: number) => civBox.appendChild(h('div', { class: 'panel save-item' }, img(flagURL(c.flag, c.color), 'flag'),
       h('div', { class: 'meta' }, h('b', {}, c.name), h('span', { class: 'mute' }, `${c.founders} founders`)),
-      h('button', { class: 'btn small', onclick: async () => { const r = await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: st.civs.map(x => x.color) }); if (r) st.civs[i] = r; showNewWorld(st); } }, 'Design genes'),
+      h('button', { class: 'btn small', onclick: async () => { const r = await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: st.civs.map((x: CivSetup) => x.color) }); if (r) st.civs[i] = r; showNewWorld(st); } }, 'Design genes'),
       st.civs.length > 1 ? h('button', { class: 'btn small red', onclick: () => { st.civs.splice(i, 1); drawCivs(); } }, 'Remove') : null)));
     if (st.civs.length < 4) civBox.appendChild(h('button', { class: 'btn dark', onclick: () => { st.civs.push(defaultCiv(st.civs.length)); drawCivs(); } }, '+ Add another civilization'));
   };
@@ -139,15 +141,24 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[] }) {
       h('label', { class: 'mute' }, 'World seed — the same seed always makes the same world'),
       h('div', { class: 'row' }, h('div', { class: 'grow' }, seed), h('button', { class: 'btn dark', onclick: () => { st.seed = randomSeed(); seed.value = st.seed; preview(); } }, 'Random')),
       h('label', { class: 'mute' }, 'Size'), size, prevImg),
+    h('div', { class: 'panel card col' }, h('b', {}, 'Rules'),
+      toggleRow('Unlimited divine powers (no mana)', () => st.unlimited, v => st.unlimited = v),
+      toggleRow('Natural wildfires', () => st.disasters, v => st.disasters = v)),
     h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
     h('button', { class: 'btn', style: { fontSize: '20px', padding: '14px' }, onclick: () => startNew(st) }, 'Create world'))));
   preview();
 }
 
 // ---------------- game ----------------
-async function startNew(st: { seed: string; size: number; civs: CivSetup[] }) {
+function toggleRow(label: string, get: () => boolean, set: (v: boolean) => void) {
+  const b = h('button', { class: 'btn small ' + (get() ? 'on' : 'dark') }, get() ? 'On' : 'Off');
+  b.onclick = () => { set(!get()); b.className = 'btn small ' + (get() ? 'on' : 'dark'); b.textContent = get() ? 'On' : 'Off'; };
+  return h('div', { class: 'row' }, h('span', { class: 'grow' }, label), b);
+}
+
+async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean }) {
   current = { saveId: newId(), setup: JSON.parse(JSON.stringify(st)) };
-  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs });
+  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters });
 }
 async function loadSave(id: string) {
   const s = await saves.get(id);
@@ -158,7 +169,7 @@ async function loadSave(id: string) {
 
 function stopGame() {
   if ((window as any).__game) { (window as any).__game.destroy(true); (window as any).__game = null; }
-  scene = null; frame = null; followId = -1; side.open = false; document.body.classList.remove('side-open');
+  scene = null; frame = null; followId = -1; side.open = false; targeting = null; targetBar.remove(); powerDrawer.remove(); powersOpen = false; document.body.classList.remove('side-open');
   if (worker) { worker.terminate(); worker = null; }
   listeners.length = 0;
   clearInterval(autosave);
@@ -178,7 +189,8 @@ async function enterGame(startMsg: any) {
   const overlays = { territory: prefs.get('territory', true), field: null as string | null };
   const bridge: Bridge = {
     worker: worker!, overlays,
-    onPick: async (x, y) => {
+    onPick: async (x, y, sx, sy) => {
+      if (targeting) { scene?.drawTarget(sx, sy); useTargetedPower(x, y); return; }
       const r = await req({ type: 'pick', x, y, r: Math.max(0.9, 1.6 / (scene?.cameras.main.zoom ?? 2) * 2) });
       if (r.id >= 0) openPerson(r.id); else if (side.open && side.tab === 'person') side.close();
     },
@@ -237,10 +249,17 @@ function buildHud(world: any, bridge: Bridge) {
       h('button', { class: 'btn toolbtn dark', title: 'Go home', onclick: () => { if (frame) scene?.centerOnTile(frame.civs[panelCiv]?.center ?? frame.civs[0].center); } }, img(icon('house', 3)))),
     h('div', { class: 'row', style: { gap: '6px' } }, terrBtn, fieldBtn));
   const tool = (ic: string, title: string, f: () => void) => h('button', { class: 'btn toolbtn', title, onclick: f }, img(icon(ic, 3)));
+  const manaFill = h('i', {});
+  const manaTxt = h('span', { class: 'mute', style: { fontSize: '12px' } });
+  const powerBtn = h('button', { class: 'btn toolbtn', title: 'Divine powers', onclick: () => togglePowers() }, img(icon('bolt', 3)));
+  const manaBox = h('div', { class: 'panel mana', onclick: () => togglePowers() }, img(icon('mana')), h('div', { class: 'bar', style: { width: '90px' } }, manaFill), manaTxt);
+  top.appendChild(manaBox);
   const right = h('div', { class: 'hud-right' },
+    powerBtn,
     tool('chart', 'People & charts', () => side.show('overview')),
     tool('dna', 'Genetics', () => side.show('genetics')),
     tool('scroll', 'History', () => side.show('history')),
+    tool('bulb', 'Technology', () => side.show('tech')),
     tool('save', 'Save', () => saveNow(true)),
     h('button', { class: 'btn toolbtn dark', title: 'Menu', onclick: async () => { await saveNow(false); showMenu(); } }, '≡'));
   ui.appendChild(top); ui.appendChild(left); ui.appendChild(right);
@@ -249,7 +268,7 @@ function buildHud(world: any, bridge: Bridge) {
   const body = h('div', { class: 'body' });
   const tabs = h('div', { class: 'tabs' });
   const panel = h('div', { class: 'side panel' }, tabs, body, h('button', { class: 'btn small dark close', onclick: () => side.close() }, '×'));
-  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['history', 'History'], ['person', 'Person'], ['tree', 'Family']];
+  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['tech', 'Tech'], ['history', 'History'], ['person', 'Person'], ['tree', 'Family']];
   let refreshTimer: any = null;
   const render = async () => {
     if (!frame) return;
@@ -258,13 +277,14 @@ function buildHud(world: any, bridge: Bridge) {
       if ((k === 'person' || k === 'tree') && personId < 0) continue;
       tabs.appendChild(h('button', { class: 'btn small ' + (side.tab === k ? 'on' : 'dark'), onclick: () => side.show(k) }, l));
     }
-    if (frame.civs.length > 1 && (side.tab === 'overview' || side.tab === 'genetics')) {
+    if (frame.civs.length > 1 && (side.tab === 'overview' || side.tab === 'genetics' || side.tab === 'tech')) {
       for (const c of frame.civs) tabs.appendChild(h('button', { class: 'btn small ' + (panelCiv === c.id ? 'alt' : 'dark'), onclick: () => { panelCiv = c.id; render(); } }, img(flagURL(c.flag, c.color, 18, 12))));
     }
     const sy = body.scrollTop;
     if (side.tab === 'overview') await renderOverview(body, req, frame, panelCiv);
     else if (side.tab === 'genetics') await renderGenetics(body, req, panelCiv, panelTrait, (t) => { panelTrait = t; render(); });
     else if (side.tab === 'history') await renderHistory(body, req, frame.civs, openPerson);
+    else if (side.tab === 'tech') await renderTech(body, req, frame, panelCiv);
     else if (side.tab === 'person') { const r = await req({ type: 'inspect', id: personId }); renderPerson(body, r.data, personCtx()); }
     else if (side.tab === 'tree') { const r = await req({ type: 'tree', id: personId }); renderTree(body, r.data, openPerson); }
     body.scrollTop = sy;
@@ -282,6 +302,12 @@ function buildHud(world: any, bridge: Bridge) {
 
   let lastAlive = true;
   hud.update = (f: any) => {
+    if (f.god) {
+      manaFill.style.width = (f.god.unlimited ? 100 : Math.max(0, f.god.mana / f.god.max * 100)) + '%';
+      manaFill.style.background = '#5b8de0';
+      manaTxt.textContent = f.god.unlimited ? '∞' : String(Math.floor(f.god.mana));
+      if (powersOpen) refreshPowers(f);
+    }
     const seasons: Record<string, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
     clockYr.textContent = 'YEAR ' + f.year;
     clockSea.textContent = `${seasons[f.season]} · day ${f.dayOfYear % 90 + 1}`;
@@ -317,6 +343,72 @@ function buildHud(world: any, bridge: Bridge) {
 }
 let autosave: any = null;
 document.addEventListener('visibilitychange', () => { if (document.hidden && worker) saveNow(false); });
+
+// ---------------- divine powers ----------------
+let powersOpen = false;
+let powerCat = 'creation';
+let targeting: { key: string; target: string } | null = null;
+const powerDrawer = h('div', { class: 'powers panel' });
+const targetBar = h('div', { class: 'targetbar panel' });
+function togglePowers() { powersOpen = !powersOpen; if (powersOpen) { ui.appendChild(powerDrawer); refreshPowers(frame, true); } else powerDrawer.remove(); }
+function refreshPowers(f: any, rebuild = false) {
+  if (!f?.god) return;
+  if (rebuild || !powerDrawer.childElementCount) {
+    clear(powerDrawer);
+    const cats = ['creation', 'blessing', 'civilization', 'destruction', 'genetic'];
+    const names: Record<string, string> = { creation: 'Create', blessing: 'Bless', civilization: 'Guide', destruction: 'Destroy', genetic: 'Genes' };
+    powerDrawer.appendChild(h('div', { class: 'row', style: { gap: '4px' } },
+      ...cats.map(c => h('button', { class: 'btn small ' + (c === powerCat ? 'on' : 'dark'), style: { borderColor: POWER_COLORS[c] }, onclick: () => { powerCat = c; refreshPowers(frame, true); } }, names[c])),
+      h('span', { class: 'grow' }),
+      f.civs.length > 1 ? h('span', { class: 'mute', style: { fontSize: '13px' } }, 'People: ', img(flagURL(f.civs[panelCiv].flag, f.civs[panelCiv].color, 18, 12))) : null,
+      h('button', { class: 'btn small dark', onclick: () => togglePowers() }, '×')));
+    const grid = h('div', { class: 'pgrid' });
+    for (const p of POWERS.filter(x => x.cat === powerCat)) {
+      grid.appendChild(h('button', { class: 'pbtn', 'data-k': p.key, title: p.desc, onclick: () => choosePower(p.key) },
+        img(powerIcon(p.cat, p.key)), h('b', {}, p.name), h('span', { class: 'cost' }, `${p.mana} mana`), h('small', {}, p.desc)));
+    }
+    powerDrawer.appendChild(grid);
+  }
+  for (const btn of Array.from(powerDrawer.querySelectorAll('.pbtn')) as HTMLElement[]) {
+    const st = f.god.powers[btn.dataset.k!];
+    btn.classList.toggle('off', !st.ok);
+    (btn.querySelector('.cost') as HTMLElement).textContent = st.ok ? `${POWERS.find(p => p.key === btn.dataset.k)!.mana} mana` : st.why === 'Recharging' ? `ready in ${st.days} days` : st.why;
+  }
+}
+async function choosePower(key: string) {
+  const p = POWERS.find(x => x.key === key)!;
+  const st = frame?.god?.powers[key];
+  if (!st?.ok) { toast(st?.why === 'Recharging' ? `${p.name} is recharging (${st.days} days)` : st?.why ?? 'Unavailable'); return; }
+  if (p.target === 'civ') {
+    if (p.confirm && !(await confirmBox(p.name + '?', p.desc, 'Do it'))) return;
+    const r = await req({ type: 'power', cmd: { key, civ: panelCiv } });
+    toast(r.ok ? r.message : r.message);
+    return;
+  }
+  targeting = { key, target: p.target };
+  powersOpen = false; powerDrawer.remove();
+  scene?.setTargeting(p.target === 'tile' ? { radius: Math.max(0, p.radius), color: parseInt(POWER_COLORS[p.cat].slice(1), 16) } : null);
+  clear(targetBar);
+  targetBar.appendChild(h('div', { class: 'row' }, img(powerIcon(p.cat, p.key, 2)), h('b', { class: 'grow' }, p.target === 'person' ? `Tap a person to use ${p.name}` : `Tap the map to use ${p.name}`),
+    h('button', { class: 'btn small dark', onclick: cancelTargeting }, 'Cancel')));
+  ui.appendChild(targetBar);
+}
+function cancelTargeting() { targeting = null; targetBar.remove(); scene?.setTargeting(null); }
+async function useTargetedPower(x: number, y: number) {
+  if (!targeting || !scene) return;
+  const p = POWERS.find(q => q.key === targeting!.key)!;
+  const tile = Math.floor(y) * scene.W + Math.floor(x);
+  let person: number | undefined;
+  if (p.target === 'person') {
+    const r = await req({ type: 'pick', x, y, r: 2 });
+    if (r.id < 0) { toast('No one there — tap closer to a person'); return; }
+    person = r.id;
+  }
+  if (p.confirm && !(await confirmBox(p.name + '?', p.desc + ' This cannot be undone.', 'Do it'))) return;
+  const r = await req({ type: 'power', cmd: { key: p.key, tile, civ: panelCiv, person } });
+  toast(r.message);
+  if (r.ok) { cancelTargeting(); if (person != null) openPerson(person); }
+}
 
 function personCtx() {
   return {

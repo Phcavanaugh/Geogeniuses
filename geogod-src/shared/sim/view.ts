@@ -1,23 +1,33 @@
 // Compact views of the simulation for renderers and UIs (browser worker, future server deltas).
-import { Sim, BUILDINGS } from './sim';
+import { Sim, BUILDINGS, ERAS, TECH_BY, isHome } from './sim';
+import { mutNames, NM, MUTS } from '../genetics/mutations';
 import { T, TERRAIN } from '../world/terrain';
 import { Act, ACT_NAMES, JOB_NAMES, SKILLS, Person } from './types';
 import { TRAITS, NT } from '../genetics/genetics';
 
 /** Overlay codes (one byte per tile). */
-export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, FARM: 20 /* +stage 0..4 */, HUT_SITE: 30, HUT: 31, CAMPFIRE: 32 };
+export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, FARM: 20 /* +stage 0..4 */, HUT_SITE: 30, HUT: 31, CAMPFIRE: 32,
+  HOUSE: 33, STONE_HOUSE: 34, GRANARY: 35, WELL: 36, SCHOOL: 37, SITE: 38, FIRE: 50, ROAD: 60 /* +mask 0..15 */ };
+const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE };
 export const TREE_KIND = { temperate: 0, jungle: 1, pine: 2, acacia: 3, reeds: 4 };
 
 export function overlayCodes(sim: Sim, out: Uint8Array) {
   const w = sim.world, n = w.w * w.h;
   for (let i = 0; i < n; i++) {
+    if (w.fire[i]) { out[i] = OC.FIRE; continue; }
     const b = w.building[i];
     if (b >= 0) {
       const bd = sim.buildings[b];
       if (bd.type === 'farm') out[i] = bd.complete ? OC.FARM + (bd.stage === 2 ? 3 : bd.stage === 1 ? ((bd.growth ?? 0) > sim.cfg.farm.growDays * 0.45 ? 2 : 1) : 0) : OC.FARM;
-      else if (bd.type === 'hut') out[i] = bd.complete ? OC.HUT : OC.HUT_SITE;
-      else out[i] = OC.CAMPFIRE;
+      else if (!bd.complete) out[i] = bd.type === 'hut' ? OC.HUT_SITE : OC.SITE;
+      else out[i] = BCODE[bd.type] ?? OC.HUT;
       continue;
+    }
+    if (sim.road[i]) {
+      const W = w.w; let m = 0;
+      const isR = (j: number) => sim.road[j] || (w.building[j] >= 0 && sim.buildings[w.building[j]].type !== 'farm');
+      if (i >= W && isR(i - W)) m |= 1; if (i % W < W - 1 && isR(i + 1)) m |= 2; if (i < n - W && isR(i + W)) m |= 4; if (i % W > 0 && isR(i - 1)) m |= 8;
+      out[i] = OC.ROAD + m; continue;
     }
     const t = w.terrain[i], def = TERRAIN[t];
     if (def.water) { out[i] = 0; continue; }
@@ -71,6 +81,7 @@ export function personDetail(sim: Sim, id: number) {
     children: (rec.children as number[]).map(c => personRef(sim, c)).filter(Boolean),
     life: (rec.life as any[]).map(e => ({ year: Math.floor(e.t / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)), k: e.k, o: e.o != null ? personRef(sim, e.o) : null })),
   };
+  if (d) { out.mutations = mutNames(d.mx ?? 0); }
   if (d) { out.cause = d.cause; out.diedYear = Math.floor(d.died / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)); }
   if (p) {
     out.x = p.x; out.y = p.y;
@@ -87,6 +98,8 @@ export function personDetail(sim: Sim, id: number) {
     out.sick = p.sick > 0; out.expecting = !!p.expecting;
     out.carrying = { food: p.invFood, wood: p.invWood };
     out.lifespan = sim.lifespan(p); out.maturity = sim.maturityYears(p);
+    out.mutations = mutNames(p.mx);
+    out.carrier = MUTS.filter((m, i) => !(p.mx & (1 << i)) && (p.mut[i * 2] || p.mut[i * 2 + 1])).map(m => m.name);
     // genetic differences vs. civ average
     const pop = sim.people.filter(q => q.civ === p.civ);
     const avg = new Array(NT).fill(0);
@@ -117,7 +130,13 @@ export function civSummary(sim: Sim) {
       id: c.id, name: c.name, color: c.color, flag: c.flag, alive: c.alive, pop: pop.length,
       adults: pop.filter(p => sim.isAdult(p)).length, births: c.births, deaths: c.deaths,
       food: sts.reduce((a, s) => a + s.store.food, 0), wood: sts.reduce((a, s) => a + s.store.wood, 0),
-      huts: sim.buildings.filter(b => b.civ === c.id && b.type === 'hut' && b.complete).length,
+      huts: sim.buildings.filter(b => b.civ === c.id && isHome(b) && b.complete && !(b as any).destroyed).length,
+      housing: sim.buildings.filter(b => b.civ === c.id && b.complete && !(b as any).destroyed).reduce((a, b) => a + (BUILDINGS[b.type].housing || 0), 0),
+      stone: sts.reduce((a, s) => a + s.store.stone, 0),
+      knowledge: c.knowledge, techs: c.techs, research: c.research, era: ERAS[sim.era(c)],
+      researchCost: c.research ? TECH_BY[c.research].cost : 0,
+      buffs: Object.fromEntries(Object.entries(c.buffs).filter(([, v]) => v > sim.tick).map(([k, v]) => [k, Math.ceil((v - sim.tick) / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear) * 10) / 10])),
+      mutants: pop.filter(p => p.mx).length,
       farms: sim.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
       center: sts[0]?.center ?? 0, settlement: sts[0]?.name,
       fed: pop.length ? pop.reduce((a, p) => a + p.fed, 0) / pop.length : 0,
@@ -138,3 +157,15 @@ export function traitDistribution(sim: Sim, civ: number, t: number) {
 
 export { BUILDINGS, Act, TRAITS };
 export type { Person };
+
+export function mutationCounts(sim: Sim, civ: number) {
+  const out = MUTS.map(m => ({ key: m.key, name: m.name, desc: m.desc, inheritance: m.inheritance, expressed: 0, carriers: 0 }));
+  for (const p of sim.people) {
+    if (p.civ !== civ) continue;
+    for (let m = 0; m < NM; m++) {
+      if (p.mx & (1 << m)) out[m].expressed++;
+      else if (p.mut[m * 2] || p.mut[m * 2 + 1]) out[m].carriers++;
+    }
+  }
+  return out;
+}
