@@ -217,6 +217,9 @@ async function enterGame(startMsg: any) {
   });
   clear(ui);
   scene = await createGame(gameEl, bridge, world);
+  // Phones (iPhone Safari especially) can drop the graphics context under memory pressure, which
+  // freezes the picture and input. If that happens, save and quietly rebuild the view from the save.
+  (window as any).__game?.canvas?.addEventListener('webglcontextlost', (e: Event) => { e.preventDefault(); void recoverDisplay(); }, { once: true });
   worker!.postMessage({ type: 'speed', speed: 0 });
   // re-request tiles now that the scene exists
   worker!.postMessage({ type: 'stepDay' });
@@ -489,6 +492,21 @@ function personCtx() {
   };
 }
 function openPerson(id: number) { personId = id; side.show('person'); }
+
+let recovering = false;
+async function recoverDisplay() {
+  if (recovering || !current || !worker) return;
+  recovering = true;
+  try {
+    const sp = userSpeed;
+    const cam = scene?.cameras.main; const at = cam ? { x: cam.midPoint.x, y: cam.midPoint.y, z: cam.zoom } : null;
+    await saveNow(false);
+    await loadSave(current.saveId);
+    if (at && scene) { scene.cameras.main.setZoom(at.z); scene.targetZoom = at.z; scene.cameras.main.centerOn(at.x, at.y); }
+    if (sp > 0) hud.setSpeed(sp);
+    toast('Your device reset the display, so the world was saved and reloaded.', 4000);
+  } finally { recovering = false; }
+}
 
 async function saveNow(show: boolean) {
   if (!worker || !current) return;

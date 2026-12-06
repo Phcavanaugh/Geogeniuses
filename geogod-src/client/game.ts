@@ -79,7 +79,7 @@ export class WorldScene extends Phaser.Scene {
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
   coast!: Phaser.GameObjects.Graphics;
-  clouds: { g: Phaser.GameObjects.Graphics; x: number; y: number; v: number }[] = [];
+  clouds: { g: Phaser.GameObjects.Image; x: number; y: number; v: number }[] = [];
   latest: any = null;
   tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0; lastNightAmp = 0;
   targetZoom = 2;
@@ -211,18 +211,22 @@ export class WorldScene extends Phaser.Scene {
   }
 
   makeClouds() {
-    // soft, blocky cloud shadows drifting slowly across the land (real time, not game time)
-    const n = Math.max(4, Math.round(this.W * this.H / 2600));
+    // soft, blocky cloud shadows drifting slowly across the land (real time, not game time).
+    // Each is drawn ONCE into a tiny canvas (1 px per 4x4 block) and shown as a scaled image,
+    // so a cloud costs one sprite per frame instead of thousands of rectangles.
+    const n = Math.max(4, Math.round(this.W * this.H / 2600)), B = 4;
     for (let k = 0; k < n; k++) {
-      const g = this.add.graphics().setDepth(950);
-      const r = 3 + Math.random() * 4, B = 4;
+      const r = 3 + Math.random() * 4, wpx = Math.ceil(r * 5 * TILE / B), hpx = Math.ceil(r * 2.4 * TILE / B);
+      const c = document.createElement('canvas'); c.width = wpx; c.height = hpx;
+      const g = c.getContext('2d')!; g.fillStyle = '#0a1830';
       for (let blob = 0; blob < 5; blob++) {
-        const cx = (Math.random() - 0.5) * r * 2.2 * TILE, cy = (Math.random() - 0.5) * r * 0.9 * TILE, rr = (r * (0.5 + Math.random() * 0.5)) * TILE;
-        for (let yy = -rr; yy <= rr; yy += B) for (let xx = -rr * 1.4; xx <= rr * 1.4; xx += B) {
-          if ((xx / 1.4) ** 2 + yy ** 2 <= rr * rr) { g.fillStyle(0x0a1830, 0.1); g.fillRect(Math.round((cx + xx) / B) * B, Math.round((cy + yy) / B) * B, B, B); }
-        }
+        const cx = wpx / 2 + (Math.random() - 0.5) * r * 2.2 * TILE / B, cy = hpx / 2 + (Math.random() - 0.5) * r * 0.9 * TILE / B, rr = r * (0.5 + Math.random() * 0.5) * TILE / B;
+        for (let y = 0; y < hpx; y++) for (let x = 0; x < wpx; x++) if (((x - cx) / 1.4) ** 2 + (y - cy) ** 2 <= rr * rr) g.fillRect(x, y, 1, 1);
       }
-      this.clouds.push({ g, x: Math.random() * this.W * TILE, y: Math.random() * this.H * TILE, v: 6 + Math.random() * 6 });
+      const key = 'cloud' + k; if (this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addCanvas(key, c);
+      const img = this.add.image(0, 0, key).setScale(B).setAlpha(0.1).setDepth(950);
+      this.clouds.push({ g: img, x: Math.random() * this.W * TILE, y: Math.random() * this.H * TILE, v: 6 + Math.random() * 6 });
     }
   }
 
@@ -335,7 +339,7 @@ export class WorldScene extends Phaser.Scene {
     for (let y = 0; y < this.H; y++) for (let x = 0; x < W; x++) {
       const c = o[y * W + x]; if (c < 0) continue;
       const col = civs[c]?.color ?? 0xffffff;
-      g.fillStyle(col, 0.12); g.fillRect(x * TILE, y * TILE, TILE, TILE);
+      if (x === 0 || o[y * W + x - 1] !== c) { let e = x; while (e + 1 < W && o[y * W + e + 1] === c) e++; g.fillStyle(col, 0.12); g.fillRect(x * TILE, y * TILE, (e - x + 1) * TILE, TILE); }
       g.fillStyle(col, 0.85);
       if (x === 0 || o[y * W + x - 1] !== c) g.fillRect(x * TILE, y * TILE, 2, TILE);
       if (x === W - 1 || o[y * W + x + 1] !== c) g.fillRect(x * TILE + TILE - 2, y * TILE, 2, TILE);
