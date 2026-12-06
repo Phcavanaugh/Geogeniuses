@@ -246,7 +246,13 @@ function buildHud(world: any, bridge: Bridge) {
     h('div', { class: 'row', style: { gap: '6px' } },
       h('button', { class: 'btn toolbtn dark', title: 'Zoom in', onclick: () => scene?.zoomBy(1.4) }, '+'),
       h('button', { class: 'btn toolbtn dark', title: 'Zoom out', onclick: () => scene?.zoomBy(1 / 1.4) }, '−'),
-      h('button', { class: 'btn toolbtn dark', title: 'Go home', onclick: () => { if (frame) scene?.centerOnTile(frame.civs[panelCiv]?.center ?? frame.civs[0].center); } }, img(icon('house', 3)))),
+      h('button', { class: 'btn toolbtn dark', title: 'Go home', onclick: () => {
+        if (!frame) return;
+        const sts = frame.civs[panelCiv]?.settlements ?? [];
+        homeIdx = sts.length ? (homeIdx + 1) % sts.length : 0;
+        scene?.centerOnTile(sts[homeIdx]?.center ?? frame.civs[panelCiv]?.center ?? frame.civs[0].center);
+        if (sts.length > 1) toast(sts[homeIdx].name);
+      } }, img(icon('house', 3)))),
     h('div', { class: 'row', style: { gap: '6px' } }, terrBtn, fieldBtn));
   const tool = (ic: string, title: string, f: () => void) => h('button', { class: 'btn toolbtn', title, onclick: f }, img(icon(ic, 3)));
   const manaFill = h('i', {});
@@ -342,6 +348,8 @@ function buildHud(world: any, bridge: Bridge) {
   autosave = setInterval(() => saveNow(false), 120000);
 }
 let autosave: any = null;
+let homeIdx = -1;
+(window as any).__centerOn = (t: number) => scene?.centerOnTile(t);
 document.addEventListener('visibilitychange', () => { if (document.hidden && worker) saveNow(false); });
 
 // ---------------- divine powers ----------------

@@ -1,13 +1,293 @@
 {
-  "_doc": "Data-driven buildings. cost = materials consumed; work = builder-ticks of labour; housing = residents; shelter = degrees of cold protection; tech = technology required. Building tiers are chosen automatically by need.",
-  "buildings": [
-    {"key":"campfire","name":"Campfire","cost":{},"work":0,"housing":0,"warmth":6,"storage":true,"sprite":"campfire"},
-    {"key":"hut","name":"Hut","cost":{"wood":14},"work":14,"housing":5,"shelter":12,"sprite":"hut"},
-    {"key":"house","name":"Timber house","cost":{"wood":30},"work":22,"housing":7,"shelter":16,"tech":"carpentry","upgradeOf":"hut","sprite":"house"},
-    {"key":"stone_house","name":"Stone house","cost":{"wood":10,"stone":30},"work":30,"housing":8,"shelter":20,"tech":"masonry","upgradeOf":"house","sprite":"stone_house"},
-    {"key":"farm","name":"Farm plot","cost":{},"work":3,"housing":0,"plot":true,"tech":"agriculture","sprite":"farm"},
-    {"key":"granary","name":"Granary","cost":{"wood":25},"work":20,"housing":0,"tech":"pottery","spoil":0.6,"sprite":"granary"},
-    {"key":"well","name":"Well","cost":{"wood":10},"work":12,"housing":0,"tech":"wells","water":true,"sprite":"well"},
-    {"key":"school","name":"School","cost":{"wood":35},"work":30,"housing":0,"tech":"writing","knowledge":1.25,"childLearning":1.5,"sprite":"school"}
-  ]
+ "_doc": "Data-driven buildings. cost = materials consumed; work = builder-ticks of labour; housing = residents; shelter = degrees of cold protection; tech = technology required. Building tiers are chosen automatically by need. civic = one per settlement once its technology is known and the settlement has minPop people; effects multiply the same keys as technology effects, for that settlement only.",
+ "buildings": [
+  {
+   "key": "campfire",
+   "name": "Campfire",
+   "cost": {},
+   "work": 0,
+   "housing": 0,
+   "warmth": 6,
+   "storage": true,
+   "sprite": "campfire"
+  },
+  {
+   "key": "hut",
+   "name": "Hut",
+   "cost": {
+    "wood": 14
+   },
+   "work": 14,
+   "housing": 5,
+   "shelter": 12,
+   "sprite": "hut"
+  },
+  {
+   "key": "house",
+   "name": "Timber house",
+   "cost": {
+    "wood": 30
+   },
+   "work": 22,
+   "housing": 7,
+   "shelter": 16,
+   "tech": "carpentry",
+   "upgradeOf": "hut",
+   "sprite": "house"
+  },
+  {
+   "key": "stone_house",
+   "name": "Stone house",
+   "cost": {
+    "wood": 10,
+    "stone": 30
+   },
+   "work": 30,
+   "housing": 8,
+   "shelter": 20,
+   "tech": "masonry",
+   "upgradeOf": "house",
+   "sprite": "stone_house"
+  },
+  {
+   "key": "farm",
+   "name": "Farm plot",
+   "cost": {},
+   "work": 3,
+   "housing": 0,
+   "plot": true,
+   "tech": "agriculture",
+   "sprite": "farm"
+  },
+  {
+   "key": "granary",
+   "name": "Granary",
+   "cost": {
+    "wood": 25
+   },
+   "work": 20,
+   "housing": 0,
+   "tech": "pottery",
+   "spoil": 0.6,
+   "sprite": "granary",
+   "civic": true,
+   "minPop": 8
+  },
+  {
+   "key": "well",
+   "name": "Well",
+   "cost": {
+    "wood": 10
+   },
+   "work": 12,
+   "housing": 0,
+   "tech": "wells",
+   "water": true,
+   "sprite": "well",
+   "civic": true,
+   "minPop": 12
+  },
+  {
+   "key": "school",
+   "name": "School",
+   "cost": {
+    "wood": 35
+   },
+   "work": 30,
+   "housing": 0,
+   "tech": "writing",
+   "knowledge": 1.25,
+   "childLearning": 1.5,
+   "sprite": "school",
+   "civic": true,
+   "minPop": 25,
+   "effects": {
+    "knowledge": 1.25
+   }
+  },
+  {
+   "key": "townhouse",
+   "name": "Townhouse",
+   "cost": {
+    "wood": 20,
+    "stone": 30
+   },
+   "work": 34,
+   "housing": 10,
+   "shelter": 22,
+   "tech": "guilds",
+   "upgradeOf": "stone_house",
+   "sprite": "townhouse"
+  },
+  {
+   "key": "apartment",
+   "name": "Apartment block",
+   "cost": {
+    "wood": 20,
+    "stone": 60
+   },
+   "work": 45,
+   "housing": 16,
+   "shelter": 26,
+   "tech": "steam_power",
+   "upgradeOf": "townhouse",
+   "sprite": "apartment"
+  },
+  {
+   "key": "tower",
+   "name": "Tower block",
+   "cost": {
+    "stone": 90
+   },
+   "work": 55,
+   "housing": 24,
+   "shelter": 30,
+   "tech": "electricity",
+   "upgradeOf": "apartment",
+   "sprite": "tower"
+  },
+  {
+   "key": "skyscraper",
+   "name": "Skyscraper",
+   "cost": {
+    "stone": 140
+   },
+   "work": 70,
+   "housing": 40,
+   "shelter": 34,
+   "tech": "smart_materials",
+   "upgradeOf": "tower",
+   "sprite": "skyscraper"
+  },
+  {
+   "key": "windmill",
+   "name": "Windmill",
+   "cost": {
+    "wood": 40
+   },
+   "work": 30,
+   "tech": "windmills",
+   "civic": true,
+   "minPop": 20,
+   "effects": {
+    "farmYield": 1.15
+   },
+   "sprite": "windmill"
+  },
+  {
+   "key": "market",
+   "name": "Market",
+   "cost": {
+    "wood": 40
+   },
+   "work": 30,
+   "tech": "guilds",
+   "civic": true,
+   "minPop": 30,
+   "effects": {
+    "spoil": 0.85,
+    "gather": 1.05
+   },
+   "happy": 0.05,
+   "sprite": "market"
+  },
+  {
+   "key": "keep",
+   "name": "Castle keep",
+   "cost": {
+    "wood": 20,
+    "stone": 80
+   },
+   "work": 60,
+   "tech": "ironworking",
+   "civic": true,
+   "minPop": 45,
+   "effects": {},
+   "calm": 0.6,
+   "shelter": 10,
+   "sprite": "keep"
+  },
+  {
+   "key": "library",
+   "name": "Library",
+   "cost": {
+    "wood": 30,
+    "stone": 30
+   },
+   "work": 40,
+   "tech": "printing",
+   "civic": true,
+   "minPop": 35,
+   "effects": {
+    "knowledge": 1.3
+   },
+   "sprite": "library"
+  },
+  {
+   "key": "hospital",
+   "name": "Hospital",
+   "cost": {
+    "wood": 30,
+    "stone": 40
+   },
+   "work": 45,
+   "tech": "anatomy",
+   "civic": true,
+   "minPop": 40,
+   "effects": {
+    "illness": 0.7,
+    "childRisk": 0.8
+   },
+   "sprite": "hospital"
+  },
+  {
+   "key": "factory",
+   "name": "Factory",
+   "cost": {
+    "wood": 30,
+    "stone": 60
+   },
+   "work": 50,
+   "tech": "steam_power",
+   "civic": true,
+   "minPop": 50,
+   "effects": {
+    "build": 1.3,
+    "chop": 1.15
+   },
+   "sprite": "factory"
+  },
+  {
+   "key": "power_plant",
+   "name": "Power plant",
+   "cost": {
+    "stone": 90
+   },
+   "work": 60,
+   "tech": "electricity",
+   "civic": true,
+   "minPop": 60,
+   "effects": {
+    "knowledge": 1.15,
+    "build": 1.15
+   },
+   "sprite": "power_plant"
+  },
+  {
+   "key": "spaceport",
+   "name": "Spaceport",
+   "cost": {
+    "stone": 200
+   },
+   "work": 120,
+   "tech": "planetary_network",
+   "civic": true,
+   "minPop": 80,
+   "effects": {
+    "knowledge": 1.2
+   },
+   "happy": 0.1,
+   "sprite": "spaceport"
+  }
+ ]
 }

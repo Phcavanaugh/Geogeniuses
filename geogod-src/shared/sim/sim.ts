@@ -219,7 +219,10 @@ export class Sim {
   }
 
   newSettlement(civ: number, center: number): Settlement {
-    const st: Settlement = { id: this.settlements.length, civ, name: makePlaceName(this.rng.names), center, founded: this.tick,
+    let name = makePlaceName(this.rng.names);
+    for (let k = 0; k < 8 && this.settlements.some(x => x.name === name); k++) name = makePlaceName(this.rng.names);
+    if (this.settlements.some(x => x.name === name)) name += ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(4, this.settlements.filter(x => x.name.startsWith(name)).length - 1)];
+    const st: Settlement = { id: this.settlements.length, civ, name, center, founded: this.tick,
       store: { food: 0, wood: 0, stone: 0 }, buildings: [], members: [], radius: 7 };
     this.settlements.push(st);
     const fire = this.placeBuilding('campfire', center, civ, st.id);
@@ -357,7 +360,7 @@ export class Sim {
     // stores spoil
     for (const st of this.settlements) {
       const granary = st.buildings.some(id => this.buildings[id].type === 'granary' && this.buildings[id].complete);
-      const sp = st.store.food * fc.spoilPerDay * this.eff(st.civ).spoil * (granary ? BUILDINGS.granary.spoil : 1);
+      const sp = st.store.food * fc.spoilPerDay * this.sEff(st.id).spoil * (granary ? BUILDINGS.granary.spoil : 1);
       st.store.food -= sp; this.ledger.foodSpoiled += sp;
     }
   }
@@ -403,7 +406,7 @@ export class Sim {
       if (p.health <= 0) return this.die(p, 'illness');
     } else {
       const crowd = Math.max(1, st.members.length / dis.crowdRef);
-      const pr = dis.dailyBase * crowd * (1.5 - p.fed) * (1.6 - 1.2 * this.tr(p, tDis)) * care * this.eff(p.civ).illness;
+      const pr = dis.dailyBase * crowd * (1.5 - p.fed) * (1.6 - 1.2 * this.tr(p, tDis)) * care * this.pEff(p, 'illness');
       if (r.chance(pr)) { p.sick = Math.round(r.range(dis.durationMin, dis.durationMax) * (1.3 - 0.6 * this.tr(p, tHeal))); this.lifeEvent(p, 'sick'); }
     }
     // healing
@@ -429,7 +432,7 @@ export class Sim {
       if (pz > 0 && r.chance(pz)) { this.hurt(p, 15, 'poison'); this.lifeEvent(p, 'poisoned'); if (p.health <= 0) return this.die(p, 'poison'); }
     }
     // quarrels: aggression, ambition, scarcity; patience and empathy calm things
-    if (this.isAdult(p) && st.members.length > 3 && !((this.civs[p.civ].buffs.calm ?? 0) > this.tick)) {
+    if (this.isAdult(p) && st.members.length > 3 && !((this.civs[p.civ].buffs.calm ?? 0) > this.tick) && r.next() > this.sEff(st.id).calm) {
       const scarcity = st.store.food < st.members.length ? 1.8 : 1;
       const pr = c.conflict.dailyChanceAggressive * Math.pow(this.tr(p, tAggr) * 2, 2) * scarcity
         * (1.3 - 0.6 * this.tr(p, tPat)) * (1.2 - 0.4 * this.tr(p, tEmp)) * (0.8 + 0.4 * this.tr(p, tAmb));
@@ -450,7 +453,7 @@ export class Sim {
     // aging mortality (Gompertz)
     const L = this.lifespan(p);
     const ann = c.aging.hazardAtLifespan * Math.exp(c.aging.gompertzB * (age - L));
-    const childRisk = age < 5 ? 0.012 * care * (1.4 - 0.8 * p.fed) * this.eff(p.civ).childRisk : 0;
+    const childRisk = age < 5 ? 0.012 * care * (1.4 - 0.8 * p.fed) * this.pEff(p, 'childRisk') : 0;
     if (r.chance((ann + childRisk) / c.daysPerYear)) return this.die(p, age < 5 ? 'childhood illness' : 'old age');
     const sun = mutEffect(p.mx, 'sunFood');
     if (sun && this.effTemp(tile) > 12) p.reserve = Math.min(this.maxReserve(p), p.reserve + this.dailyNeed(p) * sun);
@@ -463,7 +466,7 @@ export class Sim {
     for (let s = 0; s < NSKILL; s++) p.skills[s] = Math.max(0, p.skills[s] - c.skills.decayPerDay * (1.4 - this.tr(p, tMem)));
     // happiness drifts toward conditions
     const target = 0.25 + 0.25 * p.fed + (p.home >= 0 ? 0.12 : 0) + (p.partner >= 0 ? 0.08 : 0) + 0.15 * p.social
-      + (p.sick ? -0.15 : 0) + 0.1 * (p.health / p.maxHealth) + 0.05 * this.tr(p, tSpi);
+      + (p.sick ? -0.15 : 0) + 0.1 * (p.health / p.maxHealth) + 0.05 * this.tr(p, tSpi) + this.sEff(p.settlement).happy;
     p.happiness += (Math.max(0, Math.min(1, target)) - p.happiness) * 0.05;
     p.social = Math.max(0, p.social - 0.02 * (0.5 + this.tr(p, tSoc)));
     if (age > this.records.oldest) this.records.oldest = age;
@@ -512,12 +515,15 @@ export class Sim {
     if (!q) return;
     for (const par of [q.mother, q.father]) if (par >= 0) { out.add(par); this.ancestors(par, depth - 1, out); }
   }
+  /** Close kin may not form families: parent/child, grandparent/grandchild, siblings and half-siblings,
+   *  aunts/uncles with nieces/nephews. Cousins are allowed. */
   related(a: Person, b: Person): boolean {
-    const d = this.cfg.reproduction.kinDepth;
-    const A = new Set<number>(), B = new Set<number>();
-    this.ancestors(a.id, d, A); this.ancestors(b.id, d, B);
-    if (A.has(b.id) || B.has(a.id)) return true;
-    for (const x of A) if (B.has(x)) return true;
+    const par = (id: number) => { const q: any = this.byId.get(id) ?? this.dead.get(id); return q ? [q.mother, q.father].filter((x: number) => x >= 0) : []; };
+    const pa = par(a.id), pb = par(b.id);
+    const ga = pa.flatMap(par), gb = pb.flatMap(par);
+    if (pa.includes(b.id) || pb.includes(a.id) || ga.includes(b.id) || gb.includes(a.id)) return true;
+    if (pa.some(x => pb.includes(x))) return true;                 // (half-)siblings
+    if (pa.some(x => gb.includes(x)) || pb.some(x => ga.includes(x))) return true; // aunt/uncle and niece/nephew
     return false;
   }
 
@@ -543,7 +549,8 @@ export class Sim {
     for (const cid of f.children) { const ch = this.byId.get(cid); if (ch && this.isInfant(ch)) deps++; }
     const depF = Math.max(0.2, 1 - rc.dependentPenalty * deps * (1.2 - 0.6 * this.tr(f, tDrive)));
     const blessed = (this.civs[f.civ].buffs.fertility ?? 0) > this.tick ? 1.6 : 1;
-    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed;
+    const full = this.people.length >= this.cfg.population.hardCapPerWorld ? 0 : 1; // performance cap per world
+    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full;
     if (r.chance(pr)) {
       f.expecting = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
       f.expectingWith = m.id;
@@ -699,22 +706,41 @@ export class Sim {
       const site = this.findSite(st, 'hut');
       if (site >= 0) { this.placeBuilding(type, site, st.civ, st.id); this.logEvent(st.civ, 'build_' + type, `${civ.name} starts building a ${BUILDINGS[type].name.toLowerCase()} in ${st.name}.`, false); }
     };
-    want('granary', members.length >= 8);
-    want('well', this.world.drinkDist[st.center] >= 2 || members.length >= 30);
-    want('school', members.length >= 25);
-    // upgrade homes when materials allow (visible progress)
+    for (const def of Object.values(BUILDINGS)) if (def.civic) want(def.key, members.length >= (def.minPop ?? 0) && (def.key !== 'well' || this.world.drinkDist[st.center] >= 2 || members.length >= 30));
+    // upgrade homes when materials allow (visible progress): follow each building's upgradeOf chain
     if (!huts.some(b => b.upgrade)) {
-      for (const [from, to] of [['hut', 'house'], ['house', 'stone_house']] as const) {
-        if (!this.knows(civ, BUILDINGS[to].tech)) continue;
-        const cost = BUILDINGS[to].cost;
+      for (const to of Object.values(BUILDINGS).filter((d: any) => d.upgradeOf)) {
+        if (!this.knows(civ, to.tech)) continue;
+        const cost = to.cost;
         if (st.store.wood < (cost.wood || 0) + 15 || st.store.stone < (cost.stone || 0)) continue;
-        const b = huts.find(x => x.type === from && x.complete);
-        if (b) { b.upgrade = to; b.progress = 0; b.delivered = {}; break; }
+        const b = huts.find(x => x.type === to.upgradeOf && x.complete);
+        if (b) { b.upgrade = to.key; b.progress = 0; b.delivered = {}; break; }
       }
     }
+    if ((this.day + st.id) % this.cfg.migration.checkEveryDays === 0) this.migrationCheck(st, members);
   }
 
   knows(civ: Civ, tech?: string) { return !tech || civ.techs.includes(tech); }
+
+  /** Technology effects × the settlement's own civic buildings (windmill, market, hospital…). */
+  sEff(stId: number): Record<string, number> {
+    const key = -1 - stId;
+    let e = this.effCache.get(key);
+    if (e) return e;
+    const st = this.settlements[stId];
+    e = { ...this.eff(st.civ), calm: 0, happy: 0 };
+    for (const id of st.buildings) {
+      const b = this.buildings[id];
+      if (!b.complete || (b as any).destroyed) continue;
+      const def = BUILDINGS[b.type];
+      for (const [k, v] of Object.entries(def.effects ?? {}) as [string, number][]) e[k] = (e[k] ?? 1) * v;
+      if (def.calm) e.calm += def.calm;
+      if (def.happy) e.happy += def.happy;
+    }
+    this.effCache.set(key, e);
+    return e;
+  }
+  pEff(p: Person, k: string) { return this.sEff(p.settlement)[k]; }
 
   /** Aggregated technology effects for a civilization (multipliers default 1, additive effects default 0). */
   eff(civId: number): Record<string, number> {
@@ -727,14 +753,12 @@ export class Sim {
   }
 
   researchDaily(c: Civ) {
-    const sts = this.settlements.filter(s => s.civ === c.id);
-    const school = sts.some(s => s.buildings.some(id => this.buildings[id].type === 'school' && this.buildings[id].complete)) ? BUILDINGS.school.knowledge : 1;
     let k = 0;
     for (const p of this.people) {
       if (p.civ !== c.id || !this.isAdult(p)) continue;
-      k += (0.25 + 0.4 * this.tr(p, tInt) + 0.3 * this.tr(p, tCre) + 0.2 * this.tr(p, tCur) + 0.15 * this.tr(p, tLearn)) * (0.4 + 0.6 * p.fed) * (1 + mutEffect(p.mx, 'knowledge'));
+      k += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.25 + 0.4 * this.tr(p, tInt) + 0.3 * this.tr(p, tCre) + 0.2 * this.tr(p, tCur) + 0.15 * this.tr(p, tLearn)) * (0.4 + 0.6 * p.fed) * (1 + mutEffect(p.mx, 'knowledge'));
     }
-    c.knowledge += k * (techCfg as any).knowledgePerAdultPerDay * this.eff(c.id).knowledge * school;
+    c.knowledge += k * (techCfg as any).knowledgePerAdultPerDay * this.eff(c.id).knowledge;
     if (!c.research || c.techs.includes(c.research)) c.research = this.chooseResearch(c);
     const t = c.research ? TECH_BY[c.research] : null;
     if (t && c.knowledge >= t.cost) this.learnTech(c, t.key);
@@ -749,6 +773,7 @@ export class Sim {
     let best: string | null = null, bs = -1;
     for (const t of TECHS) {
       if (c.techs.includes(t.key) || !t.requires.every(r => c.techs.includes(r))) continue;
+      if (pop.length < ((techCfg as any).eraMinPopulation?.[t.era] ?? 0)) continue;
       let need = 1;
       if (t.key === 'agriculture') need += 2;
       if (t.effects.farmYield || t.effects.gather) need += foodDays < 60 ? 1 : 0.3;
@@ -766,12 +791,78 @@ export class Sim {
     const t = TECH_BY[key];
     c.knowledge = Math.max(0, c.knowledge - t.cost);
     const before = this.era(c);
-    c.techs.push(key); c.research = null; this.effCache.delete(c.id);
+    c.techs.push(key); c.research = null; this.effCache.clear();
     this.logEvent(c.id, 'tech', `${c.name} discovers ${t.name}. ${t.desc}`, true);
     const after = this.era(c);
     if (after > before) this.logEvent(c.id, 'era', `${c.name} enters the ${ERAS[after]} era.`, true);
   }
   era(c: Civ) { return c.techs.reduce((a, k) => Math.max(a, TECH_BY[k]?.era ?? 0), 0); }
+
+  // ---------- migration: groups leave to found new villages ----------
+  siteScore(i: number): number {
+    const w = this.world, x = i % w.w, y = (i / w.w) | 0;
+    let food = 0, wood = 0, land = 0;
+    for (let dy = -8; dy <= 8; dy += 2) for (let dx = -8; dx <= 8; dx += 2) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w.w || yy >= w.h) continue;
+      const j = yy * w.w + xx;
+      food += w.food[j]; wood += Math.min(w.wood[j], 20); if (isWalkable(w, j) && w.landmass[j] === w.landmass[i] && w.owner[j] < 0) land++;
+    }
+    const warm = Math.max(0.3, Math.min(1, (w.temperature[i] + 2) / 16));
+    return (food + wood * 0.2 + land * 0.6 + agriSuitability(w, i) * 0.3) * warm;
+  }
+
+  migrationCheck(st: Settlement, members: Person[]) {
+    const mc = this.cfg.migration, r = this.rng.behavior;
+    if (this.settlements.filter(x => x.civ === st.civ && x.members.length > 0).length >= mc.maxSettlementsPerCiv) return;
+    const adults = members.filter(p => this.isAdult(p));
+    const loyalty = adults.reduce((a, p) => a + this.tr(p, tLoy), 0) / Math.max(1, adults.length);
+    const crowded = members.length > mc.crowdedPop + (loyalty - 0.5) * 2 * mc.crowdedPopLoyaltySpan;
+    const fed = members.reduce((a, p) => a + p.fed, 0) / Math.max(1, members.length);
+    const hungry = fed < mc.famineFed && adults.length >= mc.minGroup * 2;
+    if (!crowded && !hungry) return;
+    // find a site
+    const w = this.world;
+    let best = -1, bs = 0;
+    for (let k = 0; k < 300; k++) {
+      const ang = r.next() * Math.PI * 2, d = mc.minDistance + r.next() * (mc.maxDistance - mc.minDistance);
+      const x = Math.round(this.tx(st.center) + Math.cos(ang) * d), y = Math.round(this.ty(st.center) + Math.sin(ang) * d);
+      if (x < 6 || y < 6 || x >= w.w - 6 || y >= w.h - 6) continue;
+      const i = y * w.w + x, t = w.terrain[i];
+      if (!isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || t === T.Beach) continue;
+      if (w.landmass[i] !== w.landmass[st.center] || w.drinkDist[i] > 3 || w.owner[i] >= 0 || w.building[i] >= 0) continue;
+      if (this.settlements.some(o => o.members.length > 0 && this.dist(o.center, i) < mc.spacing)) continue;
+      const sc = this.siteScore(i);
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    if (best < 0) return;
+    // pick the restless: low loyalty, high ambition and curiosity; families move together
+    const ranked = [...adults].sort((a, b) => (this.wander(b) - this.wander(a)) || a.id - b.id);
+    const want = Math.min(mc.maxGroup, Math.max(mc.minGroup, Math.round(members.length * (hungry ? 0.35 : 0.3))));
+    const group = new Set<Person>();
+    for (const p of ranked) {
+      if (group.size >= want) break;
+      if (group.has(p)) continue;
+      group.add(p);
+      const partner = this.byId.get(p.partner); if (partner) group.add(partner);
+      for (const cid of p.children) { const ch = this.byId.get(cid); if (ch && !this.isAdult(ch) && ch.settlement === st.id) group.add(ch); }
+    }
+    if (group.size < mc.minGroup || group.size > members.length - mc.minGroup) return;
+    const ns = this.newSettlement(st.civ, best);
+    const share = group.size / members.length;
+    const food = st.store.food * share, wood = st.store.wood * share * 0.5;
+    st.store.food -= food; ns.store.food += food; st.store.wood -= wood; ns.store.wood += wood;
+    for (const p of group) {
+      if (p.home >= 0) { const h = this.buildings[p.home]; h.residents = h.residents.filter(x => x !== p.id); p.home = -1; }
+      p.settlement = ns.id; p.act = Act.Idle; p.actTicks = 0; p.job = Job.None; p.pathFor = -1;
+      this.lifeEvent(p, 'migrated');
+    }
+    ns.members = [...group].map(p => p.id);
+    this.assignJobs(ns, [...group]);
+    this.updateOwnership(ns);
+    this.logEvent(st.civ, 'migration', `${group.size} people leave ${st.name}${hungry ? ' in search of food' : ' to escape the crowds'} and found ${ns.name}.`, true);
+  }
+  wander(p: Person) { return (1 - this.tr(p, tLoy)) + 0.5 * this.tr(p, tAmb) + 0.3 * this.tr(p, tCur) + 0.2 * this.tr(p, tRisk); }
 
   // ---------- roads: worn where people walk ----------
   roadsUpdate() {
@@ -836,7 +927,7 @@ export class Sim {
     b.residents = [];
     const st = this.settlements[b.settlement];
     st.buildings = st.buildings.filter(x => x !== b.id);
-    b.complete = false; (b as any).destroyed = true;
+    b.complete = false; (b as any).destroyed = true; this.effCache.clear();
     this.dirty.add(b.tile);
     if (b.type !== 'farm') this.logEvent(b.civ, 'destroyed', `A ${BUILDINGS[b.type].name.toLowerCase()} in ${st.name} ${why}.`, false);
     if (b.type === 'well') this.terrainDirty.add(b.tile);
@@ -1154,7 +1245,7 @@ export class Sim {
     for (const b of plots) if (!b.complete) return b;
     for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
     // make a new plot if under target
-    const perPlot = this.cfg.farm.yield * this.eff(st.civ).farmYield * 0.75;
+    const perPlot = this.cfg.farm.yield * this.sEff(st.id).farmYield * 0.75;
     const foodDays = st.store.food / Math.max(1, st.members.length);
     const target = foodDays > 400 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
     if (plots.length < target && sowSeason(st.center) && this.knows(this.civs[st.civ], 'agriculture') && st.members.length >= this.cfg.settlement.farmMinPopulation) {
@@ -1225,7 +1316,7 @@ export class Sim {
         }
         const rate = (kind === 'food' ? this.cfg.food.gatherPerTick : this.cfg.wood.chopPerTick)
           * (0.55 + 0.45 * this.tr(p, tStr) + 0.2 * this.tr(p, tAgi) + 0.15 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[skillI]) * this.workMul(p)
-          * (kind === 'wood' ? this.eff(p.civ).chop : this.eff(p.civ).gather * (TERRAIN[w.terrain[tile]].water ? this.eff(p.civ).fish : 1));
+          * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1));
         const carried = kind === 'food' ? p.invFood : p.invWood;
         const got = Math.min(avail, rate, cap - carried);
         if (kind === 'food') { w.food[tile] -= got; p.invFood += got; this.ledger.foodHarvested += got; }
@@ -1269,7 +1360,7 @@ export class Sim {
           if (take < need) short = true;
         }
         if (short) { p.actTicks = 0; break; }
-        b.progress += (0.6 + 0.3 * this.tr(p, tStr) + 0.3 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[3]) * this.workMul(p) * this.eff(p.civ).build;
+        b.progress += (0.6 + 0.3 * this.tr(p, tStr) + 0.3 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[3]) * this.workMul(p) * this.pEff(p, 'build');
         this.learn(p, 3);
         if (b.progress >= def.work) this.completeBuilding(b);
         break;
@@ -1284,7 +1375,7 @@ export class Sim {
           b.stage = 1; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
         } else if (b.stage === 2) {
           const suit = agriSuitability(w, b.tile) / 100;
-          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.eff(p.civ).farmYield;
+          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.pEff(p, 'farmYield');
           st.store.food += yieldF; this.ledger.foodHarvested += yieldF;
           w.fertility[b.tile] = Math.max(5, w.fertility[b.tile] - this.cfg.farm.fertilityUse);
           b.stage = 0; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
@@ -1378,10 +1469,11 @@ export class Sim {
   seekPartner(p: Person, st: Settlement) {
     const r = this.rng.behavior;
     const tries = 6 + Math.round(this.tr(p, tSoc) * 10);
+    const pool: Person[] = [];
+    for (const id of st.members) { const o = this.byId.get(id); if (o && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o)) pool.push(o); }
     let best: Person | null = null, bs = -Infinity;
-    for (let k = 0; k < tries && st.members.length; k++) {
-      const o = this.byId.get(st.members[r.int(st.members.length)]);
-      if (!o || o === p || o.sex === p.sex || o.partner >= 0 || !this.isAdult(o)) continue;
+    for (let k = 0; k < tries && pool.length; k++) {
+      const o = pool[r.int(pool.length)];
       if (Math.abs(this.ageYears(o) - this.ageYears(p)) > 15) continue;
       if (this.related(p, o)) continue;
       const s = o.urge + this.tr(o, tSoc) * 0.3 + (p.friends.includes(o.id) ? 0.5 : 0) + r.next() * 0.3;
@@ -1402,7 +1494,7 @@ export class Sim {
       if (!this.milestones[k]) { this.milestones[k] = true; this.logEvent(b.civ, k, `The first ${BUILDINGS[b.type].name.toLowerCase()} of ${this.civs[b.civ].name} is finished.`, true); }
       return;
     }
-    b.complete = true; this.dirty.add(b.tile);
+    b.complete = true; this.dirty.add(b.tile); this.effCache.clear();
     if (b.type !== 'farm') { this.ledger.woodLost += w.wood[b.tile]; w.wood[b.tile] = 0; }
     w.food[b.tile] = 0;
     const k = 'first_' + b.type + b.civ;

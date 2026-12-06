@@ -55,7 +55,8 @@ export class WorldScene extends Phaser.Scene {
     this.W = wm.w; this.H = wm.h; this.terrain = wm.terrain; this.depth = wm.waterDepth;
     const repl = await loadReplacementArt();
     const terrainCanvas = repl.terrain ?? makeTerrainSheet();
-    const overlayCanvas = repl.overlay ?? makeOverlaySheet();
+    const overlayCanvas = makeOverlaySheet();
+    if (repl.overlay) { const og = overlayCanvas.getContext('2d')!; og.clearRect(0, 0, repl.overlay.width, repl.overlay.height); og.drawImage(repl.overlay, 0, 0); }
     for (const k of ['terrain', 'overlay', 'people']) if (this.textures.exists(k)) this.textures.remove(k);
     this.textures.addCanvas('terrain', terrainCanvas as HTMLCanvasElement);
     this.textures.addCanvas('overlay', overlayCanvas as HTMLCanvasElement);
@@ -158,6 +159,11 @@ export class WorldScene extends Phaser.Scene {
     if (code === 38) return OV.SITE;
     if (code === 50) return OV.FIRE + ((i + this.fireFrame) & 3);
     if (code >= 60 && code < 76) return OV.ROAD + (code - 60);
+    if (code === 80) return sn ? OV.TOWNHOUSE_SNOW : OV.TOWNHOUSE;
+    const later: Record<number, number> = { 81: OV.APARTMENT, 82: OV.TOWER, 83: OV.SKYSCRAPER, 84: OV.MARKET, 85: OV.KEEP, 86: OV.LIBRARY, 87: OV.HOSPITAL, 88: OV.POWER_PLANT, 89: OV.SPACEPORT };
+    if (later[code] != null) return later[code];
+    if (code === 90) return OV.WINDMILL + ((this.fireFrame + i) & 3);
+    if (code === 91) return OV.FACTORY + ((this.fireFrame + i) & 3);
     return -1;
   }
 
@@ -186,7 +192,7 @@ export class WorldScene extends Phaser.Scene {
         const f = this.overlayFrame(c, i);
         if (f >= 0) this.over.putTileAt(f, x, y); else this.over.removeTileAt(x, y);
       }
-      const snowy = this.snow![i] && !WATER.has(this.terrain[i]) && !(c >= 30 && c <= 38) && !(c >= 20 && c <= 24) && c !== 50 && !(c >= 60 && c < 76);
+      const snowy = this.snow![i] && !WATER.has(this.terrain[i]) && !(c >= 30 && c <= 38) && !(c >= 80 && c <= 91) && !(c >= 20 && c <= 24) && c !== 50 && !(c >= 60 && c < 76);
       if (snowy) this.snowL.putTileAt(OV.SNOW_LIGHT, x, y); else this.snowL.removeTileAt(x, y);
     }
     if (force || !prevOwner || this.ownerChanged(prevOwner)) this.drawBorders();
@@ -289,7 +295,7 @@ export class WorldScene extends Phaser.Scene {
     if (time - this.lastFire > 140) {
       this.lastFire = time; this.fireFrame = (this.fireFrame + 1) % 4;
       for (const s of this.fires.values()) s.setFrame(OV.CAMPFIRE + this.fireFrame);
-      if (this.ov) { const r = this.visibleRect(); for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { const i = y * this.W + x; if (this.ov[i] === 50) { const t = this.over.getTileAt(x, y); if (t) t.index = this.overlayFrame(50, i); } } }
+      if (this.ov) { const r = this.visibleRect(); for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { const i = y * this.W + x; const oc = this.ov[i]; if (oc === 50 || oc === 90 || oc === 91) { const t = this.over.getTileAt(x, y); if (t) t.index = this.overlayFrame(oc, i); } } }
     }
 
     // people
@@ -354,7 +360,7 @@ export class WorldScene extends Phaser.Scene {
       const r = this.visibleRect();
       for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
         const c = this.ov[y * this.W + x];
-        if (c === 31 || c === 33 || c === 34 || c === 37) { g.fillStyle(0xffd080, 0.10 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.7) * TILE, TILE * 0.9); }
+        if (c === 31 || c === 33 || c === 34 || c === 37 || (c >= 80 && c <= 89)) { g.fillStyle(0xffd080, 0.10 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.7) * TILE, TILE * 0.9); }
         else if (c === 50) { g.fillStyle(0xff7030, 0.18 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.5) * TILE, TILE * 1.6); }
       }
     }

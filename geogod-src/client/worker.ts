@@ -5,6 +5,7 @@ import { saveSim, loadSim } from '../shared/sim/serialize';
 import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
 import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
 import { TECHS, ERAS } from '../shared/sim/sim';
+import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 
@@ -110,7 +111,7 @@ self.onmessage = (e: MessageEvent) => {
         sendTiles(); sendFrame();
         break;
       }
-      case 'techs': if (sim) post({ type: 'techs', req: m.req, techs: TECHS, eras: ERAS, civs: sim.civs.map(c => ({ id: c.id, techs: c.techs, research: c.research, knowledge: c.knowledge, era: sim!.era(c) })) }); break;
+      case 'techs': if (sim) post({ type: 'techs', req: m.req, techs: TECHS, eras: ERAS, eraPop: (techCfgJson as any).eraMinPopulation, pop: sim.people.length, civs: sim.civs.map(c => ({ id: c.id, techs: c.techs, research: c.research, knowledge: c.knowledge, era: sim!.era(c) })) }); break;
       case 'mutations': if (sim) post({ type: 'mutations', req: m.req, list: mutationCounts(sim, m.civ) }); break;
       case 'events': if (sim) post({ type: 'events', req: m.req, events: sim.events.slice(-400) }); break;
       case 'tile': {

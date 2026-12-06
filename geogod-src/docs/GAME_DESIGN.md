@@ -53,6 +53,20 @@ in store, builders upgrade huts to timber houses and then stone houses. A granar
 (writing) are built once. Woodcutters quarry stone after masonry. Paths that many people walk become roads, which are
 faster to walk on.
 
+## Villages and migration
+Every 30 days each village checks whether it is crowded (more than about 55 people, more if its people are loyal) or
+starving. If so, the most restless adults (low loyalty, high ambition, curiosity and risk tolerance) leave with their
+partners and children, taking a share of the stores, and found a new village 14–40 tiles away on good unclaimed land
+near water. Each village has its own store, jobs, homes, civic buildings and borders; research is shared by the whole
+civilization. Up to 12 villages per civilization.
+
+## Later eras
+Homes keep upgrading: hut → timber house → stone house → townhouse (Guilds) → apartment block (Steam power) →
+tower block (Electricity) → skyscraper (Smart materials). Each village builds civic buildings once the technology is
+known and it is big enough: granary, well, school, windmill, market, castle keep, library, hospital, factory,
+power plant and spaceport, each with effects on that village only. A civilization needs enough people to study an era
+(Medieval 60, Renaissance 110, Industrial 180, Modern 280, Futuristic 400).
+
 ## Divine powers
 Mana refills slowly (0.6 a day, max 100) unless "unlimited" is chosen for the world. Each power has a cost and a
 cooldown in game days and is defined in `shared/config/powers.json`. Destructive powers ask for confirmation. Powers
@@ -69,6 +83,7 @@ show with one copy, recessive ones need two, so they can hide in carriers for ge
 birth or through divine powers and spread only if their carriers have children.
 
 ## Child-appropriate content
+Close relatives (parents, grandparents, siblings, half-siblings, aunts and uncles) never pair up; cousins may.
 Family formation and births are abstract: a couple's "family time" may lead to an "expecting" state and
 later a child. Combat is a short "quarrel" with an injury number. No graphic content.
 

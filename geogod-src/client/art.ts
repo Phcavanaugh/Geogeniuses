@@ -125,7 +125,9 @@ export const OV = {
   HOUSE: 66, HOUSE_SNOW: 67, STONE_HOUSE: 68, STONE_HOUSE_SNOW: 69, GRANARY: 70, WELL: 71, SCHOOL: 72, SITE: 73,
   FIRE: 76,          // 4 frames 76-79
   ROAD: 80,          // 16 autotile frames 80-95: bit 1 N, 2 E, 4 S, 8 W
-  COUNT: 96,
+  TOWNHOUSE: 96, TOWNHOUSE_SNOW: 97, APARTMENT: 98, TOWER: 99, SKYSCRAPER: 100, MARKET: 101, KEEP: 102, LIBRARY: 103,
+  HOSPITAL: 104, POWER_PLANT: 105, SPACEPORT: 106, WINDMILL: 108 /* 4 frames 108-111 */, FACTORY: 112 /* 4 frames 112-115 */,
+  COUNT: 128,
 };
 
 export function makeOverlaySheet(): HTMLCanvasElement {
@@ -272,6 +274,63 @@ export function makeOverlaySheet(): HTMLCanvasElement {
       }
     }
     for (let k = 0; k < 3; k++) px(g, x + r.int(16), y + r.int(5), hex('#8a8680'), 0.7);
+  }
+  // ---- later-era buildings ----
+  const shadowW = (x: number, y: number, w: number) => rect(g, x + 8 - w / 2, y + 15, w, 1, [0, 0, 0], 0.28);
+  const win = (x: number, y: number, lit = true) => rect(g, x, y, 1, 1, lit ? hex('#ffe08a') : hex('#4a5a7a'));
+  for (let sn = 0; sn < 2; sn++) { // townhouse: two storeys, brick, steep roof
+    const [x, y] = at(OV.TOWNHOUSE + sn); shadowW(x, y, 14);
+    rect(g, x + 2, y + 5, 12, 10, hex('#b0563c')); for (let k = 6; k < 15; k += 2) rect(g, x + 2, y + k, 12, 1, hex('#94462f'));
+    for (const wx of [4, 7, 10]) { win(x + wx, y + 7); win(x + wx + 1, y + 7); win(x + wx, y + 11); win(x + wx + 1, y + 11); }
+    rect(g, x + 7, y + 12, 2, 3, hex('#3a2a1a'));
+    const rf = sn ? hex('#eef3f6') : hex('#3e4660');
+    for (let k = 0; k < 5; k++) rect(g, x + 2 + Math.max(0, 4 - k) / 1, y + k, 12 - 2 * Math.max(0, 4 - k), 1, rf);
+    rect(g, x + 11, y, 1, 3, hex('#6b665f'));
+  }
+  { const [x, y] = at(OV.APARTMENT); shadowW(x, y, 14); // 3-storey block
+    rect(g, x + 2, y + 2, 12, 13, hex('#c8b89a')); rect(g, x + 2, y + 2, 12, 1, hex('#8a7a62'));
+    for (let fl = 0; fl < 4; fl++) for (const wx of [3, 6, 9, 12]) win(x + wx, y + 4 + fl * 3, (fl + wx) % 3 !== 0);
+    rect(g, x + 7, y + 13, 2, 2, hex('#3a2a1a')); }
+  { const [x, y] = at(OV.TOWER); shadowW(x, y, 12); // glassy tower block
+    rect(g, x + 3, y, 10, 15, hex('#7f8fa8')); rect(g, x + 3, y, 10, 1, hex('#5a6a82'));
+    for (let fl = 0; fl < 7; fl++) for (const wx of [4, 6, 8, 10]) win(x + wx, y + 2 + fl * 2, (fl * 3 + wx) % 4 !== 0); }
+  { const [x, y] = at(OV.SKYSCRAPER); shadowW(x, y, 10); // slim glass skyscraper with spire
+    rect(g, x + 4, y + 2, 8, 13, hex('#5f86b8')); rect(g, x + 4, y + 2, 2, 13, hex('#86aee0')); rect(g, x + 7, y, 2, 2, hex('#cfd8e2'));
+    for (let fl = 0; fl < 6; fl++) rect(g, x + 4, y + 4 + fl * 2, 8, 1, hex('#3f5f8a')); px(g, x + 8, y, hex('#e8445a')); }
+  { const [x, y] = at(OV.MARKET); shadowW(x, y, 15); // striped awnings and stalls
+    for (let k = 0; k < 3; k++) { const sx = x + 1 + k * 5; rect(g, sx, y + 9, 4, 6, hex('#8a6a3a')); for (let j = 0; j < 4; j++) rect(g, sx + j, y + 6, 1, 3, j % 2 ? hex('#f4efe2') : [hex('#d94a3a'), hex('#3a7fd9'), hex('#e0b62a')][k]); rect(g, sx + 1, y + 10, 2, 1, hex('#f0d050')); } }
+  { const [x, y] = at(OV.KEEP); shadowW(x, y, 16); // stone keep with battlements and flag
+    rect(g, x + 1, y + 5, 14, 10, hex('#9a948c')); for (let k = 1; k < 15; k += 3) rect(g, x + k, y + 3, 2, 2, hex('#9a948c'));
+    for (let row = 6; row < 15; row += 2) rect(g, x + 1, y + row, 14, 1, hex('#847e76'));
+    rect(g, x + 6, y + 10, 4, 5, hex('#3a2a1a')); rect(g, x + 3, y + 7, 1, 2, hex('#2a2a2a')); rect(g, x + 12, y + 7, 1, 2, hex('#2a2a2a'));
+    rect(g, x + 8, y, 1, 4, hex('#5a4a3a')); rect(g, x + 9, y, 3, 2, hex('#d94a3a')); }
+  { const [x, y] = at(OV.LIBRARY); shadowW(x, y, 16); // columns and pediment
+    rect(g, x + 1, y + 13, 14, 2, hex('#d8d0c0')); for (const cx of [2, 5, 8, 11, 13]) rect(g, x + cx, y + 7, 1, 6, hex('#ece4d4'));
+    rect(g, x + 1, y + 6, 14, 1, hex('#c8c0b0')); for (let k = 0; k < 4; k++) rect(g, x + 4 - k + 1, y + 2 + k, 8 + 2 * k - 2, 1, hex('#b8b0a0')); }
+  { const [x, y] = at(OV.HOSPITAL); shadowW(x, y, 16);
+    rect(g, x + 1, y + 4, 14, 11, hex('#f0ece4')); rect(g, x + 1, y + 4, 14, 1, hex('#c8c0b0'));
+    for (const wx of [3, 11]) for (const wy of [7, 10]) { win(x + wx, y + wy, false); win(x + wx + 1, y + wy, false); }
+    rect(g, x + 7, y + 6, 2, 6, hex('#3fae5a')); rect(g, x + 5, y + 8, 6, 2, hex('#3fae5a')); rect(g, x + 7, y + 13, 2, 2, hex('#5a6a82')); }
+  { const [x, y] = at(OV.POWER_PLANT); shadowW(x, y, 16); // cooling tower + block
+    rect(g, x + 1, y + 9, 8, 6, hex('#8a8f9f')); for (let k = 0; k < 10; k++) { const w = 6 - Math.abs(k - 5) * 0.5; rect(g, x + 12 - w / 2, y + 5 + k, w, 1, hex('#c8ccd4')); }
+    rect(g, x + 3, y + 11, 2, 2, hex('#ffe46a')); rect(g, x + 10, y + 2, 4, 2, hex('#e8ecf0'), 0.8); }
+  { const [x, y] = at(OV.SPACEPORT); shadowW(x, y, 16); // launch pad and rocket
+    rect(g, x + 1, y + 13, 14, 2, hex('#6a6f7f')); rect(g, x + 7, y + 3, 3, 10, hex('#f0f0f4')); rect(g, x + 7, y + 1, 3, 2, hex('#e8445a')); px(g, x + 8, y, hex('#e8445a'));
+    rect(g, x + 6, y + 10, 1, 3, hex('#5b8de0')); rect(g, x + 10, y + 10, 1, 3, hex('#5b8de0')); rect(g, x + 2, y + 6, 1, 7, hex('#a0a4b0')); rect(g, x + 2, y + 6, 5, 1, hex('#a0a4b0')); }
+  for (let f = 0; f < 4; f++) { // windmill with turning sails
+    const [x, y] = at(OV.WINDMILL + f); shadowW(x, y, 8);
+    rect(g, x + 5, y + 7, 6, 8, hex('#e0d0b0')); rect(g, x + 5, y + 7, 6, 1, hex('#8a3a2a')); rect(g, x + 7, y + 12, 2, 3, hex('#5a3d28'));
+    const cx = x + 8, cy = y + 6;
+    const angs = [0, Math.PI / 8, Math.PI / 4, (3 * Math.PI) / 8].map(a => a + f * 0);
+    const a0 = (f * Math.PI) / 8;
+    for (let k = 0; k < 4; k++) { const a = a0 + (k * Math.PI) / 2; for (let r = 1; r <= 5; r++) px(g, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), hex('#7a5a3a')); }
+    void angs; px(g, cx, cy, hex('#3a2a1a'));
+  }
+  for (let f = 0; f < 4; f++) { // factory with drifting smoke
+    const [x, y] = at(OV.FACTORY + f); shadowW(x, y, 16);
+    rect(g, x + 1, y + 8, 14, 7, hex('#8a5a4a')); for (let k = 0; k < 3; k++) { rect(g, x + 2 + k * 4, y + 6, 4, 2, hex('#8a5a4a')); px(g, x + 2 + k * 4, y + 6, hex('#6a443a')); }
+    rect(g, x + 12, y + 2, 2, 6, hex('#5a4a44')); for (const wx of [3, 7, 10]) win(x + wx, y + 11);
+    for (let k = 0; k < 3; k++) rect(g, x + 12 + ((k + f) % 3) - 1, y + 1 - k + ((f + k) % 2), 2, 1, hex('#c8ccd4'), 0.8 - k * 0.2);
   }
   // roads: dirt paths that connect to neighbours (bitmask N1 E2 S4 W8)
   const dirt = hex('#b08a5a'), dirtD = hex('#97744a');
