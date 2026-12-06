@@ -12,8 +12,8 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 ## Phase 2 — Civilization development 🟡
 ✅ jobs, settlement planning, conservation ledger, event history, genetic dashboards, multiple civilizations ·
 ✅ technology tree with knowledge, 52 techs across all 8 eras (Medieval→Futuristic effects are multipliers only; their buildings are not built yet) · ✅ 8 building types incl. house tiers, granary, well, school ·
-✅ roads · ✅ stone quarrying · ⬜ 60+ buildings ·
-⬜ settlement splitting / migration / new settlements · ⬜ trade, iron/clay/gold economy · ⬜ government and culture
+✅ roads · ✅ stone quarrying · ✅ 20 building types incl. 7 home tiers and 11 civic buildings · ⬜ 60+ buildings ·
+✅ migration and new villages · ⬜ trade, iron/clay/gold economy · ⬜ government and culture
 
 ## Phase 3 — God gameplay 🟡
 ✅ mana, cooldowns, 24 data-driven powers in 5 groups with targeting and confirmation · ✅ 10 rare mutations ·

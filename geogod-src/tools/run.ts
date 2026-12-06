@@ -14,4 +14,4 @@ for (let y = 0; y < years; y++) {
 console.log('ms', sim.perf.ms, 'ticks/s', Math.round(sim.perf.ticks / (sim.perf.ms / 1000)));
 console.log('techs', sim.civs[0].techs.join(','), 'knowledge', sim.civs[0].knowledge.toFixed(0));
 console.log('buildings', JSON.stringify(sim.buildings.filter(b => !(b as any).destroyed).reduce((a: any, b) => (a[b.type] = (a[b.type] || 0) + 1, a), {})), 'roads', sim.road.reduce((a, b) => a + b, 0));
-for (const e of sim.events.filter(e => e.important && /discovers|era|first|wildfire|rare/.test(e.text)).slice(0, 40)) console.log(Math.floor(e.t / 1440), e.text.slice(0, 110));
+for (const e of sim.events.filter(e => e.important && /era|first|leave|rare/.test(e.text)).slice(0, 60)) console.log(Math.floor(e.t / 1440), e.text.slice(0, 110));

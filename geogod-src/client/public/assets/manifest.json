@@ -57,7 +57,20 @@
         "SCHOOL": 72,
         "SITE": 73,
         "FIRE": "76-79",
-        "ROAD": "80-95 (80 + neighbour mask N1 E2 S4 W8)"
+        "ROAD": "80-95 (80 + neighbour mask N1 E2 S4 W8)",
+        "TOWNHOUSE": 96,
+        "TOWNHOUSE_SNOW": 97,
+        "APARTMENT": 98,
+        "TOWER": 99,
+        "SKYSCRAPER": 100,
+        "MARKET": 101,
+        "KEEP": 102,
+        "LIBRARY": 103,
+        "HOSPITAL": 104,
+        "POWER_PLANT": 105,
+        "SPACEPORT": 106,
+        "WINDMILL": "108-111",
+        "FACTORY": "112-115"
       },
       "animation": {
         "treeSway": {
@@ -71,12 +84,21 @@
         "fire": {
           "frames": 4,
           "frameMs": 140
+        },
+        "windmill": {
+          "frames": 4,
+          "frameMs": 140
+        },
+        "factory": {
+          "frames": 4,
+          "frameMs": 140
         }
       },
       "anchor": [
         0.5,
         0.5
-      ]
+      ],
+      "note": "The sheet is 256x128 (8 rows). A shorter replacement file covers only its own rows; the rest come from code."
     },
     {
       "key": "people",

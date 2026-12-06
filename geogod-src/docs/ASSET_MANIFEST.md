@@ -8,15 +8,16 @@ frame size, frame order, animation timing and anchor points.
 | Key | Frame | Layout | Animation | Anchor |
 |---|---|---|---|---|
 | terrain | 16×16 | 16 columns; frame = (terrainId × 4 + season) × 4 + variant | water & volcanic: 4 frames, 380 ms | top-left |
-| overlay | 16×16 | 16 columns; trees 0–39 (5 kinds × 4 seasons × 2 sway frames), bushes 40–47, farm stages 48–52, hut site 56, hut 57, snowy hut 58, campfire 60–63, snow 64–65, timber house 66 (snowy 67), stone house 68 (snowy 69), granary 70, well 71, school 72, construction site 73, fire 76–79, roads 80–95 (frame = 80 + N1 E2 S4 W8 neighbour mask) | trees 2 frames / 900 ms; campfire and fire 4 frames / 140 ms | centre |
+| overlay | 16×16 | 16 columns; trees 0–39 (5 kinds × 4 seasons × 2 sway frames), bushes 40–47, farm stages 48–52, hut site 56, hut 57, snowy hut 58, campfire 60–63, snow 64–65, timber house 66 (snowy 67), stone house 68 (snowy 69), granary 70, well 71, school 72, construction site 73, fire 76–79, roads 80–95 (frame = 80 + N1 E2 S4 W8 neighbour mask), townhouse 96 (snowy 97), apartment 98, tower 99, skyscraper 100, market 101, castle keep 102, library 103, hospital 104, power plant 105, spaceport 106, windmill 108–111, factory 112–115 (the sheet is now 256×128) | trees 2 frames / 900 ms; campfire and fire 4 frames / 140 ms | centre |
 | people (template) | 16×16 | 192×64: rows 0 woman, 1 man, 2 child, 3 elder; columns 0–1 idle, 2–5 walk, 6 asleep, 7–8 work, 9–10 carrying, 11 ill. Drawn in key colours (shirt #ff00ff/#cc00cc/#990099, skin #00ffff/#00cccc/#009999, hair #ffff00/#cccc00/#999900) which `client/people.ts` replaces per civilization × 5 skin tones × 4 hair colours (grey for elders) | walk 4 frames / 110 ms; work and carry 2 / 170 ms; idle 2 / 700 ms | (0.5, 0.85) |
 
 Terrain ids: 0 ocean, 1 freshwater, 2 river, 3 beach, 4 grassland, 5 temperate forest, 6 tropical forest,
 7 desert, 8 savanna, 9 tundra, 10 mountains, 11 swamp, 12 volcanic. Seasons: 0 spring, 1 summer, 2 autumn, 3 winter.
 
 ## Current art
-The terrain and overlay sheets in use (`client/public/assets/terrain.png`, `overlay.png`) were drawn by ChatGPT to this
-layout in December 2026; the code-generated sheets remain as the fallback if those files are missing.
+The terrain sheet and the first six rows of the overlay sheet in use (`client/public/assets/terrain.png`, `overlay.png`) were drawn by ChatGPT to this
+layout in December 2026; the code-generated sheets remain as the fallback, and rows 7–8 (later-era buildings) still come from code until
+a 256×128 replacement is drawn.
 
 ## Replacing art
 Draw a PNG with exactly the layout above, put it in `geogod-src/client/public/assets/` with the manifest's file

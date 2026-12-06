@@ -260,8 +260,8 @@
    "defaultMean": 50,
    "defaultMin": 35,
    "defaultMax": 65,
-   "benefit": "Stays home and works for the settlement.",
-   "tradeoff": "Less likely to leave a failing home (migration arrives in Phase 2).",
+   "benefit": "Stays home and works for the settlement; low loyalty means people leave to found new villages.",
+   "tradeoff": "Stays even when the village is crowded or hungry, instead of leaving to found a new one.",
    "costWeight": 1.0
   },
   {

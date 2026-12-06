@@ -109,5 +109,17 @@
  },
  "decision": {
   "noise": 0.12
+ },
+ "migration": {
+  "checkEveryDays": 30,
+  "crowdedPop": 55,
+  "crowdedPopLoyaltySpan": 30,
+  "minGroup": 6,
+  "maxGroup": 22,
+  "minDistance": 14,
+  "maxDistance": 40,
+  "spacing": 12,
+  "maxSettlementsPerCiv": 12,
+  "famineFed": 0.5
  }
 }

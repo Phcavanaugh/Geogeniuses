@@ -131,7 +131,7 @@ export async function renderOverview(body: HTMLElement, req: Req, frame: any, ci
   body.appendChild(h('dl', { class: 'kv' },
     h('dt', {}, 'Population'), h('dd', {}, `${c.pop} (${c.adults} adults, ${c.pop - c.adults} children)`),
     h('dt', {}, 'Born / died'), h('dd', {}, `${c.births} / ${c.deaths}`),
-    h('dt', {}, 'Settlement'), h('dd', {}, c.settlement ?? '—'),
+    h('dt', {}, c.settlements?.length > 1 ? 'Villages' : 'Settlement'), h('dd', {}, c.settlements?.length ? c.settlements.map((x: any, i: number) => [i ? ', ' : '', h('span', { class: 'link', onclick: () => (window as any).__centerOn?.(x.center) }, `${x.name} (${x.pop})`)]) : '—'),
     h('dt', {}, 'Food store'), h('dd', {}, `${fmt(c.food)} (about ${c.pop ? Math.round(c.food / c.pop) : 0} days)`),
     h('dt', {}, 'Wood'), h('dd', {}, fmt(c.wood)),
     h('dt', {}, 'Era'), h('dd', {}, c.era),
@@ -233,8 +233,8 @@ export async function renderTech(body: HTMLElement, req: Req, frame: any, civ: n
   body.appendChild(h('p', { class: 'mute', style: { fontSize: '13px' } }, 'Knowledge comes from adults thinking (intelligence, creativity, curiosity, learning), from explorers and from schools. It is learned culture, not genes. The people choose what to study based on their troubles.'));
   for (let era = 0; era < r.eras.length; era++) {
     const list = r.techs.filter((t: any) => t.era === era);
-    if (!list.length) { body.appendChild(h('div', { class: 'sect mute' }, r.eras[era] + ' — not built yet')); continue; }
-    body.appendChild(h('div', { class: 'sect' }, r.eras[era]));
+    if (!list.length) continue;
+    body.appendChild(h('div', { class: 'sect' }, r.eras[era], r.eraPop?.[era] ? h('span', { class: 'mute', style: { fontWeight: 400, fontSize: '13px' } }, ` · needs ${r.eraPop[era]} people`) : ''));
     const g = h('div', { class: 'techgrid' });
     for (const t of list) {
       const known = c.techs.includes(t.key), ready = t.requires.every((q: string) => c.techs.includes(q));

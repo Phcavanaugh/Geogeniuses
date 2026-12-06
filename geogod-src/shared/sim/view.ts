@@ -8,7 +8,8 @@ import { TRAITS, NT } from '../genetics/genetics';
 /** Overlay codes (one byte per tile). */
 export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, FARM: 20 /* +stage 0..4 */, HUT_SITE: 30, HUT: 31, CAMPFIRE: 32,
   HOUSE: 33, STONE_HOUSE: 34, GRANARY: 35, WELL: 36, SCHOOL: 37, SITE: 38, FIRE: 50, ROAD: 60 /* +mask 0..15 */ };
-const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE };
+const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE,
+  townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91 };
 export const TREE_KIND = { temperate: 0, jungle: 1, pine: 2, acacia: 3, reeds: 4 };
 
 export function overlayCodes(sim: Sim, out: Uint8Array) {
@@ -139,6 +140,7 @@ export function civSummary(sim: Sim) {
       mutants: pop.filter(p => p.mx).length,
       farms: sim.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
       center: sts[0]?.center ?? 0, settlement: sts[0]?.name,
+      settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
       fed: pop.length ? pop.reduce((a, p) => a + p.fed, 0) / pop.length : 0,
       happiness: pop.length ? pop.reduce((a, p) => a + p.happiness, 0) / pop.length : 0,
       health: pop.length ? pop.reduce((a, p) => a + p.health / p.maxHealth, 0) / pop.length : 0,

@@ -1,5 +1,5 @@
 {
- "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups.",
+ "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups. eraMinPopulation: a civilization can't research an era's technologies until it has that many people.",
  "eras": [
   "Primitive",
   "Tribal",
@@ -268,7 +268,7 @@
    "key": "ironworking",
    "name": "Iron working",
    "era": 3,
-   "cost": 900,
+   "cost": 2250,
    "requires": [
     "bronze",
     "masonry"
@@ -284,7 +284,7 @@
    "key": "crop_rotation",
    "name": "Crop rotation",
    "era": 3,
-   "cost": 1050,
+   "cost": 2600,
    "requires": [
     "irrigation",
     "agriculture"
@@ -299,7 +299,7 @@
    "key": "windmills",
    "name": "Windmills",
    "era": 3,
-   "cost": 1200,
+   "cost": 3000,
    "requires": [
     "wheel",
     "carpentry"
@@ -315,7 +315,7 @@
    "key": "guilds",
    "name": "Craft guilds",
    "era": 3,
-   "cost": 1350,
+   "cost": 3400,
    "requires": [
     "writing",
     "carpentry"
@@ -331,7 +331,7 @@
    "key": "medieval_medicine",
    "name": "Medieval medicine",
    "era": 3,
-   "cost": 1500,
+   "cost": 3750,
    "requires": [
     "writing",
     "herbalism"
@@ -347,7 +347,7 @@
    "key": "stone_roads",
    "name": "Stone roads",
    "era": 3,
-   "cost": 1750,
+   "cost": 4400,
    "requires": [
     "wheel",
     "masonry",
@@ -364,7 +364,7 @@
    "key": "universities",
    "name": "Universities",
    "era": 3,
-   "cost": 2000,
+   "cost": 5000,
    "requires": [
     "mathematics",
     "guilds",
@@ -380,7 +380,7 @@
    "key": "printing",
    "name": "Printing press",
    "era": 4,
-   "cost": 2400,
+   "cost": 6000,
    "requires": [
     "universities",
     "writing",
@@ -396,7 +396,7 @@
    "key": "navigation",
    "name": "Navigation",
    "era": 4,
-   "cost": 2800,
+   "cost": 7000,
    "requires": [
     "stone_roads",
     "mathematics"
@@ -412,7 +412,7 @@
    "key": "scientific_method",
    "name": "Scientific method",
    "era": 4,
-   "cost": 3200,
+   "cost": 8000,
    "requires": [
     "universities",
     "printing"
@@ -427,7 +427,7 @@
    "key": "precision_tools",
    "name": "Precision tools",
    "era": 4,
-   "cost": 3600,
+   "cost": 9000,
    "requires": [
     "ironworking",
     "guilds"
@@ -443,7 +443,7 @@
    "key": "greenhouses",
    "name": "Greenhouses",
    "era": 4,
-   "cost": 4000,
+   "cost": 10000,
    "requires": [
     "crop_rotation",
     "masonry",
@@ -459,7 +459,7 @@
    "key": "anatomy",
    "name": "Anatomy",
    "era": 4,
-   "cost": 4500,
+   "cost": 11250,
    "requires": [
     "medieval_medicine",
     "scientific_method"
@@ -475,7 +475,7 @@
    "key": "mechanical_pumps",
    "name": "Mechanical pumps",
    "era": 4,
-   "cost": 5000,
+   "cost": 12500,
    "requires": [
     "windmills",
     "precision_tools",
@@ -491,7 +491,7 @@
    "key": "steam_power",
    "name": "Steam power",
    "era": 5,
-   "cost": 6500,
+   "cost": 16250,
    "requires": [
     "precision_tools",
     "mechanical_pumps"
@@ -507,7 +507,7 @@
    "key": "railways",
    "name": "Railways",
    "era": 5,
-   "cost": 7500,
+   "cost": 18750,
    "requires": [
     "steam_power",
     "stone_roads"
@@ -523,7 +523,7 @@
    "key": "germ_theory",
    "name": "Germ theory",
    "era": 5,
-   "cost": 8500,
+   "cost": 21250,
    "requires": [
     "anatomy",
     "scientific_method"
@@ -539,7 +539,7 @@
    "key": "mechanized_farming",
    "name": "Mechanized farming",
    "era": 5,
-   "cost": 9500,
+   "cost": 23750,
    "requires": [
     "steam_power",
     "greenhouses",
@@ -556,7 +556,7 @@
    "key": "refrigeration",
    "name": "Refrigeration",
    "era": 5,
-   "cost": 10500,
+   "cost": 26250,
    "requires": [
     "steam_power",
     "precision_tools"
@@ -571,7 +571,7 @@
    "key": "electricity",
    "name": "Electricity",
    "era": 5,
-   "cost": 12000,
+   "cost": 30000,
    "requires": [
     "scientific_method",
     "precision_tools",
@@ -588,7 +588,7 @@
    "key": "sanitation",
    "name": "Modern sanitation",
    "era": 5,
-   "cost": 13500,
+   "cost": 33750,
    "requires": [
     "germ_theory",
     "mechanical_pumps"
@@ -605,7 +605,7 @@
    "key": "antibiotics",
    "name": "Antibiotics",
    "era": 6,
-   "cost": 15000,
+   "cost": 37500,
    "requires": [
     "germ_theory",
     "sanitation"
@@ -621,7 +621,7 @@
    "key": "modern_transport",
    "name": "Modern transport",
    "era": 6,
-   "cost": 17000,
+   "cost": 42500,
    "requires": [
     "railways",
     "electricity"
@@ -637,7 +637,7 @@
    "key": "industrial_agriculture",
    "name": "Industrial agriculture",
    "era": 6,
-   "cost": 19000,
+   "cost": 47500,
    "requires": [
     "mechanized_farming",
     "refrigeration"
@@ -653,7 +653,7 @@
    "key": "computing",
    "name": "Computing",
    "era": 6,
-   "cost": 21000,
+   "cost": 52500,
    "requires": [
     "electricity",
     "scientific_method"
@@ -669,7 +669,7 @@
    "key": "renewable_energy",
    "name": "Renewable energy",
    "era": 6,
-   "cost": 23000,
+   "cost": 57500,
    "requires": [
     "electricity",
     "mechanical_pumps"
@@ -686,7 +686,7 @@
    "key": "telecommunications",
    "name": "Telecommunications",
    "era": 6,
-   "cost": 25000,
+   "cost": 62500,
    "requires": [
     "computing",
     "electricity"
@@ -701,7 +701,7 @@
    "key": "public_health",
    "name": "Public health",
    "era": 6,
-   "cost": 28000,
+   "cost": 70000,
    "requires": [
     "antibiotics",
     "sanitation",
@@ -719,7 +719,7 @@
    "key": "robotics",
    "name": "Robotics",
    "era": 7,
-   "cost": 32000,
+   "cost": 80000,
    "requires": [
     "computing",
     "modern_transport"
@@ -736,7 +736,7 @@
    "key": "smart_farms",
    "name": "Smart farms",
    "era": 7,
-   "cost": 36000,
+   "cost": 90000,
    "requires": [
     "industrial_agriculture",
     "robotics"
@@ -751,7 +751,7 @@
    "key": "advanced_medicine",
    "name": "Advanced medicine",
    "era": 7,
-   "cost": 40000,
+   "cost": 100000,
    "requires": [
     "public_health",
     "antibiotics",
@@ -769,7 +769,7 @@
    "key": "fusion_energy",
    "name": "Fusion energy",
    "era": 7,
-   "cost": 44000,
+   "cost": 110000,
    "requires": [
     "renewable_energy",
     "computing"
@@ -785,7 +785,7 @@
    "key": "smart_materials",
    "name": "Smart materials",
    "era": 7,
-   "cost": 48000,
+   "cost": 120000,
    "requires": [
     "robotics",
     "renewable_energy"
@@ -801,7 +801,7 @@
    "key": "closed_loop_food",
    "name": "Closed-loop food systems",
    "era": 7,
-   "cost": 54000,
+   "cost": 135000,
    "requires": [
     "smart_farms",
     "industrial_agriculture"
@@ -817,7 +817,7 @@
    "key": "planetary_network",
    "name": "Planetary knowledge network",
    "era": 7,
-   "cost": 60000,
+   "cost": 150000,
    "requires": [
     "telecommunications",
     "fusion_energy",
@@ -829,5 +829,15 @@
    "unlocks": [],
    "desc": "People everywhere share discoveries and solve problems together."
   }
+ ],
+ "eraMinPopulation": [
+  0,
+  0,
+  0,
+  60,
+  110,
+  180,
+  280,
+  400
  ]
 }
