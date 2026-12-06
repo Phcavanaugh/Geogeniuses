@@ -16,7 +16,7 @@ Terrain ids: 0 ocean, 1 freshwater, 2 river, 3 beach, 4 grassland, 5 temperate f
 7 desert, 8 savanna, 9 tundra, 10 mountains, 11 swamp, 12 volcanic. Seasons: 0 spring, 1 summer, 2 autumn, 3 winter.
 
 ## Current art
-The terrain sheet, the character template and the full 256×128 overlay sheet in use (`client/public/assets/terrain.png`, `people.png`, `overlay.png`) were drawn by ChatGPT to this
+The terrain sheet, the character template, the animal sheet and the full 256×128 overlay sheet in use (`client/public/assets/terrain.png`, `people.png`, `animals.png`, `overlay.png`) were drawn by ChatGPT to this
 layout in December 2026; the code-generated sheets remain as the fallback.
 
 ## Replacing art
