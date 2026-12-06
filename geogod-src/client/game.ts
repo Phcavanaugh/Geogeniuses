@@ -6,6 +6,43 @@ import { loadReplacementArt } from './assets';
 
 const WATER = new Set([0, 1, 2]);
 const SEASON_IDX: Record<string, number> = { spring: 0, summer: 1, autumn: 2, winter: 3 };
+function depthTint(d: number) {
+  const k = Math.min(1, Math.max(0, (d - 4) / 55));
+  const lerp = (a: number, b: number) => Math.round(a + (b - a) * k);
+  return (lerp(255, 178) << 16) | (lerp(255, 196) << 8) | lerp(255, 228);
+}
+function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hsl2rgb(h: number, s: number, l: number): [number, number, number] {
+  if (s === 0) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = (t: number) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+}
+/** Brighter, more saturated water (and a touch more colour on land), applied to whichever terrain sheet is in use. */
+function vividTerrain(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d')!; g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let y = 0; y < c.height; y++) {
+    const row = Math.floor(y / TILE); // one terrain per row of 16 frames
+    for (let x = 0; x < c.width; x++) {
+      const o = (y * c.width + x) * 4; if (d[o + 3] === 0) continue;
+      let [h, s, l] = rgb2hsl(d[o], d[o + 1], d[o + 2]);
+      if (row === 0) { h = 0.575; s = Math.min(0.85, s * 1.7 + 0.05); l = Math.min(0.8, l * 1.3); }
+      else if (row === 1 || row === 2) { h = h * 0.4 + 0.54 * 0.6; s = Math.min(1, s * 1.7 + 0.06); l = Math.min(0.8, l * 1.2); }
+      else if (row < 13) { s = Math.min(1, s * 1.12); }
+      else continue;
+      const [r, gg, b] = hsl2rgb(h, s, l); d[o] = r; d[o + 1] = gg; d[o + 2] = b;
+    }
+  }
+  g.putImageData(img, 0, 0); return c;
+}
 const TREE_BASE = [OV.TREE_TEMPERATE, OV.TREE_JUNGLE, OV.TREE_PINE, OV.TREE_ACACIA, OV.REEDS];
 const PSTRIDE = 5;
 
@@ -41,8 +78,10 @@ export class WorldScene extends Phaser.Scene {
   borders!: Phaser.GameObjects.Graphics;
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
+  coast!: Phaser.GameObjects.Graphics;
+  clouds: { g: Phaser.GameObjects.Graphics; x: number; y: number; v: number }[] = [];
   latest: any = null;
-  tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0;
+  tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0; lastNightAmp = 0;
   targetZoom = 2;
   drag = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0, pinchZoom: 1 };
   ready = false;
@@ -56,7 +95,7 @@ export class WorldScene extends Phaser.Scene {
     const wm = this.worldMsg;
     this.W = wm.w; this.H = wm.h; this.terrain = wm.terrain; this.depth = wm.waterDepth;
     const repl = await loadReplacementArt();
-    const terrainCanvas = repl.terrain ?? makeTerrainSheet();
+    const terrainCanvas = vividTerrain(repl.terrain ?? makeTerrainSheet());
     const overlayCanvas = makeOverlaySheet();
     if (repl.overlay) { const og = overlayCanvas.getContext('2d')!; og.clearRect(0, 0, repl.overlay.width, repl.overlay.height); og.drawImage(repl.overlay, 0, 0); }
     for (const k of ['terrain', 'overlay', 'people']) if (this.textures.exists(k)) this.textures.remove(k);
@@ -79,7 +118,12 @@ export class WorldScene extends Phaser.Scene {
     this.over = this.map.createBlankLayer('over', tsO)!;
     this.snowL = this.map.createBlankLayer('snow', tsO)!;
     this.over.setDepth(2); this.snowL.setDepth(3);
+    this.ground.setDepth(0);
     this.paintGround();
+    this.makeOceanBorder(terrainCanvas as HTMLCanvasElement);
+    this.coast = this.add.graphics().setDepth(1);
+    this.drawCoast();
+    this.makeClouds();
 
     this.borders = this.add.graphics().setDepth(4);
     this.glow = this.add.graphics().setDepth(1001).setBlendMode(Phaser.BlendModes.ADD);
@@ -127,9 +171,66 @@ export class WorldScene extends Phaser.Scene {
       data.push(row);
     }
     this.ground.putTilesAt(data, 0, 0, false);
-    // deep water darker
-    for (let i = 0; i < this.W * this.H; i++) if (this.terrain[i] === 0 && this.depth[i] > 40) {
-      const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) t.tint = 0xb8c8e0;
+    // ocean gets gradually deeper blue away from the coast; shallows stay bright
+    for (let i = 0; i < this.W * this.H; i++) if (this.terrain[i] === 0) {
+      const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) t.tint = depthTint(this.depth[i]);
+    }
+  }
+
+  makeOceanBorder(sheet: HTMLCanvasElement) {
+    // the sea continues past the edge of the world instead of an empty void
+    const c = document.createElement('canvas'); c.width = TILE * 2; c.height = TILE * 2;
+    const g = c.getContext('2d')!; const fr = (0 * SEASONS + 1) * VARIANTS;
+    for (let k = 0; k < 4; k++) g.drawImage(sheet, ((fr + k) % 16) * TILE, Math.floor((fr + k) / 16) * TILE, TILE, TILE, (k & 1) * TILE, (k >> 1) * TILE, TILE, TILE);
+    if (this.textures.exists('oceanbg')) this.textures.remove('oceanbg');
+    this.textures.addCanvas('oceanbg', c);
+    const pad = 80;
+    this.add.tileSprite(-pad * TILE, -pad * TILE, (this.W + pad * 2) * TILE, (this.H + pad * 2) * TILE, 'oceanbg').setOrigin(0).setDepth(-1).setTint(depthTint(this.edgeDepth()));
+  }
+
+  edgeDepth() {
+    // match the sea beyond the edge to the open sea along the edge (ignoring shallows near land)
+    const d: number[] = []; const W = this.W, H = this.H;
+    for (let k = 0; k < W; k++) for (const i of [k, (H - 1) * W + k]) if (this.terrain[i] === 0) d.push(this.depth[i]);
+    for (let k = 0; k < H; k++) for (const i of [k * W, k * W + W - 1]) if (this.terrain[i] === 0) d.push(this.depth[i]);
+    if (!d.length) return 60; d.sort((x, y) => x - y); return d[Math.floor(d.length * 0.85)];
+  }
+
+  drawCoast() {
+    // foam where water meets land, and a dark ledge under land facing south so islands look raised
+    const g = this.coast; g.clear();
+    const W = this.W, H = this.H, T = this.terrain, isW = (i: number) => WATER.has(T[i]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (!isW(i)) continue;
+      const px = x * TILE, py = y * TILE;
+      if (y > 0 && !isW(i - W)) { g.fillStyle(0x4a3826, 0.6); g.fillRect(px, py, TILE, 3); g.fillStyle(0xffffff, 0.55); g.fillRect(px, py + 3, TILE, 1); }
+      if (y < H - 1 && !isW(i + W)) { g.fillStyle(0xffffff, 0.45); g.fillRect(px, py + TILE - 1, TILE, 1); }
+      if (x > 0 && !isW(i - 1)) { g.fillStyle(0xffffff, 0.45); g.fillRect(px, py, 1, TILE); }
+      if (x < W - 1 && !isW(i + 1)) { g.fillStyle(0xffffff, 0.45); g.fillRect(px + TILE - 1, py, 1, TILE); }
+    }
+  }
+
+  makeClouds() {
+    // soft, blocky cloud shadows drifting slowly across the land (real time, not game time)
+    const n = Math.max(4, Math.round(this.W * this.H / 2600));
+    for (let k = 0; k < n; k++) {
+      const g = this.add.graphics().setDepth(950);
+      const r = 3 + Math.random() * 4, B = 4;
+      for (let blob = 0; blob < 5; blob++) {
+        const cx = (Math.random() - 0.5) * r * 2.2 * TILE, cy = (Math.random() - 0.5) * r * 0.9 * TILE, rr = (r * (0.5 + Math.random() * 0.5)) * TILE;
+        for (let yy = -rr; yy <= rr; yy += B) for (let xx = -rr * 1.4; xx <= rr * 1.4; xx += B) {
+          if ((xx / 1.4) ** 2 + yy ** 2 <= rr * rr) { g.fillStyle(0x0a1830, 0.1); g.fillRect(Math.round((cx + xx) / B) * B, Math.round((cy + yy) / B) * B, B, B); }
+        }
+      }
+      this.clouds.push({ g, x: Math.random() * this.W * TILE, y: Math.random() * this.H * TILE, v: 6 + Math.random() * 6 });
+    }
+  }
+
+  moveClouds(dtMs: number) {
+    const span = (this.W + 30) * TILE;
+    for (const c of this.clouds) {
+      c.x += c.v * dtMs / 1000; if (c.x > this.W * TILE + 15 * TILE) c.x -= span;
+      c.g.setPosition(c.x, c.y);
     }
   }
 
@@ -177,7 +278,7 @@ export class WorldScene extends Phaser.Scene {
     if (m.terrain) {
       let changed = false;
       for (let i = 0; i < m.terrain.length; i++) if (m.terrain[i] !== this.terrain[i]) { this.terrain[i] = m.terrain[i]; changed = true; const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) { t.index = this.groundIndex(i, this.season, this.waterFrame); t.tint = 0xffffff; } }
-      if (changed) this.worldMsg.terrain = this.terrain;
+      if (changed) { this.worldMsg.terrain = this.terrain; this.drawCoast(); for (let i = 0; i < this.terrain.length; i++) if (this.terrain[i] === 0) { const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) t.tint = depthTint(this.depth[i]); } }
     }
     const prevOv = this.ov, prevSnow = this.snow, prevOwner = this.owner;
     this.ov = m.overlay; this.snow = m.snow; this.owner = m.owner;
@@ -308,6 +409,7 @@ export class WorldScene extends Phaser.Scene {
 
   lastWater = 0; lastSway = 0; lastFire = 0; fireFrame = 0;
   update(time: number, dtMs: number) {
+    if (this.clouds.length) this.moveClouds(dtMs);
     if (!this.ready) return;
     const cam = this.cameras.main;
     // smooth zoom
@@ -397,7 +499,9 @@ export class WorldScene extends Phaser.Scene {
       // (watch mode, slow speeds). At fast speeds it would strobe, so it fades out entirely.
       const tps = f.speed > 0 ? Math.max(0.01, Math.min(this.tps || 1e9, f.wantTps ?? this.tps)) : 0;
       const dayLenSec = tps > 0 ? 4 / tps : Infinity;
-      const amp = !this.bridge.overlays.night ? 0 : dayLenSec >= 8 ? 0.45 : dayLenSec <= 2.5 ? 0 : 0.45 * (dayLenSec - 2.5) / 5.5;
+      // paused: keep the look the player had while time was running (no sudden night on pause)
+      const amp = !this.bridge.overlays.night ? 0 : tps === 0 ? this.lastNightAmp : dayLenSec >= 8 ? 0.45 : dayLenSec <= 2.5 ? 0 : 0.45 * (dayLenSec - 2.5) / 5.5;
+      if (tps > 0) this.lastNightAmp = amp;
       const sub = tps > 0 ? Math.min(0.999, (performance.now() - this.lastTickAt) / 1000 * tps) : 0;
       const tod = ((this.tickF % 4) + sub) / 4; // 0..1 across the day
       const darkness = Math.max(0, -Math.cos((tod - 0.08) * Math.PI * 2)); // darkest around tod≈0.58-0.83

@@ -13,6 +13,24 @@ const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_hous
   townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91 };
 export const TREE_KIND = { temperate: 0, jungle: 1, pine: 2, acacia: 3, reeds: 4 };
 
+// Forests are drawn as clumps with grass between them (purely visual: the wood is still there).
+// A smooth low-frequency noise picks the clumps; a per-tile hash breaks up their edges.
+const TREE_DENSITY: Record<number, number> = { [T.TropicalForest]: 0.7, [T.TemperateForest]: 0.58, [T.Swamp]: 0.5, [T.Savanna]: 0.3, [T.Tundra]: 0.45, [T.Mountain]: 0.4, [T.Grassland]: 0.4 };
+function hash2(x: number, y: number, s: number) { let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function smooth(x: number, y: number, s: number, scale: number) {
+  const fx = x / scale, fy = y / scale, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+  const u = tx * tx * (3 - 2 * tx), v = ty * ty * (3 - 2 * ty);
+  const a = hash2(x0, y0, s), b = hash2(x0 + 1, y0, s), c = hash2(x0, y0 + 1, s), d = hash2(x0 + 1, y0 + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+let lastSeed = '', lastSeedNum = 0;
+function seedNum(seed: string) { if (seed !== lastSeed) { lastSeed = seed; let h = 2166136261; for (let k = 0; k < seed.length; k++) h = Math.imul(h ^ seed.charCodeAt(k), 16777619); lastSeedNum = (h >>> 8) & 0xffff; } return lastSeedNum; }
+export function treeShown(x: number, y: number, t: number, seed: number) {
+  const dens = TREE_DENSITY[t] ?? 0.5;
+  const n = 0.62 * (0.65 * smooth(x, y, seed, 5) + 0.35 * smooth(x, y, seed + 7, 2.2)) + 0.38 * hash2(x, y, seed + 13);
+  return n < dens;
+}
+
 export function overlayCodes(sim: Sim, out: Uint8Array) {
   const w = sim.world, n = w.w * w.h;
   for (let i = 0; i < n; i++) {
@@ -34,7 +52,7 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
     const t = w.terrain[i], def = TERRAIN[t];
     if (def.water) { out[i] = 0; continue; }
     const wood = w.wood[i];
-    if (def.woodMax > 0 && wood >= Math.max(2.5, def.woodMax * 0.45)) {
+    if (def.woodMax > 0 && wood >= Math.max(2.5, def.woodMax * 0.45) && treeShown(i % w.w, (i / w.w) | 0, t, seedNum(sim.seed))) {
       let k = TREE_KIND.temperate;
       if (t === T.TropicalForest) k = TREE_KIND.jungle;
       else if (t === T.Savanna) k = TREE_KIND.acacia;

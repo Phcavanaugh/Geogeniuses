@@ -28,3 +28,5 @@ A replacement people sheet is a template in the key colours above: save it as `p
 ## UI icons and flags
 Small icons (population, food, wood, DNA, scroll, chart, save, star, house, globe, eye, bolt, bulb, mana), one 10×10
 glyph per divine power (`powerIcon()`, framed in its category colour) and eight flag patterns are drawn in code, never emoji.
+
+Note: the game brightens the water rows (terrain 0-2) and slightly saturates land in code at load (`vividTerrain` in client/game.ts), so a replacement terrain.png will look a little more vivid in game than in an image viewer. Forest trees are drawn in clumps (`treeShown` in shared/sim/view.ts); every forest tile still holds its wood.
