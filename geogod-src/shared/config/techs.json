@@ -1,24 +1,833 @@
 {
-  "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups.",
-  "eras": ["Primitive", "Tribal", "Ancient", "Medieval", "Renaissance", "Industrial", "Modern", "Futuristic"],
-  "knowledgePerAdultPerDay": 0.012,
-  "techs": [
-    {"key":"fire","name":"Fire","era":0,"cost":35,"requires":[],"effects":{"fireWarmth":4,"illness":0.95},"unlocks":[],"desc":"Hearths keep people warm and cook food."},
-    {"key":"stone_tools","name":"Stone tools","era":0,"cost":55,"requires":[],"effects":{"gather":1.15,"chop":1.3},"unlocks":[],"desc":"Sharp edges for cutting plants and wood."},
-    {"key":"forage_lore","name":"Foraging lore","era":0,"cost":55,"requires":[],"effects":{"poison":0.4,"gather":1.08},"unlocks":[],"desc":"Knowing which plants are safe."},
-    {"key":"agriculture","name":"Agriculture","era":1,"cost":140,"requires":["stone_tools"],"effects":{},"unlocks":["farm"],"desc":"Sowing and harvesting crops on farm plots."},
-    {"key":"fishing","name":"Fishing","era":1,"cost":110,"requires":["stone_tools"],"effects":{"fish":1.6},"unlocks":[],"desc":"Lines and traps: far more food from water."},
-    {"key":"pottery","name":"Pottery","era":1,"cost":170,"requires":["fire"],"effects":{"spoil":0.75},"unlocks":["granary"],"desc":"Sealed pots keep food from spoiling."},
-    {"key":"herbalism","name":"Herbal medicine","era":1,"cost":190,"requires":["forage_lore"],"effects":{"illness":0.65,"childRisk":0.8},"unlocks":[],"desc":"Remedies for fevers and wounds."},
-    {"key":"carpentry","name":"Carpentry","era":1,"cost":220,"requires":["stone_tools"],"effects":{"build":1.35},"unlocks":["house"],"desc":"Timber frames: larger, warmer houses."},
-    {"key":"weaving","name":"Weaving","era":1,"cost":230,"requires":["agriculture"],"effects":{"coldComfort":5},"unlocks":[],"desc":"Cloth and blankets against the cold."},
-    {"key":"wells","name":"Wells","era":1,"cost":240,"requires":["pottery"],"effects":{},"unlocks":["well"],"desc":"Fresh water inside the village."},
-    {"key":"domestication","name":"Domestication","era":1,"cost":300,"requires":["agriculture"],"effects":{"farmYield":1.3},"unlocks":[],"desc":"Tame animals pull ploughs and give milk."},
-    {"key":"writing","name":"Writing","era":2,"cost":450,"requires":["pottery"],"effects":{"knowledge":1.5},"unlocks":["school"],"desc":"Knowledge outlives the people who found it."},
-    {"key":"bronze","name":"Bronze working","era":2,"cost":550,"requires":["pottery","carpentry"],"effects":{"gather":1.12,"chop":1.25,"farmYield":1.1,"build":1.15},"unlocks":[],"desc":"Metal tools for every job."},
-    {"key":"wheel","name":"The wheel","era":2,"cost":480,"requires":["carpentry"],"effects":{"move":1.12,"carry":1.3},"unlocks":[],"desc":"Carts carry more, faster."},
-    {"key":"masonry","name":"Masonry","era":2,"cost":560,"requires":["carpentry"],"effects":{"quarry":1},"unlocks":["stone_house"],"desc":"Cut stone for lasting homes."},
-    {"key":"irrigation","name":"Irrigation","era":2,"cost":650,"requires":["wells","domestication"],"effects":{"farmYield":1.35,"farmDrought":1},"unlocks":[],"desc":"Channels keep crops alive in dry years."},
-    {"key":"mathematics","name":"Mathematics","era":2,"cost":800,"requires":["writing"],"effects":{"knowledge":1.3,"build":1.1},"unlocks":[],"desc":"Counting, measuring, planning."}
-  ]
+ "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups.",
+ "eras": [
+  "Primitive",
+  "Tribal",
+  "Ancient",
+  "Medieval",
+  "Renaissance",
+  "Industrial",
+  "Modern",
+  "Futuristic"
+ ],
+ "knowledgePerAdultPerDay": 0.012,
+ "techs": [
+  {
+   "key": "fire",
+   "name": "Fire",
+   "era": 0,
+   "cost": 35,
+   "requires": [],
+   "effects": {
+    "fireWarmth": 4,
+    "illness": 0.95
+   },
+   "unlocks": [],
+   "desc": "Hearths keep people warm and cook food."
+  },
+  {
+   "key": "stone_tools",
+   "name": "Stone tools",
+   "era": 0,
+   "cost": 55,
+   "requires": [],
+   "effects": {
+    "gather": 1.15,
+    "chop": 1.3
+   },
+   "unlocks": [],
+   "desc": "Sharp edges for cutting plants and wood."
+  },
+  {
+   "key": "forage_lore",
+   "name": "Foraging lore",
+   "era": 0,
+   "cost": 55,
+   "requires": [],
+   "effects": {
+    "poison": 0.4,
+    "gather": 1.08
+   },
+   "unlocks": [],
+   "desc": "Knowing which plants are safe."
+  },
+  {
+   "key": "agriculture",
+   "name": "Agriculture",
+   "era": 1,
+   "cost": 140,
+   "requires": [
+    "stone_tools"
+   ],
+   "effects": {},
+   "unlocks": [
+    "farm"
+   ],
+   "desc": "Sowing and harvesting crops on farm plots."
+  },
+  {
+   "key": "fishing",
+   "name": "Fishing",
+   "era": 1,
+   "cost": 110,
+   "requires": [
+    "stone_tools"
+   ],
+   "effects": {
+    "fish": 1.6
+   },
+   "unlocks": [],
+   "desc": "Lines and traps: far more food from water."
+  },
+  {
+   "key": "pottery",
+   "name": "Pottery",
+   "era": 1,
+   "cost": 170,
+   "requires": [
+    "fire"
+   ],
+   "effects": {
+    "spoil": 0.75
+   },
+   "unlocks": [
+    "granary"
+   ],
+   "desc": "Sealed pots keep food from spoiling."
+  },
+  {
+   "key": "herbalism",
+   "name": "Herbal medicine",
+   "era": 1,
+   "cost": 190,
+   "requires": [
+    "forage_lore"
+   ],
+   "effects": {
+    "illness": 0.65,
+    "childRisk": 0.8
+   },
+   "unlocks": [],
+   "desc": "Remedies for fevers and wounds."
+  },
+  {
+   "key": "carpentry",
+   "name": "Carpentry",
+   "era": 1,
+   "cost": 220,
+   "requires": [
+    "stone_tools"
+   ],
+   "effects": {
+    "build": 1.35
+   },
+   "unlocks": [
+    "house"
+   ],
+   "desc": "Timber frames: larger, warmer houses."
+  },
+  {
+   "key": "weaving",
+   "name": "Weaving",
+   "era": 1,
+   "cost": 230,
+   "requires": [
+    "agriculture"
+   ],
+   "effects": {
+    "coldComfort": 5
+   },
+   "unlocks": [],
+   "desc": "Cloth and blankets against the cold."
+  },
+  {
+   "key": "wells",
+   "name": "Wells",
+   "era": 1,
+   "cost": 240,
+   "requires": [
+    "pottery"
+   ],
+   "effects": {},
+   "unlocks": [
+    "well"
+   ],
+   "desc": "Fresh water inside the village."
+  },
+  {
+   "key": "domestication",
+   "name": "Domestication",
+   "era": 1,
+   "cost": 300,
+   "requires": [
+    "agriculture"
+   ],
+   "effects": {
+    "farmYield": 1.3
+   },
+   "unlocks": [],
+   "desc": "Tame animals pull ploughs and give milk."
+  },
+  {
+   "key": "writing",
+   "name": "Writing",
+   "era": 2,
+   "cost": 450,
+   "requires": [
+    "pottery"
+   ],
+   "effects": {
+    "knowledge": 1.5
+   },
+   "unlocks": [
+    "school"
+   ],
+   "desc": "Knowledge outlives the people who found it."
+  },
+  {
+   "key": "bronze",
+   "name": "Bronze working",
+   "era": 2,
+   "cost": 550,
+   "requires": [
+    "pottery",
+    "carpentry"
+   ],
+   "effects": {
+    "gather": 1.12,
+    "chop": 1.25,
+    "farmYield": 1.1,
+    "build": 1.15
+   },
+   "unlocks": [],
+   "desc": "Metal tools for every job."
+  },
+  {
+   "key": "wheel",
+   "name": "The wheel",
+   "era": 2,
+   "cost": 480,
+   "requires": [
+    "carpentry"
+   ],
+   "effects": {
+    "move": 1.12,
+    "carry": 1.3
+   },
+   "unlocks": [],
+   "desc": "Carts carry more, faster."
+  },
+  {
+   "key": "masonry",
+   "name": "Masonry",
+   "era": 2,
+   "cost": 560,
+   "requires": [
+    "carpentry"
+   ],
+   "effects": {
+    "quarry": 1
+   },
+   "unlocks": [
+    "stone_house"
+   ],
+   "desc": "Cut stone for lasting homes."
+  },
+  {
+   "key": "irrigation",
+   "name": "Irrigation",
+   "era": 2,
+   "cost": 650,
+   "requires": [
+    "wells",
+    "domestication"
+   ],
+   "effects": {
+    "farmYield": 1.35,
+    "farmDrought": 1
+   },
+   "unlocks": [],
+   "desc": "Channels keep crops alive in dry years."
+  },
+  {
+   "key": "mathematics",
+   "name": "Mathematics",
+   "era": 2,
+   "cost": 800,
+   "requires": [
+    "writing"
+   ],
+   "effects": {
+    "knowledge": 1.3,
+    "build": 1.1
+   },
+   "unlocks": [],
+   "desc": "Counting, measuring, planning."
+  },
+  {
+   "key": "ironworking",
+   "name": "Iron working",
+   "era": 3,
+   "cost": 900,
+   "requires": [
+    "bronze",
+    "masonry"
+   ],
+   "effects": {
+    "chop": 1.18,
+    "gather": 1.12
+   },
+   "unlocks": [],
+   "desc": "Strong iron tools make hard work easier."
+  },
+  {
+   "key": "crop_rotation",
+   "name": "Crop rotation",
+   "era": 3,
+   "cost": 1050,
+   "requires": [
+    "irrigation",
+    "agriculture"
+   ],
+   "effects": {
+    "farmYield": 1.22
+   },
+   "unlocks": [],
+   "desc": "Taking turns with different crops keeps the soil healthy."
+  },
+  {
+   "key": "windmills",
+   "name": "Windmills",
+   "era": 3,
+   "cost": 1200,
+   "requires": [
+    "wheel",
+    "carpentry"
+   ],
+   "effects": {
+    "gather": 1.1,
+    "farmYield": 1.12
+   },
+   "unlocks": [],
+   "desc": "The wind turns wheels that help people work."
+  },
+  {
+   "key": "guilds",
+   "name": "Craft guilds",
+   "era": 3,
+   "cost": 1350,
+   "requires": [
+    "writing",
+    "carpentry"
+   ],
+   "effects": {
+    "build": 1.16,
+    "knowledge": 1.12
+   },
+   "unlocks": [],
+   "desc": "Craftspeople teach one another their best skills."
+  },
+  {
+   "key": "medieval_medicine",
+   "name": "Medieval medicine",
+   "era": 3,
+   "cost": 1500,
+   "requires": [
+    "writing",
+    "herbalism"
+   ],
+   "effects": {
+    "illness": 0.85,
+    "childRisk": 0.92
+   },
+   "unlocks": [],
+   "desc": "Healers keep notes about which remedies help."
+  },
+  {
+   "key": "stone_roads",
+   "name": "Stone roads",
+   "era": 3,
+   "cost": 1750,
+   "requires": [
+    "wheel",
+    "masonry",
+    "ironworking"
+   ],
+   "effects": {
+    "move": 1.15,
+    "carry": 1.12
+   },
+   "unlocks": [],
+   "desc": "Smooth roads help people and carts travel farther."
+  },
+  {
+   "key": "universities",
+   "name": "Universities",
+   "era": 3,
+   "cost": 2000,
+   "requires": [
+    "mathematics",
+    "guilds",
+    "writing"
+   ],
+   "effects": {
+    "knowledge": 1.25
+   },
+   "unlocks": [],
+   "desc": "Students gather to learn and share discoveries."
+  },
+  {
+   "key": "printing",
+   "name": "Printing press",
+   "era": 4,
+   "cost": 2400,
+   "requires": [
+    "universities",
+    "writing",
+    "guilds"
+   ],
+   "effects": {
+    "knowledge": 1.35
+   },
+   "unlocks": [],
+   "desc": "Printed books spread ideas across the world."
+  },
+  {
+   "key": "navigation",
+   "name": "Navigation",
+   "era": 4,
+   "cost": 2800,
+   "requires": [
+    "stone_roads",
+    "mathematics"
+   ],
+   "effects": {
+    "move": 1.1,
+    "fish": 1.16
+   },
+   "unlocks": [],
+   "desc": "Better maps help travelers and fishers find their way."
+  },
+  {
+   "key": "scientific_method",
+   "name": "Scientific method",
+   "era": 4,
+   "cost": 3200,
+   "requires": [
+    "universities",
+    "printing"
+   ],
+   "effects": {
+    "knowledge": 1.24
+   },
+   "unlocks": [],
+   "desc": "People test ideas to discover what really works."
+  },
+  {
+   "key": "precision_tools",
+   "name": "Precision tools",
+   "era": 4,
+   "cost": 3600,
+   "requires": [
+    "ironworking",
+    "guilds"
+   ],
+   "effects": {
+    "build": 1.17,
+    "chop": 1.12
+   },
+   "unlocks": [],
+   "desc": "Carefully made tools help builders do better work."
+  },
+  {
+   "key": "greenhouses",
+   "name": "Greenhouses",
+   "era": 4,
+   "cost": 4000,
+   "requires": [
+    "crop_rotation",
+    "masonry",
+    "precision_tools"
+   ],
+   "effects": {
+    "farmYield": 1.18
+   },
+   "unlocks": [],
+   "desc": "Glass shelters help plants grow through chilly weather."
+  },
+  {
+   "key": "anatomy",
+   "name": "Anatomy",
+   "era": 4,
+   "cost": 4500,
+   "requires": [
+    "medieval_medicine",
+    "scientific_method"
+   ],
+   "effects": {
+    "illness": 0.84,
+    "childRisk": 0.88
+   },
+   "unlocks": [],
+   "desc": "Studying the body helps healers care for people."
+  },
+  {
+   "key": "mechanical_pumps",
+   "name": "Mechanical pumps",
+   "era": 4,
+   "cost": 5000,
+   "requires": [
+    "windmills",
+    "precision_tools",
+    "wells"
+   ],
+   "effects": {
+    "farmYield": 1.12
+   },
+   "unlocks": [],
+   "desc": "Machines lift water to thirsty fields."
+  },
+  {
+   "key": "steam_power",
+   "name": "Steam power",
+   "era": 5,
+   "cost": 6500,
+   "requires": [
+    "precision_tools",
+    "mechanical_pumps"
+   ],
+   "effects": {
+    "build": 1.22,
+    "chop": 1.16
+   },
+   "unlocks": [],
+   "desc": "Steam engines help machines do heavy work."
+  },
+  {
+   "key": "railways",
+   "name": "Railways",
+   "era": 5,
+   "cost": 7500,
+   "requires": [
+    "steam_power",
+    "stone_roads"
+   ],
+   "effects": {
+    "move": 1.28,
+    "carry": 1.2
+   },
+   "unlocks": [],
+   "desc": "Trains carry people and supplies over long distances."
+  },
+  {
+   "key": "germ_theory",
+   "name": "Germ theory",
+   "era": 5,
+   "cost": 8500,
+   "requires": [
+    "anatomy",
+    "scientific_method"
+   ],
+   "effects": {
+    "illness": 0.76,
+    "childRisk": 0.86
+   },
+   "unlocks": [],
+   "desc": "People learn how tiny germs can spread sickness."
+  },
+  {
+   "key": "mechanized_farming",
+   "name": "Mechanized farming",
+   "era": 5,
+   "cost": 9500,
+   "requires": [
+    "steam_power",
+    "greenhouses",
+    "crop_rotation"
+   ],
+   "effects": {
+    "farmYield": 1.32,
+    "gather": 1.1
+   },
+   "unlocks": [],
+   "desc": "Farm machines help grow more food with less work."
+  },
+  {
+   "key": "refrigeration",
+   "name": "Refrigeration",
+   "era": 5,
+   "cost": 10500,
+   "requires": [
+    "steam_power",
+    "precision_tools"
+   ],
+   "effects": {
+    "spoil": 0.72
+   },
+   "unlocks": [],
+   "desc": "Cold storage keeps food fresh for longer."
+  },
+  {
+   "key": "electricity",
+   "name": "Electricity",
+   "era": 5,
+   "cost": 12000,
+   "requires": [
+    "scientific_method",
+    "precision_tools",
+    "steam_power"
+   ],
+   "effects": {
+    "build": 1.16,
+    "knowledge": 1.17
+   },
+   "unlocks": [],
+   "desc": "Electric power lights homes and runs machines."
+  },
+  {
+   "key": "sanitation",
+   "name": "Modern sanitation",
+   "era": 5,
+   "cost": 13500,
+   "requires": [
+    "germ_theory",
+    "mechanical_pumps"
+   ],
+   "effects": {
+    "illness": 0.78,
+    "poison": 0.88,
+    "childRisk": 0.9
+   },
+   "unlocks": [],
+   "desc": "Clean water and waste systems help towns stay healthy."
+  },
+  {
+   "key": "antibiotics",
+   "name": "Antibiotics",
+   "era": 6,
+   "cost": 15000,
+   "requires": [
+    "germ_theory",
+    "sanitation"
+   ],
+   "effects": {
+    "illness": 0.76,
+    "childRisk": 0.85
+   },
+   "unlocks": [],
+   "desc": "New medicines help people fight some dangerous germs."
+  },
+  {
+   "key": "modern_transport",
+   "name": "Modern transport",
+   "era": 6,
+   "cost": 17000,
+   "requires": [
+    "railways",
+    "electricity"
+   ],
+   "effects": {
+    "move": 1.22,
+    "carry": 1.2
+   },
+   "unlocks": [],
+   "desc": "Faster vehicles help people reach distant places."
+  },
+  {
+   "key": "industrial_agriculture",
+   "name": "Industrial agriculture",
+   "era": 6,
+   "cost": 19000,
+   "requires": [
+    "mechanized_farming",
+    "refrigeration"
+   ],
+   "effects": {
+    "farmYield": 1.28,
+    "spoil": 0.87
+   },
+   "unlocks": [],
+   "desc": "Modern farms grow and store food for many people."
+  },
+  {
+   "key": "computing",
+   "name": "Computing",
+   "era": 6,
+   "cost": 21000,
+   "requires": [
+    "electricity",
+    "scientific_method"
+   ],
+   "effects": {
+    "knowledge": 1.3,
+    "build": 1.1
+   },
+   "unlocks": [],
+   "desc": "Computers solve problems and help people plan."
+  },
+  {
+   "key": "renewable_energy",
+   "name": "Renewable energy",
+   "era": 6,
+   "cost": 23000,
+   "requires": [
+    "electricity",
+    "mechanical_pumps"
+   ],
+   "effects": {
+    "build": 1.12,
+    "knowledge": 1.12,
+    "coldComfort": 2
+   },
+   "unlocks": [],
+   "desc": "Sunlight and wind provide power without burning fuel."
+  },
+  {
+   "key": "telecommunications",
+   "name": "Telecommunications",
+   "era": 6,
+   "cost": 25000,
+   "requires": [
+    "computing",
+    "electricity"
+   ],
+   "effects": {
+    "knowledge": 1.23
+   },
+   "unlocks": [],
+   "desc": "Messages travel between distant places in moments."
+  },
+  {
+   "key": "public_health",
+   "name": "Public health",
+   "era": 6,
+   "cost": 28000,
+   "requires": [
+    "antibiotics",
+    "sanitation",
+    "computing"
+   ],
+   "effects": {
+    "illness": 0.82,
+    "childRisk": 0.8,
+    "poison": 0.9
+   },
+   "unlocks": [],
+   "desc": "Communities work together to prevent sickness."
+  },
+  {
+   "key": "robotics",
+   "name": "Robotics",
+   "era": 7,
+   "cost": 32000,
+   "requires": [
+    "computing",
+    "modern_transport"
+   ],
+   "effects": {
+    "build": 1.25,
+    "carry": 1.15,
+    "gather": 1.15
+   },
+   "unlocks": [],
+   "desc": "Helpful robots take on tiring jobs."
+  },
+  {
+   "key": "smart_farms",
+   "name": "Smart farms",
+   "era": 7,
+   "cost": 36000,
+   "requires": [
+    "industrial_agriculture",
+    "robotics"
+   ],
+   "effects": {
+    "farmYield": 1.3
+   },
+   "unlocks": [],
+   "desc": "Sensors and robots help plants get just what they need."
+  },
+  {
+   "key": "advanced_medicine",
+   "name": "Advanced medicine",
+   "era": 7,
+   "cost": 40000,
+   "requires": [
+    "public_health",
+    "antibiotics",
+    "computing"
+   ],
+   "effects": {
+    "illness": 0.72,
+    "childRisk": 0.82,
+    "poison": 0.85
+   },
+   "unlocks": [],
+   "desc": "New discoveries help doctors treat difficult illnesses."
+  },
+  {
+   "key": "fusion_energy",
+   "name": "Fusion energy",
+   "era": 7,
+   "cost": 44000,
+   "requires": [
+    "renewable_energy",
+    "computing"
+   ],
+   "effects": {
+    "build": 1.2,
+    "coldComfort": 3
+   },
+   "unlocks": [],
+   "desc": "Power plants learn to make energy like the stars do."
+  },
+  {
+   "key": "smart_materials",
+   "name": "Smart materials",
+   "era": 7,
+   "cost": 48000,
+   "requires": [
+    "robotics",
+    "renewable_energy"
+   ],
+   "effects": {
+    "build": 1.25,
+    "carry": 1.1
+   },
+   "unlocks": [],
+   "desc": "Clever new materials make tools and buildings stronger."
+  },
+  {
+   "key": "closed_loop_food",
+   "name": "Closed-loop food systems",
+   "era": 7,
+   "cost": 54000,
+   "requires": [
+    "smart_farms",
+    "industrial_agriculture"
+   ],
+   "effects": {
+    "spoil": 0.72,
+    "farmYield": 1.15
+   },
+   "unlocks": [],
+   "desc": "Food systems reuse water and nutrients so less goes to waste."
+  },
+  {
+   "key": "planetary_network",
+   "name": "Planetary knowledge network",
+   "era": 7,
+   "cost": 60000,
+   "requires": [
+    "telecommunications",
+    "fusion_energy",
+    "advanced_medicine"
+   ],
+   "effects": {
+    "knowledge": 1.35
+   },
+   "unlocks": [],
+   "desc": "People everywhere share discoveries and solve problems together."
+  }
+ ]
 }

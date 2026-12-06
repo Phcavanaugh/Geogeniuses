@@ -14,6 +14,10 @@ frame size, frame order, animation timing and anchor points.
 Terrain ids: 0 ocean, 1 freshwater, 2 river, 3 beach, 4 grassland, 5 temperate forest, 6 tropical forest,
 7 desert, 8 savanna, 9 tundra, 10 mountains, 11 swamp, 12 volcanic. Seasons: 0 spring, 1 summer, 2 autumn, 3 winter.
 
+## Current art
+The terrain and overlay sheets in use (`client/public/assets/terrain.png`, `overlay.png`) were drawn by ChatGPT to this
+layout in December 2026; the code-generated sheets remain as the fallback if those files are missing.
+
 ## Replacing art
 Draw a PNG with exactly the layout above, put it in `geogod-src/client/public/assets/` with the manifest's file
 name (`terrain.png`, `overlay.png`), set `"useFile": true` for that sheet, rebuild. The simulation is unaffected.

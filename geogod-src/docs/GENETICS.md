@@ -59,6 +59,8 @@ capped at 12; narrowing the range costs 0.6 per 10 points of width, widening 0.3
 make one- or two-trait extremes expensive; capped refunds stop dump-stat builds. Optional in Free Play.
 
 ## Rare mutations
+Twenty in total: the original ten plus fleetfoot, frostheart, ironhide, dreamweaver, springstep, desert bloom,
+honeyheart, sparkmind, stonebelly and quickbloom (each with a real downside).
 `shared/genetics/mutations.ts`, data in `shared/config/mutations.json`. Each mutation is one locus with two copies
 (0 normal, 1 mutant). At birth the child takes one copy from each parent, then each copy can mutate fresh with the
 mutation's chance (×10 under a Mutation storm). Dominant mutations show with one copy; recessive ones need two, so

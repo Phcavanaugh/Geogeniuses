@@ -3,13 +3,13 @@
   "tileSize": 16,
   "sheets": [
     {
-      "key": "terrain", "file": "terrain.png", "replaceable": true, "useFile": false, "frameWidth": 16, "frameHeight": 16, "columns": 16,
+      "key": "terrain", "file": "terrain.png", "replaceable": true, "useFile": true, "frameWidth": 16, "frameHeight": 16, "columns": 16,
       "layout": "frame = (terrainId * 4 + season) * 4 + variant. terrainId 0..12 as in shared/config/world.json; season 0 spring, 1 summer, 2 autumn, 3 winter; for water (0,1,2) and volcanic (12) the 4 variants are animation frames",
       "animation": { "water": { "frames": 4, "frameMs": 380 }, "volcanic": { "frames": 4, "frameMs": 380 } },
       "anchor": [0, 0]
     },
     {
-      "key": "overlay", "file": "overlay.png", "replaceable": true, "useFile": false, "frameWidth": 16, "frameHeight": 16, "columns": 16,
+      "key": "overlay", "file": "overlay.png", "replaceable": true, "useFile": true, "frameWidth": 16, "frameHeight": 16, "columns": 16,
       "frames": {
         "TREE_TEMPERATE": "0-7  (season*2 + swayFrame)", "TREE_JUNGLE": "8-15", "TREE_PINE": "16-23", "TREE_ACACIA": "24-31", "REEDS": "32-39",
         "BUSH": "40-47 (season*2 + [0 berries, 1 bare])", "FARM": "48 tilled, 49 sprouts, 50 growing, 51 ripe, 52 frozen",
