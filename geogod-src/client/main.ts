@@ -221,13 +221,13 @@ let personId = -1, panelCiv = 0, panelTrait = 0;
 const favs = new Set<number>(prefs.get<number[]>('favs', []));
 
 function buildHud(world: any, bridge: Bridge) {
-  const speeds = [0, 1, 2, 4, 8, 16, 32];
+  const speeds = [0, 1, 2, 4, 8, 16, 32, 64, 128];
   let speed = 0;
   let maxSeen = 0;
   const clockYr = h('div', { class: 'yr' }), clockSea = h('div', { class: 'sea' });
   const chips = h('div', { class: 'row', style: { gap: '6px' } });
   const meas = h('span', { class: 'meas' });
-  const spBtns = speeds.map(s => h('button', { class: 'btn small dark', onclick: () => setSpeed(s) }, s === 0 ? 'II' : s + '×'));
+  const spBtns = speeds.map(s => h('button', { class: 'btn small dark', 'data-sp': s, onclick: () => setSpeed(s) }, s === 0 ? 'II' : s + '×'));
   const setSpeed = (s: number) => {
     speed = s; worker?.postMessage({ type: 'speed', speed: s });
     spBtns.forEach((b, i) => b.className = 'btn small ' + (speeds[i] === s ? 'on' : 'dark'));

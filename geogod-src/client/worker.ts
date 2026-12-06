@@ -57,7 +57,7 @@ function loop() {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (sim && speed > 0) {
     carry += dt * speed * BASE_TPS;
-    const budgetEnd = now + 40; // ms of simulation per slice; the renderer runs on another thread
+    const budgetEnd = now + 44; // ms of simulation per slice; the renderer runs on another thread
     let done = 0;
     while (carry >= 1 && performance.now() < budgetEnd) { sim.step(1); carry -= 1; done++; }
     if (carry > speed * BASE_TPS) carry = speed * BASE_TPS; // can't keep up: drop backlog rather than spiral
