@@ -168,6 +168,20 @@
         0.5,
         0.85
       ]
+    },
+    {
+      "key": "acticons",
+      "file": "acticons.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 8,
+      "frameHeight": 8,
+      "columns": 18,
+      "layout": "144x8: 18 activity icons shown over heads in watch mode, in this order: 0 food (eating), 1 water (drinking), 2 zzz (sleeping), 3 berries (gathering), 4 axe (chopping), 5 hammer (building), 6 wheat (farming), 7 chat (socialising), 8 heart (partner/family/childcare), 9 pray, 10 compass (exploring), 11 swords (fighting/raiding), 12 alert (fleeing), 13 bow (hunting), 14 pick (quarrying), 15 box (storing goods), 16 sick, 17 play. Each icon sits on its own dark rounded badge.",
+      "anchor": [
+        0.5,
+        1
+      ]
     }
   ]
 }
