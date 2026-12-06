@@ -295,43 +295,6 @@ function blob(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number, 
   px(g, Math.round(cx - rad / 2), Math.round(cy - rad / 2), mix(b, [255, 255, 255], 0.3));
 }
 
-// ---------------- people ----------------
-// Sheet: one row per civ colour; frames: 0 idle, 1 walk A, 2 walk B, 3 sleep, 4 work (arms up), 5 carry
-export const PFRAMES = 6;
-export const SKIN: RGB[] = [hex('#f1c9a5'), hex('#d9a77c'), hex('#b07a52'), hex('#7a4f33'), hex('#e7b993')];
-export function makePeopleSheet(civColors: number[]): HTMLCanvasElement {
-  const rows = civColors.length * SKIN.length;
-  const { c, g } = canvas(PFRAMES * TILE, rows * TILE);
-  civColors.forEach((col, ci) => {
-    const shirt: RGB = [(col >> 16) & 255, (col >> 8) & 255, col & 255];
-    SKIN.forEach((skin, si) => {
-      const oy = (ci * SKIN.length + si) * TILE;
-      for (let f = 0; f < PFRAMES; f++) drawPerson(g, f * TILE, oy, f, shirt, skin);
-    });
-  });
-  return c;
-}
-function drawPerson(g: CanvasRenderingContext2D, ox: number, oy: number, f: number, shirt: RGB, skin: RGB) {
-  const pants = hex('#3b3550'), hair = hex('#4a3426'), dark = mix(shirt, [0, 0, 0], 0.3);
-  if (f === 3) { // sleeping: lying down
-    rect(g, ox + 4, oy + 12, 8, 3, shirt); rect(g, ox + 2, oy + 12, 3, 3, skin); rect(g, ox + 2, oy + 12, 3, 1, hair);
-    px(g, ox + 12, oy + 8, hex('#ffffff')); px(g, ox + 13, oy + 7, hex('#ffffff'));
-    return;
-  }
-  rect(g, ox + 5, oy + 15, 6, 1, [0, 0, 0], 0.25);
-  // legs
-  const legA = f === 1 ? 1 : 0, legB = f === 2 ? 1 : 0;
-  rect(g, ox + 6, oy + 12, 1, 3 - legA, pants); rect(g, ox + 9, oy + 12, 1, 3 - legB, pants);
-  // body
-  rect(g, ox + 5, oy + 8, 6, 4, shirt); rect(g, ox + 5, oy + 11, 6, 1, dark);
-  // arms
-  if (f === 4) { rect(g, ox + 4, oy + 5, 1, 4, skin); rect(g, ox + 11, oy + 5, 1, 4, skin); }
-  else { rect(g, ox + 4, oy + 8, 1, 3, skin); rect(g, ox + 11, oy + 8, 1, 3, skin); }
-  // head
-  rect(g, ox + 6, oy + 4, 4, 4, skin); rect(g, ox + 6, oy + 3, 4, 2, hair); px(g, ox + 7, oy + 6, hex('#2a2a2a')); px(g, ox + 9, oy + 6, hex('#2a2a2a'));
-  if (f === 5) { rect(g, ox + 10, oy + 6, 4, 4, hex('#c08a40')); rect(g, ox + 10, oy + 6, 4, 1, hex('#e0b060')); }
-}
-
 // ---------------- UI icons (data URLs) ----------------
 export function icon(kind: string, scale = 2): string {
   const { c, g } = canvas(8 * scale, 8 * scale);

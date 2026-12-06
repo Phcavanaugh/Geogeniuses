@@ -3,26 +3,126 @@
   "tileSize": 16,
   "sheets": [
     {
-      "key": "terrain", "file": "terrain.png", "replaceable": true, "useFile": true, "frameWidth": 16, "frameHeight": 16, "columns": 16,
+      "key": "terrain",
+      "file": "terrain.png",
+      "replaceable": true,
+      "useFile": true,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "columns": 16,
       "layout": "frame = (terrainId * 4 + season) * 4 + variant. terrainId 0..12 as in shared/config/world.json; season 0 spring, 1 summer, 2 autumn, 3 winter; for water (0,1,2) and volcanic (12) the 4 variants are animation frames",
-      "animation": { "water": { "frames": 4, "frameMs": 380 }, "volcanic": { "frames": 4, "frameMs": 380 } },
-      "anchor": [0, 0]
-    },
-    {
-      "key": "overlay", "file": "overlay.png", "replaceable": true, "useFile": true, "frameWidth": 16, "frameHeight": 16, "columns": 16,
-      "frames": {
-        "TREE_TEMPERATE": "0-7  (season*2 + swayFrame)", "TREE_JUNGLE": "8-15", "TREE_PINE": "16-23", "TREE_ACACIA": "24-31", "REEDS": "32-39",
-        "BUSH": "40-47 (season*2 + [0 berries, 1 bare])", "FARM": "48 tilled, 49 sprouts, 50 growing, 51 ripe, 52 frozen",
-        "HUT_SITE": 56, "HUT": 57, "HUT_SNOW": 58, "CAMPFIRE": "60-63", "SNOW": 64, "SNOW_LIGHT": 65, "HOUSE": 66, "HOUSE_SNOW": 67, "STONE_HOUSE": 68, "STONE_HOUSE_SNOW": 69, "GRANARY": 70, "WELL": 71, "SCHOOL": 72, "SITE": 73, "FIRE": "76-79", "ROAD": "80-95 (80 + neighbour mask N1 E2 S4 W8)"
+      "animation": {
+        "water": {
+          "frames": 4,
+          "frameMs": 380
+        },
+        "volcanic": {
+          "frames": 4,
+          "frameMs": 380
+        }
       },
-      "animation": { "treeSway": { "frames": 2, "frameMs": 900 }, "campfire": { "frames": 4, "frameMs": 140 }, "fire": { "frames": 4, "frameMs": 140 } },
-      "anchor": [0.5, 0.5]
+      "anchor": [
+        0,
+        0
+      ]
     },
     {
-      "key": "people", "file": "people.png", "replaceable": false, "frameWidth": 16, "frameHeight": 16, "columns": 6,
-      "layout": "row = civSlot * 5 + skinTone; frames: 0 idle, 1 walk A, 2 walk B, 3 sleeping, 4 working, 5 carrying. Generated per game because shirts use each civilization's colour.",
-      "animation": { "walk": { "frames": [1, 2], "frameMs": 160 }, "work": { "frames": [0, 4], "frameMs": 160 } },
-      "anchor": [0.5, 0.85]
+      "key": "overlay",
+      "file": "overlay.png",
+      "replaceable": true,
+      "useFile": true,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "columns": 16,
+      "frames": {
+        "TREE_TEMPERATE": "0-7  (season*2 + swayFrame)",
+        "TREE_JUNGLE": "8-15",
+        "TREE_PINE": "16-23",
+        "TREE_ACACIA": "24-31",
+        "REEDS": "32-39",
+        "BUSH": "40-47 (season*2 + [0 berries, 1 bare])",
+        "FARM": "48 tilled, 49 sprouts, 50 growing, 51 ripe, 52 frozen",
+        "HUT_SITE": 56,
+        "HUT": 57,
+        "HUT_SNOW": 58,
+        "CAMPFIRE": "60-63",
+        "SNOW": 64,
+        "SNOW_LIGHT": 65,
+        "HOUSE": 66,
+        "HOUSE_SNOW": 67,
+        "STONE_HOUSE": 68,
+        "STONE_HOUSE_SNOW": 69,
+        "GRANARY": 70,
+        "WELL": 71,
+        "SCHOOL": 72,
+        "SITE": 73,
+        "FIRE": "76-79",
+        "ROAD": "80-95 (80 + neighbour mask N1 E2 S4 W8)"
+      },
+      "animation": {
+        "treeSway": {
+          "frames": 2,
+          "frameMs": 900
+        },
+        "campfire": {
+          "frames": 4,
+          "frameMs": 140
+        },
+        "fire": {
+          "frames": 4,
+          "frameMs": 140
+        }
+      },
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "key": "people",
+      "file": "people.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "columns": 12,
+      "layout": "Template, 192x64: 4 rows (0 adult female, 1 adult male, 2 child, 3 elder) x 12 frames facing right (0-1 idle breathing, 2-5 walk cycle, 6 sleeping, 7-8 working swing, 9-10 walking while carrying a bundle, 11 ill/tired). Drawn in KEY colours that the game replaces per person: shirt #ff00ff/#cc00cc/#990099 (light/mid/shadow -> civilization colour), skin #00ffff/#00cccc/#009999 (-> 5 skin tones), hair #ffff00/#cccc00/#999900 (-> 4 hair colours; grey for elders). Every other colour is kept as drawn. The game flips frames for walking left.",
+      "animation": {
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "frameMs": 110
+        },
+        "work": {
+          "frames": [
+            7,
+            8
+          ],
+          "frameMs": 170
+        },
+        "carry": {
+          "frames": [
+            9,
+            10
+          ],
+          "frameMs": 170
+        },
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "frameMs": 700
+        }
+      },
+      "anchor": [
+        0.5,
+        0.85
+      ]
     }
   ]
 }
