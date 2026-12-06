@@ -1,0 +1,113 @@
+{
+ "_doc": "Simulation tuning. Units: 1 tick = 1/4 day; 360 days per year; 1 food unit = one average adult's daily need.",
+ "ticksPerDay": 4,
+ "daysPerYear": 360,
+ "foundingAgeMin": 17,
+ "foundingAgeMax": 28,
+ "population": {
+  "hardCapPerWorld": 3000
+ },
+ "move": {
+  "baseTilesPerTick": 6
+ },
+ "needs": {
+  "baseDailyFood": 1.0,
+  "childFoodFraction": 0.45,
+  "reserveDays": 6,
+  "starveHealthPerDay": 4,
+  "thirstPerDay": 0.2,
+  "dehydrateHealthPerDay": 6,
+  "energyPerAwakeTick": 0.08,
+  "energyPerSleepTick": 0.6
+ },
+ "health": {
+  "base": 100,
+  "healPerDay": 1.5
+ },
+ "aging": {
+  "lifespanBase": 52,
+  "lifespanLongevitySpan": 32,
+  "gompertzB": 0.095,
+  "hazardAtLifespan": 0.09,
+  "maturityBaseYears": 16,
+  "maturitySpan": 5,
+  "workAgeYears": 10,
+  "infantYears": 3
+ },
+ "reproduction": {
+  "urgeBasePerDay": 0.008,
+  "urgeDrivePerDay": 0.04,
+  "urgeThreshold": 0.55,
+  "conceptionBase": 0.4,
+  "gestationDays": 270,
+  "minSpacingDays": 120,
+  "spacingFertilityDays": 300,
+  "femaleFertileEndBase": 36,
+  "femaleFertileEndSpan": 14,
+  "maleFertileEnd": 62,
+  "kinDepth": 2,
+  "dependentPenalty": 0.18,
+  "birthFoodCost": 3
+ },
+ "disease": {
+  "dailyBase": 0.0002,
+  "crowdRef": 25,
+  "durationMin": 8,
+  "durationMax": 30,
+  "healthPerDay": 0.7,
+  "contagion": 0.02
+ },
+ "accidents": {
+  "dailyBase": 0.00012,
+  "injuryMin": 20,
+  "injuryMax": 75
+ },
+ "conflict": {
+  "dailyChanceAggressive": 0.002,
+  "injury": 10
+ },
+ "exposure": {
+  "comfortLow": 4,
+  "comfortHigh": 31,
+  "healthPerDegreeDay": 0.12,
+  "hutShelter": 12,
+  "fireWarmth": 5
+ },
+ "food": {
+  "spoilPerDay": 0.002,
+  "carryBase": 8,
+  "carryStrength": 10,
+  "gatherPerTick": 4.0,
+  "winterTileDecayPerDay": 0.004
+ },
+ "wood": {
+  "regrowPerDay": 0.0006,
+  "chopPerTick": 2.5
+ },
+ "skills": {
+  "gain": 0.004,
+  "decayPerDay": 0.0002
+ },
+ "settlement": {
+  "planEveryDays": 10,
+  "jobsEveryDays": 15,
+  "maxRadius": 10,
+  "farmMinPopulation": 20
+ },
+ "farm": {
+  "sowTicks": 1,
+  "harvestTicks": 2,
+  "growDays": 100,
+  "yield": 300,
+  "fertilityUse": 4,
+  "fertilityRecoverPerDay": 0.02,
+  "plotsPerFarmer": 6
+ },
+ "weather": {
+  "rainSd": 0.22,
+  "tempSd": 1.5
+ },
+ "decision": {
+  "noise": 0.12
+ }
+}

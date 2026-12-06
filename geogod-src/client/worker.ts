@@ -1,0 +1,128 @@
+/// <reference lib="webworker" />
+// Runs the simulation off the main thread so rendering stays smooth at any speed.
+import { Sim } from '../shared/sim/sim';
+import { saveSim, loadSim } from '../shared/sim/serialize';
+import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution } from '../shared/sim/view';
+import { seasonOf } from '../shared/world/world';
+import type { CivSetup } from '../shared/sim/types';
+
+let sim: Sim | null = null;
+let speed = 0;               // multiplier; 0 = paused
+const BASE_TPS = 2;          // ticks per second at 1x (half a game day per second)
+let carry = 0, last = 0;
+let measured = { tps: 0, window: [] as { t: number; ticks: number }[] };
+let lastTiles = 0;
+let overlay: Uint8Array | null = null;
+
+const post = (m: any, transfer: Transferable[] = []) => (self as any).postMessage(m, transfer);
+
+function sendStatic() {
+  if (!sim) return;
+  const w = sim.world;
+  post({ type: 'world', w: w.w, h: w.h, seed: sim.seed, terrain: w.terrain.slice(), waterDepth: w.waterDepth.slice(), temperature: w.temperature.slice(),
+    civs: sim.civs.map(c => ({ id: c.id, name: c.name, color: c.color, flag: c.flag })) });
+  sendTiles(true);
+  sendFrame();
+}
+
+function sendTiles(force = false) {
+  if (!sim) return;
+  const n = sim.world.w * sim.world.h;
+  if (!overlay || overlay.length !== n) overlay = new Uint8Array(n);
+  overlayCodes(sim, overlay);
+  const snow = new Uint8Array(n);
+  for (let i = 0; i < n; i++) snow[i] = sim.world.snow[i] > 50 ? 1 : 0;
+  const ov = overlay.slice();
+  const owner = Int8Array.from(sim.world.owner);
+  post({ type: 'tiles', overlay: ov, snow, owner, force }, [ov.buffer, snow.buffer, owner.buffer]);
+}
+
+function sendFrame() {
+  if (!sim) return;
+  const people = peopleFrame(sim);
+  post({
+    type: 'frame', tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
+    weather: sim.weather, people, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
+    civs: civSummary(sim), eventsCount: sim.events.length,
+  }, [people.buffer]);
+}
+
+function loop() {
+  const now = performance.now();
+  const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (sim && speed > 0) {
+    carry += dt * speed * BASE_TPS;
+    const budgetEnd = now + 40; // ms of simulation per slice; the renderer runs on another thread
+    let done = 0;
+    while (carry >= 1 && performance.now() < budgetEnd) { sim.step(1); carry -= 1; done++; }
+    if (carry > speed * BASE_TPS) carry = speed * BASE_TPS; // can't keep up: drop backlog rather than spiral
+    measured.window.push({ t: now, ticks: done });
+    while (measured.window.length && now - measured.window[0].t > 2000) measured.window.shift();
+    const span = Math.max(0.5, (now - (measured.window[0]?.t ?? now)) / 1000);
+    measured.tps = measured.window.reduce((a, w) => a + w.ticks, 0) / span;
+    if (sim.people.length === 0 && sim.civs.every(c => !c.alive)) { speed = 0; }
+  }
+  if (sim) {
+    sendFrame();
+    if (now - lastTiles > (speed >= 8 ? 600 : 1000)) { lastTiles = now; sendTiles(); }
+  }
+  setTimeout(loop, 50);
+}
+
+self.onmessage = (e: MessageEvent) => {
+  const m = e.data;
+  try {
+    switch (m.type) {
+      case 'new': {
+        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[] });
+        speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
+      }
+      case 'load': { sim = loadSim(m.json); speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
+      case 'speed': speed = m.speed; carry = 0; break;
+      case 'stepDay': if (sim) { sim.step(sim.cfg.ticksPerDay); sendFrame(); sendTiles(); } break;
+      case 'stepYear': if (sim) { sim.step(sim.cfg.ticksPerDay * sim.cfg.daysPerYear); sendFrame(); sendTiles(); } break;
+      case 'save': if (sim) post({ type: 'saved', req: m.req, json: saveSim(sim), meta: meta() }); break;
+      case 'inspect': if (sim) post({ type: 'person', req: m.req, data: personDetail(sim, m.id) }); break;
+      case 'tree': if (sim) post({ type: 'tree', req: m.req, data: familyTree(sim, m.id) }); break;
+      case 'pick': {
+        if (!sim) break;
+        let best = -1, bd = m.r * m.r;
+        for (const p of sim.people) { const dx = p.x - m.x, dy = p.y - m.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p.id; } }
+        post({ type: 'picked', req: m.req, id: best, x: m.x, y: m.y }); break;
+      }
+      case 'stats': {
+        if (!sim) break;
+        post({ type: 'stats', req: m.req, years: sim.years, civs: sim.civs.map(c => ({ id: c.id, name: c.name, founderStats: c.founderStats, spec: c.spec, alive: c.alive })),
+          current: sim.civs.map(c => sim!.traitStats(sim!.people.filter(p => p.civ === c.id))),
+          hist: m.trait != null ? sim.civs.map(c => traitDistribution(sim!, c.id, m.trait)) : null,
+          ledger: sim.ledger, records: sim.records });
+        break;
+      }
+      case 'events': if (sim) post({ type: 'events', req: m.req, events: sim.events.slice(-400) }); break;
+      case 'tile': {
+        if (!sim) break;
+        const w = sim.world, i = m.i;
+        post({ type: 'tileinfo', req: m.req, i, terrain: w.terrain[i], temp: w.temperature[i], moisture: w.moisture[i], fertility: w.fertility[i], food: w.food[i], wood: w.wood[i], deposit: w.deposit[i], owner: w.owner[i], building: w.building[i] >= 0 ? sim.buildings[w.building[i]] : null });
+        break;
+      }
+      case 'field': {
+        if (!sim) break;
+        const w = sim.world, n = w.w * w.h, out = new Float32Array(n);
+        const arr = m.field === 'food' ? w.food : m.field === 'fertility' ? w.fertility : m.field === 'temperature' ? w.temperature : w.moisture;
+        for (let i = 0; i < n; i++) out[i] = arr[i];
+        post({ type: 'field', field: m.field, data: out }, [out.buffer]);
+        break;
+      }
+    }
+  } catch (err: any) {
+    post({ type: 'error', message: String(err?.message ?? err), stack: String(err?.stack ?? '') });
+  }
+};
+
+function meta() {
+  if (!sim) return null;
+  return { seed: sim.seed, size: sim.world.w, year: sim.year, tick: sim.tick, civs: sim.civs.map(c => ({ name: c.name, color: c.color, flag: c.flag, alive: c.alive })), pop: sim.people.length };
+}
+
+last = performance.now();
+loop();

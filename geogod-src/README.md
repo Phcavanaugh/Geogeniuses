@@ -1,0 +1,60 @@
+# GeoGod
+
+A browser civilization-and-evolution simulator for friends and family. You design the founding
+population's inheritable genes; every inhabitant is a real simulated individual who forages, drinks,
+sleeps, builds, farms, forms a family and dies. Over generations the population evolves through
+who survives and who has children.
+
+Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
+
+## What works today (Phase 1 — core simulation)
+
+- Seeded procedural worlds (64–256 tiles square): oceans, lakes, rivers, 12 biomes, deposits, climate, seasons.
+- 46 inheritable traits on a multi-locus diploid genome with recombination and mutation.
+- Individuals with needs (food reserve, water, energy, health, happiness, family urge), utility-based AI,
+  A* pathfinding, skills that are learned and forgotten, families, kin-avoidance, births and deaths.
+- Hunger split into hunger rate, appetite, metabolism and food efficiency; fertility separate from drive.
+- Foraging, fishing, wood-cutting, huts, farm plots with sowing/growth/harvest and soil depletion.
+- Weather drawn from an independent stream (droughts, cold years), illness and contagion, accidents,
+  poison, exposure, quarrels, famine.
+- Multiple civilizations in one world (up to 4), civilization designer with presets and optional point budget.
+- Pixel-art world generated in code: animated water, swaying trees, seasons, snow, day/night, campfire glow,
+  rain/snow particles, territory borders, data overlays (fertility, wild food, temperature).
+- Inspect anyone: needs vs. genes vs. learned skills, parents, children, life story, family tree, follow, favourite.
+- Population, births/deaths, food, wellbeing charts; per-trait mean/median/SD/min/max, histogram, history vs. founders.
+- Event history; speeds pause–32× with the actually-achieved speed shown; save, load, duplicate, delete (IndexedDB);
+  autosave every 2 minutes and when the tab is hidden.
+
+Not built yet: divine powers, technology, government, war, the Weekly Challenge, multiplayer. See `docs/DEVELOPMENT_ROADMAP.md`.
+
+## Run it locally
+
+```bash
+cd geogod-src
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit + integration tests (about 2 minutes)
+npm run harness    # headless balancing runs -> docs/harness-results.md
+npm run build      # type-check and build into ../GeoGod (what GitHub Pages serves)
+```
+
+## Layout
+
+```
+geogod-src/
+  shared/            engine shared by browser, tests and (later) the server
+    config/*.json    every tunable number: traits, genetics, sim, world, buildings, point-buy
+    rng.ts           seeded generator + named independent streams
+    world/           noise, world generation, terrain, A* pathfinding
+    genetics/        genome, founders, inheritance, mutation, point costs
+    sim/             individuals, behaviour, settlements, save/load, render views
+  client/            Vite + Phaser 3 front end; the simulation runs in a Web Worker
+  tests/             vitest suites
+  tools/harness.ts   balancing harness
+  docs/              design, architecture, genetics, balancing, assets, roadmap, deployment
+../GeoGod/           build output served at geogeniuses.win/GeoGod
+```
+
+Documentation: [GAME_DESIGN](docs/GAME_DESIGN.md) · [SIMULATION_ARCHITECTURE](docs/SIMULATION_ARCHITECTURE.md) ·
+[GENETICS](docs/GENETICS.md) · [BALANCING](docs/BALANCING.md) · [ASSET_MANIFEST](docs/ASSET_MANIFEST.md) ·
+[DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md) · [DEPLOYMENT](docs/DEPLOYMENT.md)

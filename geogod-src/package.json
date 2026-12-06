@@ -1,0 +1,28 @@
+{
+  "name": "geogod",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "test": "vitest run",
+    "harness": "tsx tools/harness.ts",
+    "typecheck": "tsc -p ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "private": true,
+  "type": "module"
+}

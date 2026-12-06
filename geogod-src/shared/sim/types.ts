@@ -1,0 +1,96 @@
+import type { Genome, FounderSpec } from '../genetics/genetics';
+
+export const enum Act {
+  Idle = 0, Eat, Drink, Sleep, Forage, Deposit, Chop, Build, Farm, Socialize, SeekPartner,
+  Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander,
+}
+export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
+  'Building', 'Farming', 'Socializing', 'Looking for a partner', 'Family time', 'Caring for a child', 'Praying',
+  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering'];
+
+export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child }
+export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child'];
+
+export const SKILLS = ['foraging', 'farming', 'woodcutting', 'building'] as const;
+export const NSKILL = SKILLS.length;
+
+export interface LifeEvent { t: number; k: string; o?: number } // tick, kind, other person id
+
+export interface Person {
+  id: number; name: string; sex: 0 | 1; // 0 = female, 1 = male (biological; reproduction is abstract)
+  born: number; civ: number; settlement: number;
+  mother: number; father: number; children: number[]; partner: number;
+  genome: Genome; p: Uint8Array;
+  skills: Float32Array;
+  job: Job; home: number;
+  health: number; maxHealth: number;
+  reserve: number;      // stored food energy (food units)
+  hydration: number;    // 0..1
+  energy: number;       // 0..1
+  happiness: number;    // 0..1
+  urge: number;         // 0..1 reproductive urge
+  social: number;       // 0..1 recent social contact
+  invFood: number; invWood: number;
+  x: number; y: number;
+  act: Act; actTicks: number; target: number; stand: number; stuck: number; workSite: number;
+  sick: number;
+  expecting: number;    // tick of birth, 0 = none (abstract)
+  expectingWith: number;
+  lastBirth: number;
+  fed: number;          // rolling nourishment 0..1 (for fertility/immunity)
+  friends: number[];
+  life: LifeEvent[];
+  generation: number;
+  carer: number;        // tick last cared for (infants)
+  path: number[]; pathFor: number; // cached route to `stand`
+}
+
+export interface DeadRecord {
+  id: number; name: string; sex: 0 | 1; born: number; died: number; cause: string;
+  civ: number; mother: number; father: number; children: number[]; p: Uint8Array; generation: number;
+  life: LifeEvent[]; genome?: Genome;
+}
+
+export interface Building {
+  id: number; type: string; tile: number; civ: number; settlement: number;
+  progress: number;     // labour done (ticks); complete when >= work
+  complete: boolean;
+  delivered: Record<string, number>;
+  residents: number[];
+  // farm plot state
+  stage?: number;       // 0 empty, 1 growing, 2 ripe
+  growth?: number;      // days grown
+}
+
+export interface Settlement {
+  id: number; civ: number; name: string; center: number; founded: number;
+  store: { food: number; wood: number; stone: number };
+  buildings: number[];
+  members: number[];    // rebuilt daily
+  radius: number;
+}
+
+export interface Civ {
+  id: number; name: string; color: number; flag: number; spec: FounderSpec;
+  founded: number; alive: boolean; extinctAt: number;
+  births: number; deaths: number;
+  founderStats: TraitStat[];
+}
+
+export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }
+
+export interface SimEvent { t: number; civ: number; kind: string; text: string; important: boolean; who?: number }
+
+export interface YearStat {
+  year: number; civ: number; pop: number; births: number; deaths: number; adults: number; children: number;
+  food: number; wood: number; housing: number; homeless: number; avgHappiness: number; avgHealth: number;
+  avgFed: number; farms: number; lifeExp: number; traits: TraitStat[]; causes: Record<string, number>;
+}
+
+/** Food/wood conservation ledger — tested so nothing is created from nothing. */
+export interface Ledger {
+  foodHarvested: number; foodEaten: number; foodSpoiled: number; foodLost: number; foodBirth: number;
+  woodChopped: number; woodUsed: number; woodLost: number;
+}
+
+export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number }

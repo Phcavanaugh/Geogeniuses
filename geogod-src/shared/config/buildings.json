@@ -1,0 +1,8 @@
+{
+  "_doc": "Data-driven buildings. cost = materials consumed; work = builder-ticks of labour; housing = residents.",
+  "buildings": [
+    {"key":"campfire","name":"Campfire","cost":{},"work":0,"housing":0,"warmth":6,"storage":true,"sprite":"campfire"},
+    {"key":"hut","name":"Hut","cost":{"wood":14},"work":14,"housing":5,"shelter":12,"sprite":"hut"},
+    {"key":"farm","name":"Farm plot","cost":{},"work":3,"housing":0,"plot":true,"sprite":"farm"}
+  ]
+}
