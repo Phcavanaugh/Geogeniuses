@@ -150,7 +150,7 @@
       "key": "animals",
       "file": "animals.png",
       "replaceable": true,
-      "useFile": false,
+      "useFile": true,
       "frameWidth": 16,
       "frameHeight": 16,
       "columns": 4,
