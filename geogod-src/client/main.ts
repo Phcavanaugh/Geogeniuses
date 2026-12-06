@@ -181,7 +181,7 @@ async function loadSave(id: string) {
 
 function stopGame() {
   if ((window as any).__game) { (window as any).__game.destroy(true); (window as any).__game = null; }
-  scene = null; frame = null; followId = -1; side.open = false; targeting = null; targetBar.remove(); powerDrawer.remove(); powersOpen = false; document.body.classList.remove('side-open');
+  scene = null; frame = null; followId = -1; watchState.on = false; watchBar.remove(); side.open = false; targeting = null; targetBar.remove(); powerDrawer.remove(); powersOpen = false; document.body.classList.remove('side-open');
   if (worker) { worker.terminate(); worker = null; }
   listeners.length = 0;
   clearInterval(autosave);
@@ -200,7 +200,7 @@ async function enterGame(startMsg: any) {
   await once('ready').catch(() => {});
   const overlays = { territory: prefs.get('territory', true), field: null as string | null };
   const bridge: Bridge = {
-    worker: worker!, overlays,
+    worker: worker!, overlays, watch: watchState,
     onPick: async (x, y, sx, sy) => {
       if (targeting) { scene?.drawTarget(sx, sy); useTargetedPower(x, y); return; }
       const r = await req({ type: 'pick', x, y, r: Math.max(0.9, 1.6 / (scene?.cameras.main.zoom ?? 2) * 2) });
@@ -208,7 +208,7 @@ async function enterGame(startMsg: any) {
     },
     onFrame: () => {}, getFollow: () => followId,
   };
-  (bridge as any).stopFollow = () => { if (followId >= 0) { followId = -1; if (side.open && side.tab === 'person') side.refresh(); } };
+  (bridge as any).stopFollow = () => { if (followId >= 0) { followId = -1; worker?.postMessage({ type: 'follow', id: -1 }); applySpeed(); if (side.open && side.tab === 'person') side.refresh(); } };
   listeners.push((m) => {
     if (m.type === 'frame') { frame = m; scene?.onFrame(m); hud.update(m); }
     else if (m.type === 'tiles') scene?.applyTiles(m);
@@ -241,7 +241,8 @@ function buildHud(world: any, bridge: Bridge) {
   const meas = h('span', { class: 'meas' });
   const spBtns = speeds.map(s => h('button', { class: 'btn small dark', 'data-sp': s, onclick: () => setSpeed(s) }, s === 0 ? 'II' : s + '×'));
   const setSpeed = (s: number) => {
-    speed = s; worker?.postMessage({ type: 'speed', speed: s });
+    if (watchState.on && s > 0) watchSuppressed = true;
+    speed = s; userSpeed = s; applySpeed();
     spBtns.forEach((b, i) => b.className = 'btn small ' + (speeds[i] === s ? 'on' : 'dark'));
   };
   hud.setSpeed = setSpeed;
@@ -258,6 +259,7 @@ function buildHud(world: any, bridge: Bridge) {
     h('div', { class: 'row', style: { gap: '6px' } },
       h('button', { class: 'btn toolbtn dark', title: 'Zoom in', onclick: () => scene?.zoomBy(1.4) }, '+'),
       h('button', { class: 'btn toolbtn dark', title: 'Zoom out', onclick: () => scene?.zoomBy(1 / 1.4) }, '−'),
+      h('button', { class: 'btn toolbtn dark', title: 'Watch closely: zoom in and slow time', onclick: () => { watchAuto = true; watchSuppressed = false; prefs.set('watchAuto', true); const cam = scene?.cameras.main; if (cam && cam.zoom < WATCH_ZOOM) scene!.targetZoom = WATCH_ZOOM + 0.5; setTimeout(applySpeed, 400); } }, img(icon('eye', 3))),
       h('button', { class: 'btn toolbtn dark', title: 'Go home', onclick: () => {
         if (!frame) return;
         const sts = frame.civs[panelCiv]?.settlements ?? [];
@@ -320,7 +322,12 @@ function buildHud(world: any, bridge: Bridge) {
   side.close = () => { panel.remove(); side.open = false; document.body.classList.remove('side-open'); clearInterval(refreshTimer); };
 
   let lastAlive = true;
+  let lastZoomCheck = 0;
   hud.update = (f: any) => {
+    const nowMs = performance.now();
+    if (nowMs - lastZoomCheck > 250) { lastZoomCheck = nowMs; if (watchShouldBeOn() !== watchState.on) applySpeed(); }
+    if (watchState.on && window.innerWidth <= 700) { const hb = document.querySelector('.hud-top')?.getBoundingClientRect(); if (hb) watchBar.style.top = (hb.bottom + 6) + 'px'; }
+    if (watchState.on) watchCaption.textContent = f.caption || (followId >= 0 ? '' : 'Tap someone, then Follow, to hear what they are up to.');
     if (f.god) {
       manaFill.style.width = (f.god.unlimited ? 100 : Math.max(0, f.god.mana / f.god.max * 100)) + '%';
       manaFill.style.background = '#5b8de0';
@@ -332,8 +339,8 @@ function buildHud(world: any, bridge: Bridge) {
     clockSea.textContent = `${seasons[f.season]} · day ${f.dayOfYear % 90 + 1}`;
     const act = f.tps / 2;
     if (speed > 0) maxSeen = Math.max(maxSeen, act);
-    meas.textContent = speed === 0 ? 'paused' : `${act >= 10 ? Math.round(act) : act.toFixed(1)}× actual`;
-    meas.style.color = speed > 0 && act < speed * 0.75 ? '#ffb070' : '';
+    meas.textContent = speed === 0 ? 'paused' : watchState.on ? `watching` : `${act >= 10 ? Math.round(act) : act.toFixed(1)}× actual`;
+    meas.style.color = speed > 0 && !watchState.on && act < speed * 0.75 ? '#ffb070' : '';
     if (chips.childElementCount !== f.civs.length) {
       clear(chips);
       for (const c of f.civs) chips.appendChild(h('div', { class: 'civchip panel', onclick: () => { panelCiv = c.id; scene?.centerOnTile(c.center); side.show('overview'); } },
@@ -363,6 +370,44 @@ function buildHud(world: any, bridge: Bridge) {
 }
 let autosave: any = null;
 let homeIdx = -1;
+// ---------------- watch mode: the closer you look, the slower time goes ----------------
+const WATCH_ZOOM = 3;
+const WATCH_SPEEDS = [1, 2, 4, 8];   // game hours per real second
+const watchState = { on: false, tickMs: 6000 };
+let watchHours = prefs.get('watchHours', 1);
+let watchAuto = prefs.get('watchAuto', true);
+let userSpeed = 1;
+const watchBar = h('div', { class: 'watchbar panel' });
+let watchSuppressed = false; // a main speed button was pressed while watching: stay fast until the player zooms back out
+function watchShouldBeOn() {
+  if (!scene || !watchAuto || userSpeed === 0) return false;
+  const close = scene.cameras.main.zoom >= WATCH_ZOOM - 0.01 || followId >= 0;
+  if (!close) watchSuppressed = false;
+  return close && !watchSuppressed;
+}
+function applySpeed() {
+  if (!worker) return;
+  const on = watchShouldBeOn();
+  const changed = on !== watchState.on;
+  watchState.on = on;
+  // 1 tick = 6 game hours; worker speed 1 = 2 ticks per second
+  const speed = on ? watchHours / 6 / 2 : userSpeed;
+  watchState.tickMs = 6000 / watchHours;
+  worker.postMessage({ type: 'speed', speed });
+  if (changed) drawWatchBar();
+}
+function drawWatchBar() {
+  clear(watchBar);
+  if (!watchState.on) { watchBar.remove(); return; }
+  watchBar.appendChild(h('div', { class: 'row', style: { gap: '6px' } },
+    img(icon('eye')), h('b', {}, 'Watching'), h('span', { class: 'mute', style: { fontSize: '13px' } }, 'time slows when you look closely'),
+    h('span', { class: 'grow' }),
+    ...WATCH_SPEEDS.map(hrs => h('button', { class: 'btn small ' + (hrs === watchHours ? 'on' : 'dark'), onclick: () => { watchHours = hrs; prefs.set('watchHours', hrs); applySpeed(); drawWatchBar(); } }, `${hrs} hr/s`)),
+    h('button', { class: 'btn small dark watch-off', title: 'Keep normal speed even when zoomed in', onclick: () => { watchAuto = false; prefs.set('watchAuto', false); applySpeed(); toast('Watch mode off. Turn it back on with the eye button.'); } }, 'Normal speed')));
+  watchBar.appendChild(watchCaption);
+  ui.appendChild(watchBar);
+}
+const watchCaption = h('div', { class: 'caption' });
 (window as any).__centerOn = (t: number) => scene?.centerOnTile(t);
 document.addEventListener('visibilitychange', () => { if (document.hidden && worker) saveNow(false); });
 
@@ -435,7 +480,7 @@ async function useTargetedPower(x: number, y: number) {
 function personCtx() {
   return {
     inspect: openPerson,
-    follow: (id: number) => { followId = followId === id ? -1 : id; side.refresh(); },
+    follow: (id: number) => { followId = followId === id ? -1 : id; worker?.postMessage({ type: 'follow', id: followId }); if (followId >= 0 && scene && scene.cameras.main.zoom < WATCH_ZOOM) scene.targetZoom = WATCH_ZOOM + 0.5; applySpeed(); side.refresh(); },
     tree: (id: number) => { personId = id; side.show('tree'); },
     fav: (id: number) => { if (favs.has(id)) favs.delete(id); else favs.add(id); prefs.set('favs', [...favs]); side.refresh(); },
     isFav: (id: number) => favs.has(id),

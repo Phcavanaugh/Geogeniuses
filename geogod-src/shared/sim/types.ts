@@ -44,6 +44,7 @@ export interface Person {
   carer: number;        // tick last cared for (infants)
   path: number[]; pathFor: number; // cached route to `stand`
   mut: Uint8Array; mx: number;     // rare-mutation alleles and expressed mask
+  trail?: number[];                // transient: points walked this tick (watch mode only)
   raidCd?: number;                 // tick before which this warrior won't raid again
   mutBoost: number;                // tick until which this person's children mutate ten times as often
 }

@@ -480,3 +480,35 @@ function drawAnimal(g: CanvasRenderingContext2D, ox: number, oy: number, kind: n
     }
   }
 }
+
+// ---------------- activity icons (8×8, shown over heads in watch mode) ----------------
+export const ICONS = ['food', 'water', 'zzz', 'berries', 'axe', 'hammer', 'wheat', 'chat', 'heart', 'pray', 'compass', 'swords', 'alert', 'bow', 'pick', 'box', 'sick', 'play'];
+export function makeActIconSheet(): HTMLCanvasElement {
+  const { c, g } = canvas(ICONS.length * 8, 8);
+  ICONS.forEach((k, i) => {
+    const P = (x: number, y: number, col: string) => { g.fillStyle = col; g.fillRect(i * 8 + x, y, 1, 1); };
+    const R = (x: number, y: number, w: number, h: number, col: string) => { g.fillStyle = col; g.fillRect(i * 8 + x, y, w, h); };
+    R(0, 0, 8, 8, 'rgba(20,24,43,0.85)');
+    switch (k) {
+      case 'food': R(1, 4, 6, 3, '#c08a40'); R(2, 3, 4, 1, '#f0d050'); P(3, 2, '#e8445a'); P(5, 2, '#6fcf5a'); break;
+      case 'water': P(4, 1, '#9cc4ff'); R(3, 2, 3, 2, '#5b8de0'); R(2, 4, 5, 2, '#5b8de0'); R(3, 6, 3, 1, '#3a6ab8'); P(3, 4, '#c8dbff'); break;
+      case 'zzz': R(1, 1, 3, 1, '#ffffff'); P(2, 2, '#ffffff'); R(1, 3, 3, 1, '#ffffff'); R(4, 4, 3, 1, '#c8dbff'); P(5, 5, '#c8dbff'); R(4, 6, 3, 1, '#c8dbff'); break;
+      case 'berries': P(2, 2, '#6fcf5a'); R(1, 3, 2, 2, '#d9304a'); R(4, 3, 2, 2, '#d9304a'); R(2, 5, 2, 2, '#d9304a'); R(5, 5, 2, 2, '#b02040'); break;
+      case 'axe': R(5, 1, 1, 6, '#a07040'); R(2, 1, 3, 3, '#c8ccd4'); P(2, 4, '#c8ccd4'); break;
+      case 'hammer': R(4, 3, 1, 4, '#a07040'); R(2, 1, 5, 2, '#8a8f9f'); break;
+      case 'wheat': for (const x of [2, 4, 6]) { R(x, 3, 1, 4, '#c9a030'); R(x, 1, 1, 2, '#f0d050'); } break;
+      case 'chat': R(1, 1, 6, 4, '#ffffff'); R(2, 5, 2, 1, '#ffffff'); P(2, 3, '#14182b'); P(4, 3, '#14182b'); P(6, 3, '#14182b'); break;
+      case 'heart': R(1, 2, 2, 2, '#f6a6c0'); R(5, 2, 2, 2, '#f6a6c0'); R(1, 3, 6, 2, '#f6a6c0'); R(2, 5, 4, 1, '#f6a6c0'); R(3, 6, 2, 1, '#f6a6c0'); break;
+      case 'pray': P(4, 1, '#ffe46a'); R(3, 2, 3, 3, '#ffe46a'); R(1, 3, 7, 1, '#ffe46a'); P(4, 6, '#ffe46a'); break;
+      case 'compass': R(2, 2, 4, 4, '#c8ccd4'); P(4, 1, '#e8445a'); P(4, 3, '#e8445a'); P(4, 5, '#14182b'); break;
+      case 'swords': for (let d = 1; d < 7; d++) { P(d, d, '#e0e4ec'); P(7 - d, d, '#e0e4ec'); } P(1, 6, '#a07040'); P(6, 6, '#a07040'); break;
+      case 'alert': R(3, 1, 2, 4, '#e8445a'); R(3, 6, 2, 1, '#e8445a'); break;
+      case 'bow': for (let y = 1; y < 7; y++) P(2 + Math.abs(y - 3.5) < 2 ? 2 : 3, y, '#a07040'); R(3, 1, 1, 6, '#e0e4ec'); R(4, 4, 3, 1, '#c8ccd4'); break;
+      case 'pick': R(2, 1, 4, 1, '#8a8f9f'); P(1, 2, '#8a8f9f'); P(6, 2, '#8a8f9f'); R(4, 2, 1, 5, '#a07040'); break;
+      case 'box': R(1, 2, 6, 5, '#c08a40'); R(1, 2, 6, 1, '#e0b060'); R(4, 2, 1, 5, '#8a5a2a'); break;
+      case 'sick': R(2, 2, 4, 4, '#9acf5a'); P(3, 3, '#14182b'); P(5, 3, '#14182b'); R(3, 5, 2, 1, '#14182b'); break;
+      case 'play': P(4, 1, '#f2c14e'); R(3, 2, 3, 3, '#f2c14e'); R(1, 3, 7, 1, '#f2c14e'); P(2, 5, '#f2c14e'); P(6, 5, '#f2c14e'); break;
+    }
+  });
+  return c;
+}

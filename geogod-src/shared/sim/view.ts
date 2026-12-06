@@ -181,3 +181,48 @@ export function animalsFrame(sim: Sim): Float32Array {
   for (const a of sim.animals) { if (a.hp <= 0) continue; out[k++] = a.id; out[k++] = a.x; out[k++] = a.y; out[k++] = a.kind; out[k++] = a.prey >= 0 || a.cd > 0 ? 1 : 0; }
   return out.subarray(0, k);
 }
+
+/** Watch mode: flat list per person [id, nPoints, x0, y0, x1, y1, ...] of the route walked during the last tick. */
+export function trailsFrame(sim: Sim): Float32Array {
+  const out: number[] = [];
+  for (const p of sim.people) {
+    if (p.health <= 0 || !p.trail || p.trail.length < 4) continue;
+    out.push(p.id, p.trail.length / 2, ...p.trail);
+  }
+  return Float32Array.from(out);
+}
+
+/** One plain sentence about what a person is doing and why (for the follow caption). */
+export function describe(sim: Sim, id: number): string {
+  const p = sim.byId.get(id);
+  if (!p) { const d = sim.dead.get(id); return d ? `${d.name} has died (${d.cause}).` : ''; }
+  const n = p.name, st = sim.settlements[p.settlement];
+  const carrying = p.invFood > 0.5 ? `${Math.round(p.invFood)} food` : p.invWood > 0.5 ? `${Math.round(p.invWood)} wood` : (p.invStone ?? 0) > 0.5 ? `${Math.round(p.invStone!)} stone` : '';
+  const kidsNeed = p.children.map(c => sim.byId.get(c)).filter(c => c && !sim.isAdult(c)).length;
+  const other = (id2: number) => sim.byId.get(id2)?.name ?? 'someone';
+  const hungry = p.reserve < sim.maxReserve(p) * 0.3, thirsty = p.hydration < 0.35, tired = p.energy < 0.25;
+  switch (p.act) {
+    case Act.Eat: return `${n} is ${hungry ? 'hungry and ' : ''}going to eat${p.invFood > 0.2 ? ' from what they carry' : ` at the ${st?.name ?? 'village'} store`}.`;
+    case Act.Drink: return `${n} is ${thirsty ? 'thirsty and ' : ''}heading for fresh water.`;
+    case Act.Sleep: return `${n} is ${tired ? 'exhausted and ' : ''}sleeping${p.home >= 0 ? ' at home' : ' by the fire (no home yet)'}.`;
+    case Act.Forage: return `${n} is gathering wild food${carrying ? ` (carrying ${carrying})` : ''}.`;
+    case Act.Chop: return `${n} is chopping wood${carrying ? ` (carrying ${carrying})` : ''}.`;
+    case Act.Quarry: return `${n} is quarrying stone${carrying ? ` (carrying ${carrying})` : ''}.`;
+    case Act.Deposit: return `${n} is carrying ${carrying || 'their load'} home to the store${kidsNeed ? `, where their ${kidsNeed === 1 ? 'child eats' : kidsNeed + ' children eat'}` : ''}.`;
+    case Act.Build: { const b = sim.buildings[p.workSite]; return `${n} is building ${b ? 'a ' + (BUILDINGS[b.upgrade ?? b.type]?.name ?? 'something').toLowerCase() : 'something'}.`; }
+    case Act.Farm: { const b = sim.buildings[p.workSite]; return `${n} is ${b?.stage === 2 ? 'harvesting a ripe field' : b?.stage === 0 && b?.complete ? 'sowing a field' : 'preparing a new field'}.`; }
+    case Act.Socialize: return `${n} is spending time with ${other(p.target)}.`;
+    case Act.SeekPartner: return `${n} is looking for a partner.`;
+    case Act.Family: return `${n} is spending family time with ${other(p.partner)}.`;
+    case Act.CareChild: return `${n} is bringing food to ${other(p.target)}.`;
+    case Act.Pray: return `${n} is praying.`;
+    case Act.Explore: return `${n} is exploring the wilds out of curiosity.`;
+    case Act.Play: return `${n} is playing${sim.ageYears(p) < 6 ? ' near home' : ' and learning'}.`;
+    case Act.Raid: return `${n} is raiding ${sim.settlements[p.target]?.name ?? 'the enemy'}.`;
+    case Act.Fight: return `${n} is fighting ${other(p.target)}!`;
+    case Act.Flee: return `${n} is running for safety!`;
+    case Act.Hunt: return `${n} is hunting a deer.`;
+    case Act.Wander: return `${n} is wandering, looking for something to do.`;
+    default: return `${n} is resting${p.sick ? ' (ill)' : ''}.`;
+  }
+}
