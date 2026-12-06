@@ -1,15 +1,241 @@
 {
-  "_doc": "Rare discrete mutations. Each has one locus with two allele copies. dominant = shows with one copy; recessive = needs two. chance = per-allele chance of arising fresh at each birth. Effects: traits = added to expressed trait values at birth; other keys are read by the simulation.",
-  "mutations": [
-    {"key":"giant","name":"Giant","inheritance":"dominant","chance":0.0006,"traits":{"bodySize":22,"strength":14},"desc":"Huge and strong, and always hungry."},
-    {"key":"miniature","name":"Miniature","inheritance":"recessive","chance":0.003,"traits":{"bodySize":-25,"strength":-8,"agility":10},"desc":"Tiny, nimble and cheap to feed."},
-    {"key":"twins","name":"Twin births","inheritance":"dominant","chance":0.0008,"effects":{"twins":0.5},"desc":"Mothers often have twins."},
-    {"key":"regeneration","name":"Regeneration","inheritance":"recessive","chance":0.002,"effects":{"heal":3},"desc":"Wounds and illness heal three times as fast."},
-    {"key":"longlived","name":"Long-lived","inheritance":"recessive","chance":0.002,"effects":{"lifespan":20},"desc":"Ages about twenty years more slowly."},
-    {"key":"catseye","name":"Cat's eyes","inheritance":"dominant","chance":0.0006,"traits":{"nightVision":45},"desc":"Sees clearly in the dark."},
-    {"key":"fireproof","name":"Fireproof skin","inheritance":"recessive","chance":0.0015,"effects":{"fireproof":1},"traits":{"heatTolerance":20},"desc":"Unharmed by flames and heat."},
-    {"key":"photosynthetic","name":"Green skin","inheritance":"recessive","chance":0.0012,"effects":{"sunFood":0.3},"desc":"Makes some of their own food in summer sunshine."},
-    {"key":"sharpmind","name":"Exceptional memory","inheritance":"dominant","chance":0.0006,"traits":{"memory":30,"learning":12},"desc":"Forgets nothing they learn."},
-    {"key":"arcane","name":"Magical affinity","inheritance":"recessive","chance":0.001,"effects":{"knowledge":4},"desc":"A spark of insight: discovers knowledge four times as fast."}
-  ]
+ "_doc": "Rare discrete mutations. Each has one locus with two allele copies. dominant = shows with one copy; recessive = needs two. chance = per-allele chance of arising fresh at each birth. Effects: traits = added to expressed trait values at birth; other keys are read by the simulation.",
+ "mutations": [
+  {
+   "key": "giant",
+   "name": "Giant",
+   "inheritance": "dominant",
+   "chance": 0.0006,
+   "traits": {
+    "bodySize": 22,
+    "strength": 14
+   },
+   "desc": "Huge and strong, and always hungry."
+  },
+  {
+   "key": "miniature",
+   "name": "Miniature",
+   "inheritance": "recessive",
+   "chance": 0.003,
+   "traits": {
+    "bodySize": -25,
+    "strength": -8,
+    "agility": 10
+   },
+   "desc": "Tiny, nimble and cheap to feed."
+  },
+  {
+   "key": "twins",
+   "name": "Twin births",
+   "inheritance": "dominant",
+   "chance": 0.0008,
+   "effects": {
+    "twins": 0.5
+   },
+   "desc": "Mothers often have twins."
+  },
+  {
+   "key": "regeneration",
+   "name": "Regeneration",
+   "inheritance": "recessive",
+   "chance": 0.002,
+   "effects": {
+    "heal": 3
+   },
+   "desc": "Wounds and illness heal three times as fast."
+  },
+  {
+   "key": "longlived",
+   "name": "Long-lived",
+   "inheritance": "recessive",
+   "chance": 0.002,
+   "effects": {
+    "lifespan": 20
+   },
+   "desc": "Ages about twenty years more slowly."
+  },
+  {
+   "key": "catseye",
+   "name": "Cat's eyes",
+   "inheritance": "dominant",
+   "chance": 0.0006,
+   "traits": {
+    "nightVision": 45
+   },
+   "desc": "Sees clearly in the dark."
+  },
+  {
+   "key": "fireproof",
+   "name": "Fireproof skin",
+   "inheritance": "recessive",
+   "chance": 0.0015,
+   "effects": {
+    "fireproof": 1
+   },
+   "traits": {
+    "heatTolerance": 20
+   },
+   "desc": "Unharmed by flames and heat."
+  },
+  {
+   "key": "photosynthetic",
+   "name": "Green skin",
+   "inheritance": "recessive",
+   "chance": 0.0012,
+   "effects": {
+    "sunFood": 0.3
+   },
+   "desc": "Makes some of their own food in summer sunshine."
+  },
+  {
+   "key": "sharpmind",
+   "name": "Exceptional memory",
+   "inheritance": "dominant",
+   "chance": 0.0006,
+   "traits": {
+    "memory": 30,
+    "learning": 12
+   },
+   "desc": "Forgets nothing they learn."
+  },
+  {
+   "key": "arcane",
+   "name": "Magical affinity",
+   "inheritance": "recessive",
+   "chance": 0.001,
+   "effects": {
+    "knowledge": 4
+   },
+   "desc": "A spark of insight: discovers knowledge four times as fast."
+  },
+  {
+   "key": "fleetfoot",
+   "name": "Fleetfoot",
+   "inheritance": "dominant",
+   "chance": 0.0008,
+   "traits": {
+    "speed": 24,
+    "agility": 12,
+    "endurance": -15,
+    "hungerRate": 12
+   },
+   "desc": "Runs like the wind but gets tired and hungry fast."
+  },
+  {
+   "key": "frostheart",
+   "name": "Frostheart",
+   "inheritance": "recessive",
+   "chance": 0.0024,
+   "traits": {
+    "coldTolerance": 28,
+    "heatTolerance": -25
+   },
+   "desc": "Loves snowy days but wilts in the summer heat."
+  },
+  {
+   "key": "ironhide",
+   "name": "Ironhide",
+   "inheritance": "recessive",
+   "chance": 0.0018,
+   "traits": {
+    "maxHealth": 22,
+    "constitution": 16,
+    "agility": -18,
+    "speed": -12
+   },
+   "desc": "Has tough skin like armor but moves much more slowly."
+  },
+  {
+   "key": "dreamweaver",
+   "name": "Dreamweaver",
+   "inheritance": "dominant",
+   "chance": 0.0006,
+   "traits": {
+    "creativity": 28,
+    "learning": 12,
+    "sleepNeed": 25,
+    "industriousness": -12
+   },
+   "desc": "Dreams up amazing inventions but needs extra naps."
+  },
+  {
+   "key": "springstep",
+   "name": "Springstep",
+   "inheritance": "recessive",
+   "chance": 0.0022,
+   "traits": {
+    "agility": 25,
+    "dexterity": 12,
+    "strength": -16,
+    "bodySize": -10
+   },
+   "desc": "Bounces over obstacles but struggles to lift heavy things."
+  },
+  {
+   "key": "desert_bloom",
+   "name": "Desert bloom",
+   "inheritance": "recessive",
+   "chance": 0.0027,
+   "traits": {
+    "droughtTolerance": 28,
+    "thirstRate": -20,
+    "coldTolerance": -25,
+    "healingRate": -10
+   },
+   "desc": "Can go without water for ages but shivers easily and heals slowly."
+  },
+  {
+   "key": "honeyheart",
+   "name": "Honeyheart",
+   "inheritance": "dominant",
+   "chance": 0.001,
+   "traits": {
+    "empathy": 24,
+    "cooperation": 18,
+    "courage": -18,
+    "riskTolerance": -15
+   },
+   "desc": "Makes friends everywhere but worries about danger."
+  },
+  {
+   "key": "sparkmind",
+   "name": "Sparkmind",
+   "inheritance": "recessive",
+   "chance": 0.002,
+   "traits": {
+    "curiosity": 25,
+    "planning": -18,
+    "patience": -22
+   },
+   "effects": {
+    "knowledge": 0.2
+   },
+   "desc": "Has a thousand exciting ideas but hates waiting."
+  },
+  {
+   "key": "stonebelly",
+   "name": "Stonebelly",
+   "inheritance": "recessive",
+   "chance": 0.0025,
+   "traits": {
+    "poisonResistance": 28,
+    "foodEfficiency": -18,
+    "appetite": 18
+   },
+   "desc": "Can stomach strange foods but needs enormous meals."
+  },
+  {
+   "key": "quickbloom",
+   "name": "Quickbloom",
+   "inheritance": "dominant",
+   "chance": 0.0005,
+   "traits": {
+    "maturation": 25,
+    "fertility": 15,
+    "longevity": -24,
+    "constitution": -12
+   },
+   "desc": "Grows up in a flash but has a shorter and more fragile life."
+  }
+ ]
 }
