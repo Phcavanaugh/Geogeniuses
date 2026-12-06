@@ -1,0 +1,10 @@
+{
+  "_doc": "Weekly Challenge genetic point-buy. Raising a mean costs meanUnit*(change/10)^meanExponent*traitWeight. Lowering refunds lowerRefundUnit*(change/10)*traitWeight (linear, so dumping traits pays back less than raising costs). Narrowing the founder range costs; widening is cheap.",
+  "budget": 30,
+  "meanUnit": 2,
+  "meanExponent": 1.6,
+  "lowerRefundUnit": 1,
+  "maxTotalRefund": 12,
+  "narrowUnit": 0.6,
+  "widenUnit": 0.3
+}

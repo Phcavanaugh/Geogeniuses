@@ -1,0 +1,14 @@
+{
+  "_doc": "Inheritance parameters. 'loci' is the default multi-locus diploid model; 'blend' is the spec's simple weighted-average formula, kept for comparison tests.",
+  "model": "loci",
+  "lociPerTrait": 4,
+  "developmentNoiseSd": 1.0,
+  "smallMutationChancePerAllele": 0.004,
+  "smallMutationSd": 2.0,
+  "rareMutationChancePerAllele": 0.0004,
+  "rareMutationSd": 12.0,
+  "mutationRateTraitMin": 0.25,
+  "mutationRateTraitSpan": 1.5,
+  "variationToSd": 0.25,
+  "blend": { "wMin": 0.25, "wMax": 0.75, "variationSd": 1.5, "rareChance": 0.003, "rareSd": 12 }
+}

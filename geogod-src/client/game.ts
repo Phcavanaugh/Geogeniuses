@@ -1,0 +1,412 @@
+import Phaser from 'phaser';
+import { TILE, SEASONS, VARIANTS, OV, PFRAMES, SKIN, makeTerrainSheet, makeOverlaySheet, makePeopleSheet, CIV_COLORS } from './art';
+import { Act } from '../shared/sim/types';
+import { loadReplacementArt } from './assets';
+
+const WATER = new Set([0, 1, 2]);
+const SEASON_IDX: Record<string, number> = { spring: 0, summer: 1, autumn: 2, winter: 3 };
+const TREE_BASE = [OV.TREE_TEMPERATE, OV.TREE_JUNGLE, OV.TREE_PINE, OV.TREE_ACACIA, OV.REEDS];
+const PSTRIDE = 5;
+
+export interface Bridge {
+  worker: Worker;
+  onPick: (x: number, y: number, screenX: number, screenY: number) => void;
+  onFrame: (f: any) => void;
+  getFollow: () => number;
+  overlays: { territory: boolean; field: string | null };
+}
+
+interface PSprite { id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+
+export class WorldScene extends Phaser.Scene {
+  bridge!: Bridge;
+  worldMsg: any;
+  W = 0; H = 0;
+  map!: Phaser.Tilemaps.Tilemap;
+  ground!: Phaser.Tilemaps.TilemapLayer;
+  over!: Phaser.Tilemaps.TilemapLayer;
+  snowL!: Phaser.Tilemaps.TilemapLayer;
+  terrain!: Uint8Array; depth!: Uint8Array;
+  ov: Uint8Array | null = null; snow: Uint8Array | null = null; owner: Int8Array | null = null;
+  season = 1; waterFrame = 0; sway = 0;
+  sprites = new Map<number, PSprite>();
+  frameNo = 0;
+  fires = new Map<number, Phaser.GameObjects.Sprite>();
+  night!: Phaser.GameObjects.Rectangle;
+  tint!: Phaser.GameObjects.Rectangle;
+  glow!: Phaser.GameObjects.Graphics;
+  borders!: Phaser.GameObjects.Graphics;
+  fieldImg: Phaser.GameObjects.Image | null = null;
+  weatherDrops: Phaser.GameObjects.Rectangle[] = [];
+  latest: any = null;
+  tickF = 0; lastTickAt = 0; tps = 0;
+  targetZoom = 2;
+  drag = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0, pinchZoom: 1 };
+  ready = false;
+
+  constructor() { super('world'); }
+  onReady: (s: WorldScene) => void = () => {};
+  init(data: { bridge: Bridge; world: any; onReady: (s: WorldScene) => void }) { this.bridge = data.bridge; this.worldMsg = data.world; this.onReady = data.onReady; }
+
+  async create() {
+    const wm = this.worldMsg;
+    this.W = wm.w; this.H = wm.h; this.terrain = wm.terrain; this.depth = wm.waterDepth;
+    const repl = await loadReplacementArt();
+    const terrainCanvas = repl.terrain ?? makeTerrainSheet();
+    const overlayCanvas = repl.overlay ?? makeOverlaySheet();
+    for (const k of ['terrain', 'overlay', 'people']) if (this.textures.exists(k)) this.textures.remove(k);
+    this.textures.addCanvas('terrain', terrainCanvas as HTMLCanvasElement);
+    this.textures.addCanvas('overlay', overlayCanvas as HTMLCanvasElement);
+    const colors = wm.civs.map((c: any) => c.color).concat(CIV_COLORS).slice(0, 8);
+    const peopleCanvas = makePeopleSheet(colors);
+    this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+    this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+
+    this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: this.W, height: this.H });
+    const tsG = this.map.addTilesetImage('terrain', 'terrain', TILE, TILE, 0, 0)!;
+    const tsO = this.map.addTilesetImage('overlay', 'overlay', TILE, TILE, 0, 0)!;
+    this.ground = this.map.createBlankLayer('ground', tsG)!;
+    this.over = this.map.createBlankLayer('over', tsO)!;
+    this.snowL = this.map.createBlankLayer('snow', tsO)!;
+    this.over.setDepth(2); this.snowL.setDepth(3);
+    this.paintGround();
+
+    this.borders = this.add.graphics().setDepth(4);
+    this.glow = this.add.graphics().setDepth(1001).setBlendMode(Phaser.BlendModes.ADD);
+    const cam = this.cameras.main;
+    cam.setBounds(-TILE * 8, -TILE * 8, (this.W + 16) * TILE, (this.H + 16) * TILE);
+    cam.setBackgroundColor('#1d3f6e');
+    cam.roundPixels = true;
+    this.night = this.add.rectangle(0, 0, 10, 10, 0x0a1440, 0).setOrigin(0).setScrollFactor(0).setDepth(1000);
+    this.tint = this.add.rectangle(0, 0, 10, 10, 0xffc060, 0).setOrigin(0).setScrollFactor(0).setDepth(999);
+    for (let k = 0; k < 90; k++) this.weatherDrops.push(this.add.rectangle(0, 0, 1, 3, 0xbfd8ff, 0.7).setScrollFactor(0).setDepth(1002).setVisible(false));
+
+    const first = wm.civs[0];
+    void first;
+    this.targetZoom = Math.min(4, Math.max(1.5, cam.width / (TILE * 40)));
+    cam.setZoom(this.targetZoom);
+    this.setupInput();
+    this.scale.on('resize', () => this.layoutFixed());
+    this.layoutFixed();
+    this.ready = true;
+    this.onReady(this);
+  }
+
+  centerOnTile(i: number) {
+    const x = (i % this.W + 0.5) * TILE, y = (Math.floor(i / this.W) + 0.5) * TILE;
+    this.cameras.main.centerOn(x, y);
+  }
+
+  layoutFixed() {
+    const cam = this.cameras.main;
+    this.night.setSize(cam.width, cam.height); this.tint.setSize(cam.width, cam.height);
+  }
+
+  groundIndex(i: number, season: number, frame: number) {
+    const t = this.terrain[i];
+    let v: number;
+    if (WATER.has(t) || t === 12) v = (frame + ((i * 7) % 4)) % VARIANTS; else v = ((i * 2654435761) >>> 30) % VARIANTS;
+    return (t * SEASONS + season) * VARIANTS + v;
+  }
+
+  paintGround() {
+    const data: number[][] = [];
+    for (let y = 0; y < this.H; y++) {
+      const row: number[] = [];
+      for (let x = 0; x < this.W; x++) row.push(this.groundIndex(y * this.W + x, this.season, this.waterFrame));
+      data.push(row);
+    }
+    this.ground.putTilesAt(data, 0, 0, false);
+    // deep water darker
+    for (let i = 0; i < this.W * this.H; i++) if (this.terrain[i] === 0 && this.depth[i] > 40) {
+      const t = this.ground.getTileAt(i % this.W, Math.floor(i / this.W)); if (t) t.tint = 0xb8c8e0;
+    }
+  }
+
+  visibleRect() {
+    const v = this.cameras.main.worldView;
+    const x0 = Math.max(0, Math.floor(v.x / TILE) - 1), y0 = Math.max(0, Math.floor(v.y / TILE) - 1);
+    const x1 = Math.min(this.W - 1, Math.ceil((v.x + v.width) / TILE) + 1), y1 = Math.min(this.H - 1, Math.ceil((v.y + v.height) / TILE) + 1);
+    return { x0, y0, x1, y1 };
+  }
+
+  animateWater() {
+    this.waterFrame = (this.waterFrame + 1) % VARIANTS;
+    const r = this.visibleRect();
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      const i = y * this.W + x, t = this.terrain[i];
+      if (WATER.has(t) || t === 12) { const tile = this.ground.getTileAt(x, y); if (tile) tile.index = this.groundIndex(i, this.season, this.waterFrame); }
+    }
+  }
+
+  overlayFrame(code: number, i: number): number {
+    if (code >= 1 && code <= 5) return TREE_BASE[code - 1] + this.season * 2 + (((i + this.sway) & 1));
+    if (code === 11) return OV.BUSH + this.season * 2;
+    if (code === 12) return OV.BUSH + this.season * 2 + 1;
+    if (code >= 20 && code <= 24) return OV.FARM + (this.season === 3 && code === 20 ? 4 : code - 20);
+    if (code === 30) return OV.HUT_SITE;
+    if (code === 31) return this.snow && this.snow[i] ? OV.HUT_SNOW : OV.HUT;
+    return -1;
+  }
+
+  applyTiles(m: any) {
+    const prevOv = this.ov, prevSnow = this.snow, prevOwner = this.owner;
+    this.ov = m.overlay; this.snow = m.snow; this.owner = m.owner;
+    const n = this.W * this.H;
+    const force = m.force || !prevOv;
+    for (let i = 0; i < n; i++) {
+      const c = this.ov![i];
+      const changed = force || prevOv![i] !== c || (prevSnow![i] !== this.snow![i]);
+      if (!changed) continue;
+      const x = i % this.W, y = Math.floor(i / this.W);
+      if (c === 32) {
+        this.over.removeTileAt(x, y);
+        if (!this.fires.has(i)) {
+          const s = this.add.sprite((x + 0.5) * TILE, (y + 0.5) * TILE, 'ovsheet', OV.CAMPFIRE).setDepth(5 + y * 0.001);
+          this.fires.set(i, s);
+        }
+      } else {
+        const f = this.overlayFrame(c, i);
+        if (f >= 0) this.over.putTileAt(f, x, y); else this.over.removeTileAt(x, y);
+      }
+      const snowy = this.snow![i] && !WATER.has(this.terrain[i]) && c !== 31 && !(c >= 20 && c <= 24);
+      if (snowy) this.snowL.putTileAt(OV.SNOW_LIGHT, x, y); else this.snowL.removeTileAt(x, y);
+    }
+    if (force || !prevOwner || this.ownerChanged(prevOwner)) this.drawBorders();
+  }
+  ownerChanged(prev: Int8Array) { const o = this.owner!; for (let i = 0; i < o.length; i++) if (o[i] !== prev[i]) return true; return false; }
+
+  refreshOverlayAll() {
+    if (!this.ov) return;
+    const r = { x0: 0, y0: 0, x1: this.W - 1, y1: this.H - 1 };
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      const i = y * this.W + x, c = this.ov[i];
+      if (c === 32 || c === 0) continue;
+      const f = this.overlayFrame(c, i);
+      if (f >= 0) this.over.putTileAt(f, x, y);
+    }
+  }
+
+  swayTrees() {
+    if (!this.ov) return;
+    this.sway ^= 1;
+    const r = this.visibleRect();
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      const i = y * this.W + x, c = this.ov[i];
+      if (c >= 1 && c <= 5) { const t = this.over.getTileAt(x, y); if (t) t.index = this.overlayFrame(c, i); }
+    }
+  }
+
+  drawBorders() {
+    const g = this.borders; g.clear();
+    if (!this.bridge.overlays.territory || !this.owner) return;
+    const o = this.owner, W = this.W;
+    const civs = this.worldMsg.civs;
+    for (let y = 0; y < this.H; y++) for (let x = 0; x < W; x++) {
+      const c = o[y * W + x]; if (c < 0) continue;
+      const col = civs[c]?.color ?? 0xffffff;
+      g.fillStyle(col, 0.12); g.fillRect(x * TILE, y * TILE, TILE, TILE);
+      g.fillStyle(col, 0.85);
+      if (x === 0 || o[y * W + x - 1] !== c) g.fillRect(x * TILE, y * TILE, 2, TILE);
+      if (x === W - 1 || o[y * W + x + 1] !== c) g.fillRect(x * TILE + TILE - 2, y * TILE, 2, TILE);
+      if (y === 0 || o[(y - 1) * W + x] !== c) g.fillRect(x * TILE, y * TILE, TILE, 2);
+      if (y === this.H - 1 || o[(y + 1) * W + x] !== c) g.fillRect(x * TILE, y * TILE + TILE - 2, TILE, 2);
+    }
+  }
+
+  showField(field: string | null, data?: Float32Array) {
+    if (this.fieldImg) { this.fieldImg.destroy(); this.fieldImg = null; }
+    if (this.textures.exists('field')) this.textures.remove('field');
+    if (!field || !data) return;
+    const c = document.createElement('canvas'); c.width = this.W; c.height = this.H;
+    const g = c.getContext('2d')!; const img = g.createImageData(this.W, this.H);
+    for (let i = 0; i < data.length; i++) {
+      if (WATER.has(this.terrain[i]) && field !== 'temperature') { img.data[i * 4 + 3] = 0; continue; }
+      let t: number;
+      if (field === 'temperature') t = Math.max(0, Math.min(1, (data[i] + 10) / 45));
+      else if (field === 'food') t = Math.min(1, data[i] / 8);
+      else t = Math.min(1, data[i] / 100);
+      const col = field === 'temperature' ? heat(t) : ramp(t);
+      img.data[i * 4] = col[0]; img.data[i * 4 + 1] = col[1]; img.data[i * 4 + 2] = col[2]; img.data[i * 4 + 3] = 150;
+    }
+    g.putImageData(img, 0, 0);
+    this.textures.addCanvas('field', c);
+    this.fieldImg = this.add.image(0, 0, 'field').setOrigin(0).setScale(TILE).setDepth(900);
+  }
+
+  onFrame(f: any) {
+    this.latest = f;
+    const now = performance.now();
+    this.tickF = f.tick; this.lastTickAt = now; this.tps = f.tps;
+    const s = SEASON_IDX[f.season] ?? 1;
+    if (s !== this.season) { this.season = s; this.paintGround(); this.refreshOverlayAll(); }
+    const arr: Float32Array = f.people;
+    this.frameNo++;
+    const civCount = this.worldMsg.civs.length;
+    for (let k = 0; k < arr.length; k += PSTRIDE) {
+      const id = arr[k], x = arr[k + 1], y = arr[k + 2], flags = arr[k + 3], civ = arr[k + 4];
+      let ps = this.sprites.get(id);
+      if (!ps) {
+        const s2 = this.add.sprite(x * TILE, y * TILE, 'people', 0).setOrigin(0.5, 0.85);
+        ps = { id, s: s2, tx: x, ty: y, flags, civ, seen: 0, lastX: x };
+        this.sprites.set(id, ps);
+        void civCount;
+      }
+      ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
+    }
+    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); this.sprites.delete(id); }
+  }
+
+  lastWater = 0; lastSway = 0; lastFire = 0; fireFrame = 0;
+  update(time: number, dtMs: number) {
+    if (!this.ready) return;
+    const cam = this.cameras.main;
+    // smooth zoom
+    if (Math.abs(cam.zoom - this.targetZoom) > 0.001) {
+      const before = cam.getWorldPoint(cam.width / 2, cam.height / 2);
+      cam.setZoom(cam.zoom + (this.targetZoom - cam.zoom) * Math.min(1, dtMs / 90));
+      cam.centerOn(before.x, before.y);
+    }
+    if (time - this.lastWater > 380) { this.lastWater = time; this.animateWater(); }
+    if (time - this.lastSway > 900) { this.lastSway = time; this.swayTrees(); }
+    if (time - this.lastFire > 140) { this.lastFire = time; this.fireFrame = (this.fireFrame + 1) % 4; for (const s of this.fires.values()) s.setFrame(OV.CAMPFIRE + this.fireFrame); }
+
+    // people
+    const v = cam.worldView, margin = TILE * 4;
+    const k = Math.min(1, dtMs / 120);
+    const walkPhase = Math.floor(time / 160) % 2;
+    for (const ps of this.sprites.values()) {
+      const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
+      const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
+      s.setVisible(vis);
+      if (!vis) { s.x = tx; s.y = ty; continue; }
+      const dx = tx - s.x, dy = ty - s.y;
+      const far = dx * dx + dy * dy > (TILE * 8) ** 2;
+      s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
+      const moving = Math.abs(dx) + Math.abs(dy) > 0.6;
+      const act = ps.flags & 31, child = (ps.flags >> 6) & 1, carrying = (ps.flags >> 7) & 1, infant = (ps.flags >> 9) & 1;
+      let f = 0;
+      if (act === Act.Sleep && !moving) f = 3;
+      else if (moving) f = carrying ? 5 : 1 + walkPhase;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage) f = walkPhase ? 4 : 0;
+      const row = Math.min(7, ps.civ) * SKIN.length + ((ps.id * 7) % SKIN.length);
+      s.setFrame(row * PFRAMES + f);
+      if (dx < -0.3) s.setFlipX(true); else if (dx > 0.3) s.setFlipX(false);
+      s.setScale(infant ? 0.55 : child ? 0.75 : 1);
+      s.setDepth(10 + s.y * 0.001);
+      s.setAlpha(((ps.flags >> 8) & 1) ? 0.75 : 1);
+    }
+
+    // follow
+    const fid = this.bridge.getFollow();
+    if (fid >= 0) { const ps = this.sprites.get(fid); if (ps) cam.centerOn(ps.s.x, ps.s.y); }
+
+    // day/night: tick % 4 → 0 morning, 1 afternoon, 2 evening, 3 night
+    const f = this.latest;
+    if (f) {
+      const sub = Math.min(0.999, (performance.now() - this.lastTickAt) / 1000 * Math.max(0.01, this.tps));
+      const tod = ((this.tickF % 4) + (f.speed > 0 ? sub : 0)) / 4; // 0..1 across the day
+      const darkness = Math.max(0, Math.cos((tod - 0.08) * Math.PI * 2) * -1); // dark around tod≈0.83
+      const amp = f.speed <= 2 ? 0.5 : f.speed <= 8 ? 0.28 : 0.12;
+      const nightA = Math.min(0.55, darkness * amp + (this.season === 3 ? 0.05 : 0));
+      this.night.setFillStyle(0x0a1440, nightA);
+      this.drawLights(nightA);
+      const dry = f.weather.rain < 0.6 && this.season !== 3;
+      this.tint.setFillStyle(0xffb050, dry ? 0.08 : 0);
+      this.updateWeather(time, f);
+    }
+  }
+
+  drawLights(nightA: number) {
+    const g = this.glow; g.clear();
+    if (nightA < 0.12) return;
+    for (const [i, s] of this.fires) {
+      void i;
+      const flick = 0.9 + Math.sin(performance.now() / 90 + s.x) * 0.1;
+      g.fillStyle(0xffa040, 0.10 * nightA * 2 * flick); g.fillCircle(s.x, s.y, TILE * 2.6);
+      g.fillStyle(0xffc060, 0.16 * nightA * 2 * flick); g.fillCircle(s.x, s.y, TILE * 1.3);
+    }
+    if (this.ov) {
+      const r = this.visibleRect();
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (this.ov[y * this.W + x] === 31) {
+        g.fillStyle(0xffd080, 0.10 * nightA * 2); g.fillCircle((x + 0.5) * TILE, (y + 0.7) * TILE, TILE * 0.9);
+      }
+    }
+  }
+
+  updateWeather(time: number, f: any) {
+    const cam = this.cameras.main;
+    const c = cam.getWorldPoint(cam.width / 2, cam.height / 2);
+    const ci = Math.max(0, Math.min(this.W * this.H - 1, Math.floor(c.y / TILE) * this.W + Math.floor(c.x / TILE)));
+    const temp = this.worldMsg.temperature[ci] + seasonalOffset(f.dayOfYear) + (f.weather.temp || 0);
+    const wet = f.weather.rain > 1.1;
+    const mode = temp < 0 && (this.season === 3 || temp < -3) ? 'snow' : wet && (Math.floor(f.day / 3) % 3 !== 0) ? 'rain' : 'none';
+    const n = mode === 'none' ? 0 : mode === 'snow' ? 70 : Math.round(30 + (f.weather.rain - 1.1) * 120);
+    this.weatherDrops.forEach((d, idx) => {
+      if (idx >= n) { d.setVisible(false); return; }
+      d.setVisible(true);
+      const speed = mode === 'snow' ? 0.03 : 0.5;
+      const seed = idx * 9301;
+      const yy = ((time * speed + seed * 7) % (cam.height + 20)) - 10;
+      const xx = ((seed * 13 + (mode === 'snow' ? Math.sin(time / 600 + idx) * 12 : -time * 0.08)) % cam.width + cam.width) % cam.width;
+      d.setPosition(xx, yy);
+      if (mode === 'snow') { d.setSize(2, 2); d.setFillStyle(0xffffff, 0.85); } else { d.setSize(1, 4); d.setFillStyle(0xbfd8ff, 0.6); }
+    });
+  }
+
+  setupInput() {
+    const cam = this.cameras.main;
+    this.input.addPointer(1);
+    this.input.on('wheel', (_p: any, _o: any, _dx: number, dy: number) => {
+      this.targetZoom = Phaser.Math.Clamp(this.targetZoom * (dy > 0 ? 0.85 : 1.18), 0.35, 8);
+    });
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      const p1 = this.input.pointer1, p2 = this.input.pointer2;
+      if (p1.isDown && p2.isDown) { this.drag.pinch = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y); this.drag.pinchZoom = this.targetZoom; this.drag.moved = true; return; }
+      this.drag = { ...this.drag, down: true, moved: false, x: p.x, y: p.y, sx: p.x, sy: p.y };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const p1 = this.input.pointer1, p2 = this.input.pointer2;
+      if (p1.isDown && p2.isDown && this.drag.pinch > 0) {
+        const d = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
+        this.targetZoom = Phaser.Math.Clamp(this.drag.pinchZoom * d / this.drag.pinch, 0.35, 8); cam.setZoom(this.targetZoom);
+        return;
+      }
+      if (!this.drag.down || !p.isDown) return;
+      const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
+      if (Math.abs(p.x - this.drag.sx) + Math.abs(p.y - this.drag.sy) > 6) this.drag.moved = true;
+      if (this.drag.moved) { cam.scrollX -= dx / cam.zoom; cam.scrollY -= dy / cam.zoom; (this.bridge as any).stopFollow?.(); }
+      this.drag.x = p.x; this.drag.y = p.y;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) this.drag.pinch = 0;
+      if (this.drag.down && !this.drag.moved) {
+        const wp = cam.getWorldPoint(p.x, p.y);
+        this.bridge.onPick(wp.x / TILE, wp.y / TILE, p.x, p.y);
+      }
+      this.drag.down = false;
+    });
+  }
+
+  zoomBy(f: number) { this.targetZoom = Phaser.Math.Clamp(this.targetZoom * f, 0.35, 8); }
+}
+
+function seasonalOffset(d: number) { return -Math.cos(((d - 315) / 360) * 2 * Math.PI) * 11; }
+function ramp(t: number): [number, number, number] { // brown → green
+  return [Math.round(150 - 120 * t), Math.round(90 + 130 * t), Math.round(40 + 20 * t)];
+}
+function heat(t: number): [number, number, number] { // blue → red
+  return [Math.round(40 + 215 * t), Math.round(90 + 80 * Math.sin(t * Math.PI)), Math.round(230 - 200 * t)];
+}
+
+export function createGame(parent: HTMLElement, bridge: Bridge, world: any): Promise<WorldScene> {
+  return new Promise(resolve => {
+    const game = new Phaser.Game({
+      type: Phaser.AUTO, parent, backgroundColor: '#1d3f6e', pixelArt: true, antialias: false,
+      scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
+      input: { activePointers: 3 }, banner: false, fps: { target: 60 },
+    });
+    game.scene.add('world', WorldScene, true, { bridge, world, onReady: resolve });
+    (window as any).__game = game;
+  });
+}

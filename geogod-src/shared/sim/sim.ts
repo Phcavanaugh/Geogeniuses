@@ -1,0 +1,1196 @@
+// GeoGod core simulation. Deterministic: same seed + same commands => same history.
+// Runs headless (tests, harness, server) or inside a Web Worker for the browser.
+import { Rng, makeStreams, StreamName } from '../rng';
+import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
+import { T, TERRAIN } from '../world/terrain';
+import { lineClear, findPath } from '../world/path';
+import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
+import simCfg from '../config/sim.json';
+import buildingCfg from '../config/buildings.json';
+import { makeName, makePlaceName } from './names';
+import {
+  Act, Job, Person, DeadRecord, Building, Settlement, Civ, SimEvent, YearStat, Ledger, CivSetup, TraitStat, NSKILL, LifeEvent,
+} from './types';
+
+export type SimCfg = typeof simCfg;
+export const BUILDINGS: Record<string, any> = Object.fromEntries((buildingCfg as any).buildings.map((b: any) => [b.key, b]));
+
+// trait indices (hot path)
+const tStr = TI.strength, tAgi = TI.agility, tSpd = TI.speed, tEnd = TI.endurance, tDex = TI.dexterity, tCon = TI.constitution,
+  tMaxH = TI.maxHealth, tHeal = TI.healingRate, tSize = TI.bodySize, tLong = TI.longevity, tDis = TI.diseaseResistance,
+  tInt = TI.intelligence, tLearn = TI.learning, tCre = TI.creativity, tCur = TI.curiosity, tMem = TI.memory, tAdapt = TI.adaptability,
+  tPlan = TI.planning, tAggr = TI.aggression, tCour = TI.courage, tCoop = TI.cooperation, tSoc = TI.sociability, tEmp = TI.empathy,
+  tLoy = TI.loyalty, tAmb = TI.ambition, tInd = TI.industriousness, tPat = TI.patience, tRisk = TI.riskTolerance, tPar = TI.parentalInstinct,
+  tDrive = TI.reproductiveDrive, tSpi = TI.spirituality, tFert = TI.fertility, tHung = TI.hungerRate, tApp = TI.appetite, tMet = TI.metabolism,
+  tEff = TI.foodEfficiency, tThirst = TI.thirstRate, tSleep = TI.sleepNeed, tMat = TI.maturation, tHeat = TI.heatTolerance,
+  tCold = TI.coldTolerance, tDrought = TI.droughtTolerance, tPoison = TI.poisonResistance, tNight = TI.nightVision;
+
+const CH = 8; // chunk size for resource indexing
+
+export interface SimOptions {
+  seed: string; size: number; civs: CivSetup[];
+  cfg?: SimCfg;
+}
+
+export class Sim {
+  cfg: SimCfg;
+  world!: World;
+  seed: string;
+  rng!: Record<StreamName, Rng>;
+  tick = 0;
+  nextId = 1;
+  people: Person[] = [];
+  byId = new Map<number, Person>();
+  dead = new Map<number, DeadRecord>();
+  buildings: Building[] = [];
+  settlements: Settlement[] = [];
+  civs: Civ[] = [];
+  events: SimEvent[] = [];
+  years: YearStat[] = [];
+  ledger: Ledger = { foodHarvested: 0, foodEaten: 0, foodSpoiled: 0, foodLost: 0, foodBirth: 0, woodChopped: 0, woodUsed: 0, woodLost: 0 };
+  weather = { year: -1, rain: 1, temp: 0 };
+  dirty = new Set<number>();
+  // per-year counters
+  yr = { births: 0, deaths: 0, causes: {} as Record<string, number>, deathAges: [] as number[] };
+  yrByCiv: Record<number, { births: number; deaths: number; causes: Record<string, number>; ages: number[] }> = {};
+  milestones: Record<string, boolean> = {};
+  records = { oldest: 0 };
+  // chunk index
+  cw = 0; chFood!: Float32Array; chFoodBest!: Int32Array; chWood!: Float32Array; chWoodBest!: Int32Array;
+  claim!: Int32Array;   // tile -> tick until which a worker has claimed it (spreads foragers out)
+  shoreOf!: Int32Array; // for water tiles: an adjacent walkable tile (where to stand to fish), else -1
+  perf = { ticks: 0, ms: 0 };
+  /** Health damage by source this year (balancing diagnostics). */
+  dmg: Record<string, number> = {};
+  hurt(p: Person, amt: number, src: string) { p.health -= amt; this.dmg[src] = (this.dmg[src] || 0) + amt; }
+
+  constructor(seed: string, cfg: SimCfg = simCfg) { this.cfg = cfg; this.seed = seed; }
+
+  static create(opts: SimOptions): Sim {
+    const s = new Sim(opts.seed, opts.cfg ?? simCfg);
+    s.world = generateWorld(opts.seed, opts.size);
+    s.rng = makeStreams(opts.seed);
+    s.initIndexes();
+    const used: number[] = [];
+    opts.civs.forEach((c, i) => s.foundCiv(c, i, used));
+    s.rebuildChunks();
+    s.rollWeather();
+    return s;
+  }
+
+  // ---------- helpers ----------
+  get day() { return Math.floor(this.tick / this.cfg.ticksPerDay); }
+  get year() { return Math.floor(this.day / this.cfg.daysPerYear); }
+  get dayOfYear() { return this.day % this.cfg.daysPerYear; }
+  ageYears(p: { born: number }) { return (this.tick - p.born) / (this.cfg.ticksPerDay * this.cfg.daysPerYear); }
+  tileOf(p: Person) { return Math.floor(p.y) * this.world.w + Math.floor(p.x); }
+  tx(i: number) { return i % this.world.w; }
+  ty(i: number) { return Math.floor(i / this.world.w); }
+  dist(a: number, b: number) { const dx = this.tx(a) - this.tx(b), dy = this.ty(a) - this.ty(b); return Math.sqrt(dx * dx + dy * dy); }
+  tr(p: Person, t: number) { return p.p[t] / 100; }
+  maturityYears(p: Person) { return this.cfg.aging.maturityBaseYears - (this.tr(p, tMat) - 0.5) * 2 * this.cfg.aging.maturitySpan; }
+  isAdult(p: Person) { return this.ageYears(p) >= this.maturityYears(p); }
+  isInfant(p: Person) { return this.ageYears(p) < this.cfg.aging.infantYears; }
+  canWork(p: Person) { return this.ageYears(p) >= Math.min(this.cfg.aging.workAgeYears, this.maturityYears(p)); }
+  effTemp(i: number) { return this.world.temperature[i] + seasonalOffset(this.dayOfYear) + this.weather.temp; }
+
+  dailyNeed(p: Person): number {
+    const n = this.cfg.needs;
+    let need = n.baseDailyFood * (0.55 + 0.9 * this.tr(p, tMet)) * (0.7 + 0.6 * this.tr(p, tSize)) * (0.85 + 0.3 * this.tr(p, tStr))
+      * (0.96 + 0.08 * this.tr(p, tAgi)) * (0.96 + 0.08 * this.tr(p, tSpd)) * (0.97 + 0.06 * this.tr(p, tInt)) * (0.97 + 0.06 * this.tr(p, tMaxH));
+    const age = this.ageYears(p), mat = this.maturityYears(p);
+    if (age < mat) need *= n.childFoodFraction + (1 - n.childFoodFraction) * (age / mat);
+    return need;
+  }
+  maxReserve(p: Person) { return this.cfg.needs.reserveDays * this.dailyNeed(p); }
+  workMul(p: Person) {
+    return (0.85 + 0.3 * this.tr(p, tMet)) * (1.04 - 0.08 * this.tr(p, tEff)) * (0.5 + 0.5 * Math.min(1, p.health / 60)) * (p.reserve > 0 ? 1 : 0.6);
+  }
+
+  logEvent(civ: number, kind: string, text: string, important: boolean, who?: number) {
+    this.events.push({ t: this.tick, civ, kind, text, important, who });
+    if (this.events.length > 4000) this.events.splice(0, this.events.length - 3000);
+  }
+  lifeEvent(p: Person, k: string, o?: number) {
+    p.life.push({ t: this.tick, k, o });
+    if (p.life.length > 24) p.life.splice(1, 1); // keep birth record
+  }
+
+  // ---------- setup ----------
+  initIndexes() {
+    const w = this.world, n = w.w * w.h;
+    this.cw = Math.ceil(w.w / CH);
+    const nc = this.cw * this.cw;
+    this.chFood = new Float32Array(nc); this.chFoodBest = new Int32Array(nc);
+    this.chWood = new Float32Array(nc); this.chWoodBest = new Int32Array(nc);
+    this.shoreOf = new Int32Array(n).fill(-1);
+    this.claim = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!TERRAIN[w.terrain[i]].water || TERRAIN[w.terrain[i]].passable) continue;
+      for (const j of nbrs4(w.w, i % w.w, (i / w.w) | 0)) if (isWalkable(w, j)) { this.shoreOf[i] = j; break; }
+    }
+  }
+
+  standFor(i: number) { return isWalkable(this.world, i) ? i : this.shoreOf[i]; }
+
+  rebuildChunks() {
+    const w = this.world, cw = this.cw;
+    this.chFood.fill(0); this.chWood.fill(0); this.chFoodBest.fill(-1); this.chWoodBest.fill(-1);
+    const bestF = new Float32Array(cw * cw), bestW = new Float32Array(cw * cw);
+    for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
+      const i = y * w.w + x;
+      const c = ((y / CH) | 0) * cw + ((x / CH) | 0);
+      if (w.building[i] >= 0) continue;
+      const f = w.food[i];
+      if (f > 0.3 && this.standFor(i) >= 0) { this.chFood[c] += f; if (f > bestF[c]) { bestF[c] = f; this.chFoodBest[c] = i; } }
+      const wd = w.wood[i];
+      if (wd > 1) { this.chWood[c] += wd; if (wd > bestW[c]) { bestW[c] = wd; this.chWoodBest[c] = i; } }
+    }
+  }
+
+  pickStart(used: number[]): number {
+    const w = this.world, n = w.w * w.h, r = this.rng.world;
+    let best = -1, bestScore = -1;
+    for (let k = 0; k < 4000; k++) {
+      const i = r.int(n);
+      if (!isWalkable(w, i) || w.terrain[i] === T.River || w.terrain[i] === T.Mountain || w.terrain[i] === T.Volcanic || w.terrain[i] === T.Beach) continue;
+      if (w.drinkDist[i] > 3) continue;
+      const x = i % w.w, y = (i / w.w) | 0;
+      if (x < 8 || y < 8 || x > w.w - 9 || y > w.h - 9) continue;
+      if (used.some(u => this.dist(u, i) < w.w / 4)) continue;
+      let food = 0, wood = 0, land = 0;
+      for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) {
+        const j = (y + dy) * w.w + (x + dx);
+        if (j < 0 || j >= n) continue;
+        food += w.food[j]; wood += Math.min(w.wood[j], 20); if (isWalkable(w, j) && w.landmass[j] === w.landmass[i]) land++;
+      }
+      const s = food + wood * 0.2 + land * 0.5 + agriSuitability(w, i) * 0.3;
+      if (s > bestScore) { bestScore = s; best = i; }
+    }
+    if (best < 0) for (let i = 0; i < n; i++) if (isWalkable(w, i)) { best = i; break; }
+    return best;
+  }
+
+  foundCiv(setup: CivSetup, civId: number, used: number[]) {
+    const start = this.pickStart(used); used.push(start);
+    const civ: Civ = { id: civId, name: setup.name, color: setup.color, flag: setup.flag, spec: setup.spec, founded: this.tick,
+      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [] };
+    this.civs.push(civ);
+    const st = this.newSettlement(civId, start);
+    const ageTicks = this.cfg.ticksPerDay * this.cfg.daysPerYear;
+    for (let k = 0; k < setup.founders; k++) {
+      const { genome, pheno } = founderGenome(setup.spec, this.rng.genetics);
+      const sex = (k % 2) as 0 | 1;
+      const age = this.rng.genetics.range(this.cfg.foundingAgeMin, this.cfg.foundingAgeMax);
+      const p = this.newPerson(genome, pheno, sex, -Math.round(age * ageTicks), civId, st.id, -1, -1, 0, start);
+      p.reserve = this.maxReserve(p) * 0.8;
+      this.lifeEvent(p, 'founder');
+    }
+    civ.founderStats = this.traitStats(this.people.filter(p => p.civ === civId));
+    this.logEvent(civId, 'founding', `${setup.name} founded ${st.name} with ${setup.founders} settlers.`, true);
+    this.updateOwnership(st);
+  }
+
+  newSettlement(civ: number, center: number): Settlement {
+    const st: Settlement = { id: this.settlements.length, civ, name: makePlaceName(this.rng.names), center, founded: this.tick,
+      store: { food: 0, wood: 0, stone: 0 }, buildings: [], members: [], radius: 7 };
+    this.settlements.push(st);
+    const fire = this.placeBuilding('campfire', center, civ, st.id);
+    fire.complete = true;
+    return st;
+  }
+
+  newPerson(genome: Float32Array, pheno: Uint8Array, sex: 0 | 1, born: number, civ: number, settlement: number,
+    mother: number, father: number, generation: number, tile: number): Person {
+    const w = this.world;
+    const maxH = this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100);
+    const p: Person = {
+      id: this.nextId++, name: makeName(this.rng.names), sex, born, civ, settlement, mother, father, children: [], partner: -1,
+      genome, p: pheno, skills: new Float32Array(NSKILL), job: Job.None, home: -1,
+      health: maxH, maxHealth: maxH, reserve: 0, hydration: 1, energy: 1, happiness: 0.6, urge: 0, social: 0.5,
+      invFood: 0, invWood: 0, x: (tile % w.w) + 0.3 + this.rng.behavior.next() * 0.4, y: ((tile / w.w) | 0) + 0.3 + this.rng.behavior.next() * 0.4,
+      act: Act.Idle, actTicks: 0, target: -1, stand: -1, stuck: 0, workSite: -1, sick: 0, expecting: 0, expectingWith: -1, lastBirth: -99999,
+      fed: 1, friends: [], life: [], generation, carer: this.tick, path: [], pathFor: -1,
+    };
+    this.people.push(p); this.byId.set(p.id, p);
+    return p;
+  }
+
+  placeBuilding(type: string, tile: number, civ: number, settlement: number): Building {
+    const b: Building = { id: this.buildings.length, type, tile, civ, settlement, progress: 0, complete: false, delivered: {}, residents: [] };
+    if (type === 'farm') { b.stage = 0; b.growth = 0; }
+    this.buildings.push(b);
+    this.world.building[tile] = b.id;
+    this.settlements[settlement].buildings.push(b.id);
+    this.dirty.add(tile);
+    return b;
+  }
+
+  updateOwnership(st: Settlement) {
+    const w = this.world, cx = this.tx(st.center), cy = this.ty(st.center), r = st.radius;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy > r * r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
+      const i = y * w.w + x;
+      if (w.owner[i] < 0) { w.owner[i] = st.civ; this.dirty.add(i); }
+    }
+  }
+
+  // ---------- weather (independent stream per year, never affected by player actions) ----------
+  rollWeather() {
+    const y = this.year;
+    if (this.weather.year === y) return;
+    const r = new Rng(this.seed, 'weather:' + y);
+    this.weather = { year: y, rain: Math.max(0.3, Math.min(1.6, r.normal(1, this.cfg.weather.rainSd))), temp: r.normal(0, this.cfg.weather.tempSd) };
+    if (y > 0) {
+      if (this.weather.rain < 0.6) for (const c of this.civs) if (c.alive) this.logEvent(c.id, 'drought', `A dry year begins (rainfall ${Math.round(this.weather.rain * 100)}% of normal).`, true);
+      if (this.weather.temp < -2.5) for (const c of this.civs) if (c.alive) this.logEvent(c.id, 'cold', 'A bitterly cold year sets in.', true);
+    }
+  }
+
+  // ---------- main loop ----------
+  step(ticks = 1) {
+    const t0 = Date.now();
+    for (let k = 0; k < ticks; k++) {
+      if (this.tick % this.cfg.ticksPerDay === 0) this.daily();
+      for (let i = 0; i < this.people.length; i++) {
+        const p = this.people[i];
+        if (p.health > 0) this.tickPerson(p);
+      }
+      this.tick++;
+    }
+    this.perf.ticks += ticks; this.perf.ms += Date.now() - t0;
+  }
+
+  daily() {
+    const d = this.day;
+    if (this.dayOfYear === 0) { if (d > 0) this.yearEnd(); this.rollWeather(); }
+    this.environmentDaily();
+    // remove the dead (stable order keeps determinism)
+    if (this.people.some(p => p.health <= 0)) this.people = this.people.filter(p => p.health > 0);
+    for (const st of this.settlements) st.members.length = 0;
+    for (const p of this.people) this.settlements[p.settlement]?.members.push(p.id);
+    for (const p of this.people) this.personDaily(p);
+    if (this.people.some(p => p.health <= 0)) this.people = this.people.filter(p => p.health > 0);
+    for (const st of this.settlements) this.settlementDaily(st);
+    if (d % 3 === 0) this.rebuildChunks();
+    this.checkCivs();
+  }
+
+  environmentDaily() {
+    const w = this.world, n = w.w * w.h, so = seasonalOffset(this.dayOfYear) + this.weather.temp, rain = this.weather.rain;
+    const fc = this.cfg.food;
+    for (let i = 0; i < n; i++) {
+      const def = TERRAIN[w.terrain[i]];
+      const temp = w.temperature[i] + so;
+      if (def.forageMax > 0 && w.building[i] < 0) {
+        if (temp < 3 && !def.water) w.food[i] *= 1 - fc.winterTileDecayPerDay;
+        else {
+          const g = def.forageRegrow * (def.water ? 1 : rain) * Math.min(1, (temp - 3) / 10) * (temp > 38 ? 0.5 : 1);
+          if (g > 0) w.food[i] += g * (def.forageMax - w.food[i]);
+        }
+      }
+      if (def.woodMax > 0 && w.wood[i] < def.woodMax && w.building[i] < 0 && temp > 3) {
+        const before = w.wood[i] > def.woodMax * 0.5;
+        w.wood[i] = Math.min(def.woodMax, w.wood[i] + this.cfg.wood.regrowPerDay * def.woodMax * 20 * (0.05 + w.wood[i] / def.woodMax));
+        if (before !== w.wood[i] > def.woodMax * 0.5) this.dirty.add(i);
+      }
+      if (!def.water) {
+        const snowy = w.snow[i] > 50;
+        if (temp < -1) w.snow[i] = Math.min(100, w.snow[i] + 8); else if (w.snow[i] > 0) w.snow[i] = Math.max(0, w.snow[i] - 10);
+        if (snowy !== w.snow[i] > 50) this.dirty.add(i);
+        const base = def.fertility;
+        if (w.fertility[i] < base && w.building[i] < 0) w.fertility[i] += this.cfg.farm.fertilityRecoverPerDay;
+      }
+    }
+    // farm growth
+    for (const b of this.buildings) {
+      if (b.type !== 'farm' || !b.complete) continue;
+      const temp = w.temperature[b.tile] + so;
+      if (b.stage === 1) {
+        if (temp >= 6) b.growth! += Math.min(1.2, 0.4 + rain * 0.6) * Math.min(1, (temp - 4) / 10);
+        else if (temp < -2) { b.stage = 0; b.growth = 0; this.dirty.add(b.tile); }
+        if (b.growth! >= this.cfg.farm.growDays) { b.stage = 2; this.dirty.add(b.tile); }
+      } else if (b.stage === 2 && temp < -3) { b.stage = 0; b.growth = 0; this.dirty.add(b.tile); }
+      if (b.stage === 0 && w.fertility[b.tile] < 100) w.fertility[b.tile] += this.cfg.farm.fertilityRecoverPerDay * 2;
+    }
+    // stores spoil
+    for (const st of this.settlements) {
+      const sp = st.store.food * fc.spoilPerDay;
+      st.store.food -= sp; this.ledger.foodSpoiled += sp;
+    }
+  }
+
+  // ---------- per-person daily: aging, illness, exposure, mortality, reproduction ----------
+  personDaily(p: Person) {
+    const c = this.cfg, r = this.rng.behavior, age = this.ageYears(p);
+    if (p.health <= 0) return;
+    const st = this.settlements[p.settlement];
+    // nourishment rolling average
+    const frac = p.reserve / Math.max(0.01, this.maxReserve(p));
+    p.fed = p.fed * 0.9 + Math.min(1, frac * 1.6) * 0.1;
+    // births
+    if (p.expecting && this.tick >= p.expecting) this.giveBirth(p);
+    // exposure
+    const tile = this.tileOf(p);
+    const temp = this.effTemp(tile);
+    let shelter = 0;
+    if (p.home >= 0 && this.buildings[p.home]?.complete) shelter += c.exposure.hutShelter;
+    if (this.dist(tile, st.center) < 4) shelter += c.exposure.fireWarmth;
+    const adapt = (this.tr(p, tAdapt) - 0.5) * 4;
+    const lo = c.exposure.comfortLow - (this.tr(p, tCold) - 0.5) * 30 + (this.tr(p, tHeat) - 0.5) * 4 - (this.tr(p, tSize) - 0.5) * 6 - adapt - shelter;
+    const hi = c.exposure.comfortHigh + (this.tr(p, tHeat) - 0.5) * 30 - (this.tr(p, tCold) - 0.5) * 4 - (this.tr(p, tSize) - 0.5) * 6 + adapt + shelter * 0.3;
+    const off = temp < lo ? lo - temp : temp > hi ? temp - hi : 0;
+    if (off > 0) {
+      const vuln = (age < 5 || age > this.lifespan(p) - 5 ? 1.5 : 1) * (1.3 - 0.6 * this.tr(p, tCon));
+      this.hurt(p, off * c.exposure.healthPerDegreeDay * vuln, temp < lo ? 'cold' : 'heat');
+      if (p.health <= 0) return this.die(p, temp < lo ? 'cold' : 'heat');
+      p.happiness -= 0.01;
+    }
+    // illness
+    const dis = c.disease;
+    const care = this.childCare(p);
+    if (p.sick > 0) {
+      p.sick--;
+      this.hurt(p, dis.healthPerDay * (1.3 - 0.6 * this.tr(p, tCon)) * (age < 5 ? 1.4 : 1), 'illness');
+      if (p.sick > 0 && p.home >= 0) for (const oid of this.buildings[p.home].residents) {
+        const o = this.byId.get(oid);
+        if (o && o !== p && o.sick === 0 && r.chance(dis.contagion * (1.6 - 1.2 * this.tr(o, tDis)))) { o.sick = Math.round(r.range(dis.durationMin, dis.durationMax)); }
+      }
+      if (p.health <= 0) return this.die(p, 'illness');
+    } else {
+      const crowd = Math.max(1, st.members.length / dis.crowdRef);
+      const pr = dis.dailyBase * crowd * (1.5 - p.fed) * (1.6 - 1.2 * this.tr(p, tDis)) * care;
+      if (r.chance(pr)) { p.sick = Math.round(r.range(dis.durationMin, dis.durationMax) * (1.3 - 0.6 * this.tr(p, tHeal))); this.lifeEvent(p, 'sick'); }
+    }
+    // healing
+    if (p.reserve > 0 && p.hydration > 0.2 && p.health < p.maxHealth) {
+      p.health = Math.min(p.maxHealth, p.health + c.health.healPerDay * (0.3 + 1.4 * this.tr(p, tHeal)) * p.fed * (p.sick ? 0.4 : 1));
+    }
+    // accidents (only while away doing risky things)
+    if (p.act === Act.Forage || p.act === Act.Chop || p.act === Act.Explore || p.act === Act.Build || p.act === Act.Fight) {
+      const night = this.dayOfYear > 270 || this.dayOfYear < 30; // long winter nights
+      const terrainRisk = this.world.terrain[tile] === T.Mountain || this.world.terrain[tile] === T.Volcanic ? 3 : this.world.terrain[tile] === T.Swamp ? 1.6 : 1;
+      const pr = c.accidents.dailyBase * (0.4 + this.tr(p, tRisk) + this.tr(p, tCur) * 0.6 + this.tr(p, tCour) * 0.3) * (1.6 - this.tr(p, tAgi))
+        * (night ? 1.6 - this.tr(p, tNight) : 1) * terrainRisk * (1.4 - p.energy * 0.6) * (p.act === Act.Explore ? 4 : 1);
+      if (r.chance(pr)) {
+        this.hurt(p, r.range(c.accidents.injuryMin, c.accidents.injuryMax), 'accident');
+        this.lifeEvent(p, 'injured');
+        if (p.health <= 0) return this.die(p, 'accident');
+      }
+    }
+    // poison from foraging in risky biomes
+    if (p.act === Act.Forage && p.target >= 0) {
+      const pz = TERRAIN[this.world.terrain[p.target]].poison * (1.4 - 1.2 * this.tr(p, tPoison));
+      if (pz > 0 && r.chance(pz)) { this.hurt(p, 15, 'poison'); this.lifeEvent(p, 'poisoned'); if (p.health <= 0) return this.die(p, 'poison'); }
+    }
+    // quarrels: aggression, ambition, scarcity; patience and empathy calm things
+    if (this.isAdult(p) && st.members.length > 3) {
+      const scarcity = st.store.food < st.members.length ? 1.8 : 1;
+      const pr = c.conflict.dailyChanceAggressive * Math.pow(this.tr(p, tAggr) * 2, 2) * scarcity
+        * (1.3 - 0.6 * this.tr(p, tPat)) * (1.2 - 0.4 * this.tr(p, tEmp)) * (0.8 + 0.4 * this.tr(p, tAmb));
+      if (r.chance(pr)) {
+        const oid = st.members[r.int(st.members.length)];
+        const o = this.byId.get(oid);
+        if (o && o !== p && this.isAdult(o)) {
+          const myPow = this.tr(p, tStr) + this.tr(p, tSize) * 0.5 + this.tr(p, tAgi) * 0.5 + r.next();
+          const thPow = this.tr(o, tStr) + this.tr(o, tSize) * 0.5 + this.tr(o, tAgi) * 0.5 + r.next();
+          const loser = myPow >= thPow ? o : p;
+          this.hurt(loser, c.conflict.injury * r.range(0.5, 1.5), 'quarrel');
+          p.happiness -= 0.05; o.happiness -= 0.08;
+          this.lifeEvent(p, 'quarrel', o.id); this.lifeEvent(o, 'quarrel', p.id);
+          if (loser.health <= 0) { this.die(loser, 'quarrel'); if (loser === p) return; }
+        }
+      }
+    }
+    // aging mortality (Gompertz)
+    const L = this.lifespan(p);
+    const ann = c.aging.hazardAtLifespan * Math.exp(c.aging.gompertzB * (age - L));
+    const childRisk = age < 5 ? 0.012 * care * (1.4 - 0.8 * p.fed) : 0;
+    if (r.chance((ann + childRisk) / c.daysPerYear)) return this.die(p, age < 5 ? 'childhood illness' : 'old age');
+    // urge grows with drive, dampened by hunger
+    if (this.isAdult(p)) {
+      const rc = c.reproduction;
+      p.urge = Math.min(1, p.urge + (rc.urgeBasePerDay + rc.urgeDrivePerDay * this.tr(p, tDrive)) * (0.3 + 0.7 * p.fed));
+    }
+    // skills fade without memory
+    for (let s = 0; s < NSKILL; s++) p.skills[s] = Math.max(0, p.skills[s] - c.skills.decayPerDay * (1.4 - this.tr(p, tMem)));
+    // happiness drifts toward conditions
+    const target = 0.25 + 0.25 * p.fed + (p.home >= 0 ? 0.12 : 0) + (p.partner >= 0 ? 0.08 : 0) + 0.15 * p.social
+      + (p.sick ? -0.15 : 0) + 0.1 * (p.health / p.maxHealth) + 0.05 * this.tr(p, tSpi);
+    p.happiness += (Math.max(0, Math.min(1, target)) - p.happiness) * 0.05;
+    p.social = Math.max(0, p.social - 0.02 * (0.5 + this.tr(p, tSoc)));
+    if (age > this.records.oldest) this.records.oldest = age;
+  }
+
+  lifespan(p: Person) {
+    return this.cfg.aging.lifespanBase + this.cfg.aging.lifespanLongevitySpan * this.tr(p, tLong) - (this.tr(p, tMat) - 0.5) * 6
+      + (this.tr(p, tCon) - 0.5) * 4;
+  }
+
+  /** Multiplier on child risk: >1 if neglected, <1 with attentive parents. 1 for adults. */
+  childCare(p: Person): number {
+    if (this.isAdult(p)) return 1;
+    let best = 0;
+    for (const id of [p.mother, p.father]) { const q = this.byId.get(id); if (q && q.health > 0) best = Math.max(best, this.tr(q, tPar)); }
+    return best === 0 ? 1.8 : 1.5 - 0.9 * best;
+  }
+
+  die(p: Person, cause: string) {
+    if (p.health > 0) p.health = 0;
+    if ((p as any)._dead) return;
+    (p as any)._dead = true;
+    p.health = Math.min(p.health, 0);
+    const st = this.settlements[p.settlement];
+    this.ledger.foodLost += p.invFood; this.ledger.woodLost += p.invWood; p.invFood = 0; p.invWood = 0;
+    if (p.home >= 0) { const b = this.buildings[p.home]; b.residents = b.residents.filter(x => x !== p.id); }
+    const partner = this.byId.get(p.partner);
+    if (partner) { partner.partner = -1; this.lifeEvent(partner, 'widowed', p.id); }
+    this.lifeEvent(p, 'died:' + cause);
+    this.byId.delete(p.id);
+    const age = this.ageYears(p);
+    this.dead.set(p.id, { id: p.id, name: p.name, sex: p.sex, born: p.born, died: this.tick, cause, civ: p.civ, mother: p.mother, father: p.father,
+      children: p.children, p: p.p, generation: p.generation, life: p.life, genome: p.genome });
+    this.yr.deaths++; this.yr.causes[cause] = (this.yr.causes[cause] || 0) + 1; this.yr.deathAges.push(age);
+    const yc = this.civYr(p.civ); yc.deaths++; yc.causes[cause] = (yc.causes[cause] || 0) + 1; yc.ages.push(age);
+    this.civs[p.civ].deaths++;
+    if (age >= this.records.oldest - 0.01 && age > 70) this.logEvent(p.civ, 'oldest', `${p.name}, the oldest person alive, died aged ${Math.floor(age)}.`, true, p.id);
+    void st;
+  }
+  civYr(c: number) { return this.yrByCiv[c] ??= { births: 0, deaths: 0, causes: {}, ages: [] }; }
+
+  // ---------- reproduction ----------
+  ancestors(id: number, depth: number, out: Set<number>) {
+    if (depth === 0 || id < 0) return;
+    const q = this.byId.get(id) ?? this.dead.get(id);
+    if (!q) return;
+    for (const par of [q.mother, q.father]) if (par >= 0) { out.add(par); this.ancestors(par, depth - 1, out); }
+  }
+  related(a: Person, b: Person): boolean {
+    const d = this.cfg.reproduction.kinDepth;
+    const A = new Set<number>(), B = new Set<number>();
+    this.ancestors(a.id, d, A); this.ancestors(b.id, d, B);
+    if (A.has(b.id) || B.has(a.id)) return true;
+    for (const x of A) if (B.has(x)) return true;
+    return false;
+  }
+
+  fertileYears(p: Person) {
+    const rc = this.cfg.reproduction;
+    return p.sex === 0 ? rc.femaleFertileEndBase + rc.femaleFertileEndSpan * this.tr(p, tFert) : rc.maleFertileEnd;
+  }
+
+  tryConceive(a: Person, b: Person) {
+    const rc = this.cfg.reproduction, r = this.rng.genetics;
+    const f = a.sex === 0 ? a : b, m = a.sex === 0 ? b : a;
+    if (f.sex !== 0 || m.sex !== 1 || f.expecting) return;
+    const fa = this.ageYears(f), ma = this.ageYears(m);
+    if (fa > this.fertileYears(f) || ma > this.fertileYears(m)) return;
+    const spacing = rc.minSpacingDays + rc.spacingFertilityDays * (1 - this.tr(f, tFert));
+    if (this.tick - f.lastBirth < spacing * this.cfg.ticksPerDay) return;
+    const fert = (0.15 + 0.85 * Math.pow(this.tr(f, tFert), 1.2)) * (0.5 + 0.5 * this.tr(m, tFert));
+    const ageF = Math.max(0, 1 - Math.pow(Math.max(0, fa - 18) / (this.fertileYears(f) - 18), 3));
+    const health = Math.min(f.health / f.maxHealth, 1) * (f.sick ? 0.4 : 1);
+    const nourish = Math.pow(Math.min(1, f.fed / 0.8), 2);
+    const housing = f.home >= 0 ? 1 : 0.6;
+    let deps = 0;
+    for (const cid of f.children) { const ch = this.byId.get(cid); if (ch && this.isInfant(ch)) deps++; }
+    const depF = Math.max(0.2, 1 - rc.dependentPenalty * deps * (1.2 - 0.6 * this.tr(f, tDrive)));
+    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF;
+    if (r.chance(pr)) {
+      f.expecting = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
+      f.expectingWith = m.id;
+      this.lifeEvent(f, 'expecting', m.id); this.lifeEvent(m, 'expecting', f.id);
+    }
+  }
+
+  giveBirth(mother: Person) {
+    const father = this.byId.get(mother.expectingWith) ?? this.dead.get(mother.expectingWith) as any;
+    mother.expecting = 0;
+    if (!father) return;
+    const r = this.rng.genetics;
+    const pg: Float32Array | undefined = father.genome; // dead records keep their genome for ~a year
+    if (!pg) return;
+    const genome = inheritGenome(mother.genome, pg, mother.p, father.p, r);
+    const pheno = expressPhenotype(genome, r);
+    const child = this.newPerson(genome, pheno, r.chance(0.5) ? 0 : 1, this.tick, mother.civ, mother.settlement, mother.id, father.id,
+      Math.max(mother.generation, father.generation) + 1, this.tileOf(mother));
+    child.reserve = this.maxReserve(child) * 0.5;
+    child.home = mother.home;
+    if (child.home >= 0) this.buildings[child.home].residents.push(child.id);
+    mother.children.push(child.id); father.children.push(child.id);
+    mother.lastBirth = this.tick;
+    mother.reserve = Math.max(0, mother.reserve - this.cfg.reproduction.birthFoodCost);
+    this.lifeEvent(child, 'born'); this.lifeEvent(mother, 'child', child.id); if (father.life) this.lifeEvent(father, 'child', child.id);
+    this.yr.births++; this.civYr(child.civ).births++; this.civs[child.civ].births++;
+    if (!this.milestones['birth' + child.civ]) { this.milestones['birth' + child.civ] = true; this.logEvent(child.civ, 'firstbirth', `The first child of ${this.civs[child.civ].name}, ${child.name}, is born.`, true, child.id); }
+    // notable outlier
+    for (let t = 0; t < NT; t++) {
+      const mid = (mother.p[t] + father.p[t]) / 2;
+      if (Math.abs(pheno[t] - mid) > 25) { this.logEvent(child.civ, 'mutation', `${child.name} is born with remarkable ${traitName(t)} (${pheno[t]}), far from both parents.`, true, child.id); break; }
+    }
+  }
+
+  // ---------- settlement planning ----------
+  settlementDaily(st: Settlement) {
+    const c = this.cfg.settlement, d = this.day;
+    if (st.members.length === 0) return;
+    const members = st.members.map(id => this.byId.get(id)!).filter(Boolean);
+    // homes
+    this.assignHomes(st, members);
+    st.radius = Math.min(c.maxRadius + 6, 6 + Math.floor(Math.sqrt(members.length)));
+    if ((d + st.id) % c.planEveryDays === 0) { this.planBuildings(st, members); this.updateOwnership(st); }
+    if ((d + st.id) % c.jobsEveryDays === 0) this.assignJobs(st, members);
+    // population milestones
+    const pop = this.people.filter(p => p.civ === st.civ).length;
+    for (const m of [50, 100, 200, 500, 1000, 2000]) {
+      const key = `pop${st.civ}_${m}`;
+      if (pop >= m && !this.milestones[key]) { this.milestones[key] = true; this.logEvent(st.civ, 'milestone', `${this.civs[st.civ].name} reaches a population of ${m}.`, true); }
+    }
+    // famine detection
+    const fed = members.reduce((a, p) => a + p.fed, 0) / members.length;
+    const fk = 'famine' + st.id;
+    if (fed < 0.45 && !this.milestones[fk]) { this.milestones[fk] = true; this.logEvent(st.civ, 'famine', `Famine grips ${st.name}: food stores are empty and people are going hungry.`, true); }
+    if (fed > 0.7 && this.milestones[fk]) { this.milestones[fk] = false; this.logEvent(st.civ, 'famine_end', `The famine in ${st.name} eases.`, true); }
+  }
+
+  housingOf(b: Building) { return b.complete ? (BUILDINGS[b.type].housing || 0) : 0; }
+
+  assignHomes(st: Settlement, members: Person[]) {
+    const huts = st.buildings.map(id => this.buildings[id]).filter(b => b.complete && this.housingOf(b) > 0);
+    for (const p of members) {
+      // children live with a parent
+      if (!this.isAdult(p)) {
+        const mom = this.byId.get(p.mother) ?? this.byId.get(p.father);
+        if (mom && mom.home >= 0 && p.home !== mom.home) this.moveHome(p, mom.home);
+        continue;
+      }
+      if (p.home >= 0) {
+        // grown, unpartnered children leave an overcrowded family hut when there is room elsewhere
+        const h = this.buildings[p.home];
+        if (p.partner < 0 && h.residents.length > this.housingOf(h) && (h.residents.includes(p.mother) || h.residents.includes(p.father))) {
+          const free = huts.find(b => b.residents.length === 0);
+          if (free) this.moveHome(p, free.id);
+        }
+        continue;
+      }
+      const partner = this.byId.get(p.partner);
+      if (partner && partner.home >= 0 && this.buildings[partner.home].residents.length < this.housingOf(this.buildings[partner.home])) { this.moveHome(p, partner.home); continue; }
+      const free = huts.find(b => b.residents.length === 0) ?? huts.find(b => b.residents.length < this.housingOf(b) - 1);
+      if (free) this.moveHome(p, free.id);
+    }
+  }
+  moveHome(p: Person, b: number) {
+    if (p.home >= 0) { const old = this.buildings[p.home]; old.residents = old.residents.filter(x => x !== p.id); }
+    p.home = b; this.buildings[b].residents.push(p.id);
+  }
+
+  findSite(st: Settlement, kind: 'hut' | 'farm'): number {
+    const w = this.world, cx = this.tx(st.center), cy = this.ty(st.center), R = st.radius;
+    let best = -1, bestS = -Infinity;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const x = cx + dx, y = cy + dy;
+      if (x < 1 || y < 1 || x >= w.w - 1 || y >= w.h - 1) continue;
+      const i = y * w.w + x, t = w.terrain[i];
+      if (!isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || w.building[i] >= 0) continue;
+      if (w.landmass[i] !== w.landmass[st.center]) continue;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 1.5) continue;
+      let s: number;
+      if (kind === 'hut') {
+        // cluster near center, away from farms; keep a ring free for paths
+        let adjFarm = 0; for (const j of nbrs8(w.w, x, y)) if (w.building[j] >= 0 && this.buildings[w.building[j]].type === 'farm') adjFarm++;
+        s = -d * 2 - adjFarm * 3 - w.wood[i] * 0.05 + (((x + y) & 1) ? 0 : 0.5);
+      } else {
+        const suit = agriSuitability(w, i);
+        if (suit < 15 || w.wood[i] > 12) continue;
+        let adjHut = 0; for (const j of nbrs8(w.w, x, y)) if (w.building[j] >= 0 && this.buildings[w.building[j]].type === 'hut') adjHut++;
+        s = suit * 0.4 - d * 2.5 - adjHut * 4;
+      }
+      if (s > bestS) { bestS = s; best = i; }
+    }
+    return best;
+  }
+
+  planBuildings(st: Settlement, members: Person[]) {
+    const huts = st.buildings.map(id => this.buildings[id]).filter(b => b.type === 'hut');
+    const pending = huts.filter(b => !b.complete).length;
+    let homeless = members.filter(p => p.home < 0 && this.isAdult(p)).length;
+    const anyEmpty = huts.some(b => b.complete && b.residents.length === 0);
+    if (!anyEmpty) for (const b of huts) if (b.complete) homeless += Math.max(0, b.residents.length - this.housingOf(b) - 1);
+    if (homeless >= 2 && pending < 1 + Math.floor(homeless / 8)) {
+      const site = this.findSite(st, 'hut');
+      if (site >= 0) {
+        const b = this.placeBuilding('hut', site, st.civ, st.id);
+        if (!huts.length) this.logEvent(st.civ, 'firsthut', `${this.civs[st.civ].name} begins building its first hut in ${st.name}.`, true);
+        void b;
+      }
+    }
+    // clear the wood off a new building tile
+    // farms: farmers create plots themselves (see actFarm)
+  }
+
+  assignJobs(st: Settlement, members: Person[]) {
+    const adults = members.filter(p => this.canWork(p));
+    for (const p of members) if (!this.canWork(p)) p.job = Job.Child;
+    if (!adults.length) return;
+    const sites = st.buildings.map(id => this.buildings[id]).filter(b => !b.complete);
+    const woodNeed = sites.reduce((a, b) => a + Math.max(0, (BUILDINGS[b.type].cost.wood || 0) - (b.delivered.wood || 0)), 0);
+    const n = adults.length;
+    const builders = sites.length ? Math.max(1, Math.round(n * 0.12)) : 0;
+    const wood = (woodNeed > st.store.wood || st.store.wood < 10) ? Math.max(1, Math.round(n * 0.12)) : 0;
+    const farmers = members.length >= this.cfg.settlement.farmMinPopulation ? Math.round(n * 0.3) : 0;
+    const apt = {
+      [Job.Builder]: (p: Person) => this.tr(p, tStr) + this.tr(p, tDex) + this.tr(p, tInd) + p.skills[3] * 2,
+      [Job.Woodcutter]: (p: Person) => this.tr(p, tStr) * 1.5 + this.tr(p, tEnd) + p.skills[2] * 2,
+      [Job.Farmer]: (p: Person) => this.tr(p, tPat) + this.tr(p, tDex) + this.tr(p, tInt) * 0.5 + this.tr(p, tPlan) * 0.5 + p.skills[1] * 2,
+    } as Record<number, (p: Person) => number>;
+    const pool = new Set(adults);
+    const take = (job: Job, k: number) => {
+      const ranked = [...pool].sort((a, b) => apt[job](b) - apt[job](a) || a.id - b.id);
+      for (const p of ranked.slice(0, k)) { p.job = job; pool.delete(p); }
+    };
+    take(Job.Builder, builders); take(Job.Woodcutter, wood); take(Job.Farmer, farmers);
+    for (const p of pool) p.job = Job.Gatherer;
+  }
+
+  // ---------- per-tick behaviour ----------
+  tickPerson(p: Person) {
+    const n = this.cfg.needs;
+    const sleeping = p.act === Act.Sleep && p.stand < 0;
+    // metabolism
+    const need = this.dailyNeed(p) / this.cfg.ticksPerDay * (sleeping ? 0.75 : 1.05);
+    p.reserve -= need;
+    if (p.reserve < 0) {
+      p.reserve = 0;
+      this.hurt(p, n.starveHealthPerDay / this.cfg.ticksPerDay * (1.4 - 0.8 * this.tr(p, tCon)), 'starvation');
+      if (p.health <= 0) return this.die(p, 'starvation');
+    }
+    const heat = Math.max(0, this.effTemp(this.tileOf(p)) - 22) / 20;
+    p.hydration -= n.thirstPerDay / this.cfg.ticksPerDay * (0.6 + 0.8 * this.tr(p, tThirst)) * (1 + heat) * (1.2 - 0.4 * this.tr(p, tDrought));
+    if (this.world.drinkDist[this.tileOf(p)] === 0 && p.hydration < 0.8) p.hydration = 1; // drink in passing at any stream or lake
+    if (p.hydration < 0) {
+      p.hydration = 0;
+      this.hurt(p, n.dehydrateHealthPerDay / this.cfg.ticksPerDay * (1.3 - 0.6 * this.tr(p, tDrought)), 'thirst');
+      if (p.health <= 0) return this.die(p, 'thirst');
+    }
+    if (!sleeping) p.energy = Math.max(0, p.energy - n.energyPerAwakeTick * (0.6 + 0.8 * this.tr(p, tSleep)) * (1.3 - 0.6 * this.tr(p, tEnd))
+      * (p.act === Act.Forage || p.act === Act.Chop || p.act === Act.Build || p.act === Act.Farm ? 1 + 0.2 * this.tr(p, tInd) : 0.7));
+
+    // emergencies interrupt anything (a starving farmer stops farming)
+    if (p.act !== Act.Eat && p.act !== Act.Drink) {
+      const far = this.world.drinkDist[this.tileOf(p)] / 25;
+      if (p.hydration < 0.22 + far || (p.reserve <= 0 && p.act !== Act.Forage && p.act !== Act.CareChild)) p.actTicks = 0;
+    }
+    if (p.actTicks <= 0 || p.act === Act.Idle) {
+      // a finished gathering trip always brings its load home
+      if ((p.act === Act.Forage || p.act === Act.Chop) && (p.invFood > 1 || p.invWood > 1) && p.hydration > 0.2 && p.reserve > 0) this.start(p, Act.Deposit);
+      else this.decide(p);
+    }
+    this.perform(p);
+  }
+
+  /** Utility-based choice among actions. */
+  decide(p: Person) {
+    const r = this.rng.behavior, st = this.settlements[p.settlement];
+    const age = this.ageYears(p), adult = this.isAdult(p), worker = this.canWork(p);
+    const tod = this.tick % this.cfg.ticksPerDay; // 3 = night
+    const night = tod === 3;
+    const maxR = this.maxReserve(p), frac = p.reserve / maxR;
+    const seekAt = 0.25 + 0.5 * this.tr(p, tHung);
+    const noise = () => r.next() * this.cfg.decision.noise;
+    const options: [Act, number][] = [];
+    // drink
+    const waterFar = this.world.drinkDist[this.tileOf(p)] / 20;
+    if (p.hydration < 0.55 + waterFar) options.push([Act.Drink, (1.1 - p.hydration + waterFar) * 2]);
+    // eat
+    if (frac < seekAt) {
+      const urgency = 0.6 + (seekAt - frac) * 3 + (p.reserve <= 0 ? 1 : 0);
+      const fedByParent = this.isInfant(p) && [p.mother, p.father].some(id => { const q = this.byId.get(id); return !!q && this.dist(this.tileOf(q), this.tileOf(p)) < 4; });
+      if (p.invFood > 0.2 || (st.store.food > 0.5 && (!this.isInfant(p) || fedByParent))) options.push([Act.Eat, urgency]);
+      else if (worker || age > 5) options.push([Act.Forage, urgency]);
+    }
+    // sleep
+    const sleepy = 1 - p.energy;
+    options.push([Act.Sleep, night ? 0.6 + sleepy - this.tr(p, tNight) * 0.25 : sleepy * sleepy * 1.6]);
+    if (worker) {
+      const ind = 0.45 + 0.5 * this.tr(p, tInd) + 0.15 * this.tr(p, tAmb);
+      const foodDays = st.store.food / Math.max(1, st.members.length);
+      // planners stock up for winter: the store they aim for grows with planning aptitude
+      const winterSoon = this.dayOfYear > 120 && this.dayOfYear < 300;
+      const wantDays = 40 + 120 * this.tr(p, tPlan);
+      const planBoost = winterSoon && foodDays < wantDays ? 0.2 + this.tr(p, tPlan) * 0.5 : 0;
+      const shortage = foodDays < 5 ? 0.5 : foodDays < 15 ? 0.25 : 0;
+      const nightPen = night ? 0.6 - this.tr(p, tNight) * 0.4 : 0;
+      let job = p.job;
+      if (job === Job.Farmer && !this.farmWork(p, st, true)) job = Job.Gatherer;
+      if (job === Job.Builder && !this.buildWork(st)) job = Job.Woodcutter;
+      if (job === Job.Woodcutter && st.store.wood > 60) job = Job.Gatherer;
+      const workAct = job === Job.Farmer ? Act.Farm : job === Job.Builder ? Act.Build : job === Job.Woodcutter ? Act.Chop : Act.Forage;
+      // a full granary means less urgency to gather (industrious people keep at it anyway)
+      const glut = workAct === Act.Forage ? (foodDays > 240 ? 0.35 : foodDays > 140 ? 0.65 : 1) : 1;
+      options.push([workAct, ind * 0.7 * (glut + (1 - glut) * this.tr(p, tInd) * 0.6) + planBoost + (workAct === Act.Forage ? shortage : shortage * 0.3) - nightPen]);
+      if (workAct !== Act.Forage) options.push([Act.Forage, shortage + planBoost * 0.5 - nightPen]);
+      if (p.invFood > 0.5 || p.invWood > 0.5) options.push([Act.Deposit, 0.5 + Math.min(0.6, (p.invFood + p.invWood) / 12)]);
+      if (r.chance(0.1)) options.push([Act.Explore, this.tr(p, tCur) * 0.45 + this.tr(p, tRisk) * 0.1 - nightPen]);
+    } else {
+      options.push([Act.Play, 0.35]);
+    }
+    // family & social
+    if (adult) {
+      if (p.partner < 0 && p.urge > this.cfg.reproduction.urgeThreshold) options.push([Act.SeekPartner, p.urge * (0.3 + 0.7 * this.tr(p, tDrive)) + 0.1 * this.tr(p, tSoc)]);
+      if (p.partner >= 0 && p.urge > this.cfg.reproduction.urgeThreshold) options.push([Act.Family, p.urge * (0.35 + 0.75 * this.tr(p, tDrive))]);
+      const kid = this.needyChild(p);
+      if (kid) options.push([Act.CareChild, 0.5 + 1.1 * this.tr(p, tPar) + (1 - kid.reserve / Math.max(0.01, this.maxReserve(kid))) * 0.5]);
+      else if (this.tr(p, tEmp) > 0.55) {
+        const orphan = this.needyOrphan(p, st);
+        if (orphan) options.push([Act.CareChild, 0.2 + 0.9 * (this.tr(p, tEmp) - 0.4)]);
+      }
+      options.push([Act.Socialize, (0.1 + 0.4 * this.tr(p, tSoc)) * (1 - p.social) - (night ? 0.2 : 0)]);
+      options.push([Act.Pray, 0.25 * this.tr(p, tSpi) * (1.2 - p.happiness)]);
+    }
+    options.push([Act.Rest, 0.12 + (1 - this.tr(p, tInd)) * 0.15]);
+    let best = Act.Rest, bestS = -Infinity;
+    for (const [a, s] of options) { const v = s + noise(); if (v > bestS) { bestS = v; best = a; } }
+    this.start(p, best);
+  }
+
+  needyChild(p: Person): Person | null {
+    let best: Person | null = null, bf = 0.5;
+    for (const cid of p.children) {
+      const ch = this.byId.get(cid);
+      if (!ch || !this.isInfant(ch)) continue;
+      const f = ch.reserve / Math.max(0.01, this.maxReserve(ch));
+      if (f < bf) { bf = f; best = ch; }
+    }
+    return best;
+  }
+  needyOrphan(p: Person, st: Settlement): Person | null {
+    for (let k = 0; k < 3; k++) {
+      const id = st.members[this.rng.behavior.int(st.members.length)];
+      const ch = this.byId.get(id);
+      if (!ch || !this.isInfant(ch)) continue;
+      if (this.byId.has(ch.mother) || this.byId.has(ch.father)) continue;
+      if (ch.reserve / this.maxReserve(ch) < 0.4) return ch;
+    }
+    return null;
+  }
+
+  start(p: Person, a: Act) {
+    const st = this.settlements[p.settlement], w = this.world;
+    p.act = a; p.stuck = 0; p.stand = -1; p.target = -1; p.workSite = -1;
+    switch (a) {
+      case Act.Drink: { const d = w.drinkAt[this.tileOf(p)]; p.stand = d >= 0 ? d : st.center; p.actTicks = 6; break; }
+      case Act.Eat: p.stand = p.invFood > 0.2 ? -1 : st.center; p.actTicks = 6; break;
+      case Act.Sleep: { const bed = p.home >= 0 ? this.buildings[p.home].tile : st.center; p.stand = this.dist(bed, this.tileOf(p)) > 8 ? -1 : bed; } p.actTicks = 2 + Math.round(this.tr(p, tSleep) * 1.5); break;
+      case Act.Forage: {
+        const t = this.findResource(p, 'food');
+        if (t < 0) { p.act = Act.Wander; p.stand = this.randomNear(st.center, 12); p.actTicks = 3; break; }
+        p.target = t; p.stand = this.standFor(t); p.actTicks = 14; break;
+      }
+      case Act.Chop: {
+        const t = this.findResource(p, 'wood');
+        if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.target = t; p.stand = t; p.actTicks = 14; break;
+      }
+      case Act.Deposit: p.stand = st.center; p.actTicks = 10; break;
+      case Act.Build: {
+        const b = this.buildWork(st);
+        if (!b) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.workSite = b.id; p.stand = b.tile; p.actTicks = 10; break;
+      }
+      case Act.Farm: {
+        const b = this.farmWork(p, st, false);
+        if (!b) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.workSite = b.id; p.stand = b.tile; p.actTicks = 8; break;
+      }
+      case Act.CareChild: {
+        const kid = this.needyChild(p) ?? this.needyOrphan(p, st);
+        if (!kid) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.target = kid.id; p.stand = (p.invFood > 0.3) ? this.tileOf(kid) : st.center; p.actTicks = 8; break;
+      }
+      case Act.Family: p.stand = p.home >= 0 ? this.buildings[p.home].tile : st.center; p.actTicks = 4; break;
+      case Act.SeekPartner: p.stand = st.center; p.actTicks = 4; break;
+      case Act.Socialize: {
+        const fid = p.friends.length && this.rng.behavior.chance(0.6) ? p.friends[this.rng.behavior.int(p.friends.length)] : st.members[this.rng.behavior.int(st.members.length)];
+        const f = this.byId.get(fid);
+        p.target = f && f !== p ? f.id : -1; p.stand = f ? this.tileOf(f) : st.center; p.actTicks = 3; break;
+      }
+      case Act.Explore: p.stand = this.randomNear(this.tileOf(p), 18 + Math.round(this.tr(p, tCur) * 14)); p.actTicks = 6; break;
+      case Act.Play: p.stand = this.randomNear(p.home >= 0 ? this.buildings[p.home].tile : st.center, 4); p.actTicks = 2; break;
+      case Act.Pray: case Act.Rest: default: p.actTicks = 1; break;
+    }
+  }
+
+  randomNear(c: number, r: number): number {
+    const w = this.world, rng = this.rng.behavior;
+    for (let k = 0; k < 10; k++) {
+      const x = this.tx(c) + rng.int(2 * r + 1) - r, y = this.ty(c) + rng.int(2 * r + 1) - r;
+      if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
+      const i = y * w.w + x;
+      if (isWalkable(w, i) && w.landmass[i] === w.landmass[c]) return i;
+    }
+    return c;
+  }
+
+  findResource(p: Person, kind: 'food' | 'wood'): number {
+    const w = this.world, cw = this.cw, st = this.settlements[p.settlement];
+    const home = st.center;
+    const famine = kind === 'food' && st.store.food < st.members.length * 2 ? 1.5 : 1;
+    const range = famine * (kind === 'food' ? 3.5 : 3) * (0.7 + 0.6 * this.tr(p, tRisk) + 0.3 * this.tr(p, tCur) + 0.2 * this.tr(p, tCour));
+    const hx = this.tx(home) / CH, hy = this.ty(home) / CH;
+    const val = kind === 'food' ? this.chFood : this.chWood, bestOf = kind === 'food' ? this.chFoodBest : this.chWoodBest;
+    let best = -1, bs = 0;
+    const R = Math.ceil(range);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const cx = Math.floor(hx) + dx, cy = Math.floor(hy) + dy;
+      if (cx < 0 || cy < 0 || cx >= cw || cy >= cw) continue;
+      const c = cy * cw + cx, bi = bestOf[c];
+      if (bi < 0) continue;
+      const stand = this.standFor(bi);
+      if (stand < 0 || w.landmass[stand] !== w.landmass[home]) continue;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > range) continue;
+      const s = val[c] / (1 + d * 1.2) * (0.85 + this.rng.behavior.next() * 0.3);
+      if (s > bs) { bs = s; best = c; }
+    }
+    if (best < 0) return -1;
+    const t = this.bestInChunk(bestOf[best], kind);
+    if (t >= 0) this.claim[t] = this.tick + 10;
+    return t;
+  }
+
+  bestInChunk(i: number, kind: 'food' | 'wood'): number {
+    const w = this.world, cx = Math.floor(this.tx(i) / CH) * CH, cy = Math.floor(this.ty(i) / CH) * CH;
+    let best = -1, bv = kind === 'food' ? 0.3 : 1;
+    for (let y = cy; y < Math.min(w.h, cy + CH); y++) for (let x = cx; x < Math.min(w.w, cx + CH); x++) {
+      const j = y * w.w + x;
+      if (w.building[j] >= 0) continue;
+      const v = (kind === 'food' ? w.food[j] : w.wood[j]) * (this.claim[j] > this.tick ? 0.15 : 1);
+      if (v > bv && this.standFor(j) >= 0) { bv = v; best = j; }
+    }
+    return best;
+  }
+
+  buildWork(st: Settlement): Building | null {
+    for (const id of st.buildings) {
+      const b = this.buildings[id];
+      if (b.complete || b.type === 'farm') continue;
+      const need = BUILDINGS[b.type].cost.wood || 0;
+      if ((b.delivered.wood || 0) >= need || st.store.wood >= need - (b.delivered.wood || 0)) return b;
+    }
+    return null;
+  }
+
+  farmWork(p: Person, st: Settlement, check: boolean): Building | null {
+    const doy = this.dayOfYear;
+    const plots = st.buildings.map(id => this.buildings[id]).filter(b => b.type === 'farm');
+    // ripe first
+    for (const b of plots) if (b.complete && b.stage === 2) return b;
+    const sowSeason = (tile: number) => this.effTemp(tile) >= 7 && (doy < 200 || this.world.temperature[tile] > 20);
+    for (const b of plots) if (!b.complete) return b;
+    for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
+    // make a new plot if under target
+    const target = Math.min(120, Math.ceil(st.members.length / 2));
+    if (plots.length < target && sowSeason(st.center) && st.members.length >= this.cfg.settlement.farmMinPopulation) {
+      if (check) return {} as Building;
+      const site = this.findSite(st, 'farm');
+      if (site >= 0) {
+        const b = this.placeBuilding('farm', site, st.civ, st.id);
+        if (!this.milestones['farm' + st.civ]) { this.milestones['farm' + st.civ] = true; this.logEvent(st.civ, 'agriculture', `${p.name} plants the first farm of ${this.civs[st.civ].name}.`, true, p.id); }
+        return b;
+      }
+    }
+    return null;
+  }
+
+  /** Move toward p.stand along a cached path (A* only when the straight line is blocked). Returns true on arrival. */
+  moveToward(p: Person): boolean {
+    if (p.stand < 0) return true;
+    const w = this.world;
+    if (p.pathFor !== p.stand) {
+      const here = this.tileOf(p);
+      p.pathFor = p.stand;
+      if (here === p.stand || lineClear(w, here, p.stand)) p.path = [];
+      else {
+        const found = findPath(w, here, p.stand);
+        if (!found) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; } // unreachable
+        p.path = found;
+      }
+    }
+    const child = !this.canWork(p);
+    let budget = this.cfg.move.baseTilesPerTick * (0.6 + 0.8 * this.tr(p, tSpd)) * (child ? 0.7 : 1) * (p.energy < 0.1 ? 0.6 : 1);
+    for (let guard = 0; guard < 64 && budget > 0; guard++) {
+      const goal = p.path.length ? p.path[0] : p.stand;
+      const tx = this.tx(goal) + 0.5, ty = this.ty(goal) + 0.5;
+      const dx = tx - p.x, dy = ty - p.y, d = Math.sqrt(dx * dx + dy * dy);
+      const cost = Math.min(4, TERRAIN[w.terrain[this.tileOf(p)]].moveCost);
+      const reach = budget / cost;
+      if (d <= reach) {
+        p.x = tx; p.y = ty; budget -= d * cost;
+        if (p.path.length) p.path.shift(); else return true;
+      } else {
+        p.x += dx / d * reach; p.y += dy / d * reach; budget = 0;
+      }
+    }
+    return false;
+  }
+
+  perform(p: Person) {
+    const st = this.settlements[p.settlement], w = this.world, r = this.rng.behavior;
+    const arrived = this.moveToward(p);
+    p.actTicks--;
+    if (!arrived) return;
+    switch (p.act) {
+      case Act.Drink: p.hydration = 1; p.actTicks = 0; break;
+      case Act.Eat: this.eat(p, st); p.actTicks = 0; break;
+      case Act.Sleep: p.energy = Math.min(1, p.energy + this.cfg.needs.energyPerSleepTick); if (p.energy >= 1) p.actTicks = 0; break;
+      case Act.Forage: case Act.Chop: {
+        const kind = p.act === Act.Forage ? 'food' : 'wood';
+        const cap = this.cfg.food.carryBase + this.cfg.food.carryStrength * this.tr(p, tStr);
+        const skillI = kind === 'food' ? 0 : 2;
+        let tile = p.target;
+        const avail = kind === 'food' ? w.food[tile] : w.wood[tile];
+        if (avail < (kind === 'food' ? 0.2 : 0.5)) {
+          const nt = this.bestInChunk(tile, kind);
+          if (nt < 0) { p.actTicks = 0; p.act = Act.Deposit; this.start(p, Act.Deposit); return; }
+          p.target = nt; p.stand = this.standFor(nt); this.claim[nt] = this.tick + 10; return;
+        }
+        const rate = (kind === 'food' ? this.cfg.food.gatherPerTick : this.cfg.wood.chopPerTick)
+          * (0.55 + 0.45 * this.tr(p, tStr) + 0.2 * this.tr(p, tAgi) + 0.15 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[skillI]) * this.workMul(p);
+        const carried = kind === 'food' ? p.invFood : p.invWood;
+        const got = Math.min(avail, rate, cap - carried);
+        if (kind === 'food') { w.food[tile] -= got; p.invFood += got; this.ledger.foodHarvested += got; }
+        else {
+          const wasDense = w.wood[tile] > TERRAIN[w.terrain[tile]].woodMax * 0.5;
+          w.wood[tile] -= got; p.invWood += got; this.ledger.woodChopped += got;
+          if (wasDense !== w.wood[tile] > TERRAIN[w.terrain[tile]].woodMax * 0.5) this.dirty.add(tile);
+        }
+        const c = ((this.ty(tile) / CH) | 0) * this.cw + ((this.tx(tile) / CH) | 0);
+        if (kind === 'food') this.chFood[c] = Math.max(0, this.chFood[c] - got); else this.chWood[c] = Math.max(0, this.chWood[c] - got);
+        this.learn(p, skillI);
+        // eat in the field if hungry
+        if (kind === 'food' && p.reserve < this.maxReserve(p) * 0.3) this.eatFrom(p, 'inv', st);
+        if ((kind === 'food' ? p.invFood : p.invWood) >= cap - 0.05 || p.actTicks <= 0) this.start(p, Act.Deposit);
+        break;
+      }
+      case Act.Deposit:
+        st.store.food += p.invFood; st.store.wood += p.invWood; p.invFood = 0; p.invWood = 0; p.actTicks = 0;
+        if (p.reserve < this.maxReserve(p) * 0.6) this.eatFrom(p, 'store', st);
+        break;
+      case Act.Build: {
+        const b = this.buildings[p.workSite];
+        if (!b || b.complete) { p.actTicks = 0; break; }
+        const def = BUILDINGS[b.type];
+        const need = (def.cost.wood || 0) - (b.delivered.wood || 0);
+        if (need > 0) {
+          const take = Math.min(need, st.store.wood);
+          if (take <= 0) { p.actTicks = 0; break; }
+          st.store.wood -= take; b.delivered.wood = (b.delivered.wood || 0) + take; this.ledger.woodUsed += take;
+          if (take < need) { p.actTicks = 0; break; }
+        }
+        b.progress += (0.6 + 0.3 * this.tr(p, tStr) + 0.3 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[3]) * this.workMul(p);
+        this.learn(p, 3);
+        if (b.progress >= def.work) this.completeBuilding(b);
+        break;
+      }
+      case Act.Farm: {
+        const b = this.buildings[p.workSite];
+        if (!b) { p.actTicks = 0; break; }
+        const eff = (0.6 + 0.4 * this.tr(p, tDex) + 0.2 * this.tr(p, tStr)) * (0.7 + 0.6 * p.skills[1]) * this.workMul(p);
+        if (!b.complete) {
+          b.progress += eff; if (b.progress >= BUILDINGS.farm.work) this.completeBuilding(b);
+        } else if (b.stage === 0) {
+          b.stage = 1; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
+        } else if (b.stage === 2) {
+          const suit = agriSuitability(w, b.tile) / 100;
+          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff);
+          st.store.food += yieldF; this.ledger.foodHarvested += yieldF;
+          w.fertility[b.tile] = Math.max(5, w.fertility[b.tile] - this.cfg.farm.fertilityUse);
+          b.stage = 0; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
+        } else p.actTicks = 0;
+        this.learn(p, 1);
+        break;
+      }
+      case Act.CareChild: {
+        const kid = this.byId.get(p.target);
+        if (!kid) { p.actTicks = 0; break; }
+        // pick up food first if needed
+        if (p.invFood < 0.3) {
+          const take = Math.min(st.store.food, this.maxReserve(kid));
+          if (take <= 0.05) {
+            // share own reserve (parental sacrifice)
+            const give = Math.min(p.reserve * 0.3 * this.tr(p, tPar), this.maxReserve(kid) - kid.reserve);
+            p.reserve -= give; kid.reserve += give * 0.9; kid.carer = this.tick; p.actTicks = 0; break;
+          }
+          st.store.food -= take; p.invFood += take;
+          p.stand = this.tileOf(kid); p.actTicks = 6; return;
+        }
+        const want = (this.maxReserve(kid) - kid.reserve) / (0.6 + 0.8 * this.tr(kid, tEff));
+        const give = Math.min(p.invFood, want);
+        p.invFood -= give; kid.reserve += give * (0.6 + 0.8 * this.tr(kid, tEff)); this.ledger.foodEaten += give;
+        kid.carer = this.tick; p.actTicks = 0;
+        break;
+      }
+      case Act.SeekPartner: this.seekPartner(p, st); p.actTicks = 0; break;
+      case Act.Family: {
+        const partner = this.byId.get(p.partner);
+        if (partner && this.dist(this.tileOf(partner), this.tileOf(p)) <= 5) {
+          this.tryConceive(p, partner);
+          p.urge = 0; partner.urge = Math.max(0, partner.urge - 0.5);
+          p.happiness = Math.min(1, p.happiness + 0.03);
+          p.actTicks = 0;
+        } else if (partner && p.actTicks <= 1) {
+          // go find them
+          p.stand = this.tileOf(partner);
+        }
+        break;
+      }
+      case Act.Socialize: {
+        const f = this.byId.get(p.target);
+        p.social = Math.min(1, p.social + 0.35); p.happiness = Math.min(1, p.happiness + 0.01);
+        if (f) {
+          f.social = Math.min(1, f.social + 0.2);
+          if (!p.friends.includes(f.id) && r.chance(0.3 + 0.4 * this.tr(p, tSoc))) { p.friends.push(f.id); if (p.friends.length > 5) p.friends.shift(); }
+        }
+        p.actTicks = 0; break;
+      }
+      case Act.Pray: p.happiness = Math.min(1, p.happiness + 0.015 * (0.5 + this.tr(p, tSpi))); break;
+      case Act.Explore: case Act.Wander: case Act.Play:
+        if (p.act === Act.Play) { const s = r.int(NSKILL); p.skills[s] = Math.min(1, p.skills[s] + this.cfg.skills.gain * 0.4 * (0.4 + this.tr(p, tLearn))); p.social = Math.min(1, p.social + 0.1); }
+        p.actTicks = 0; break;
+      default: break;
+    }
+  }
+
+  learn(p: Person, s: number) {
+    const child = this.ageYears(p) < this.maturityYears(p) + 4;
+    p.skills[s] = Math.min(1, p.skills[s] + this.cfg.skills.gain * (0.3 + 0.8 * this.tr(p, tLearn)) * (0.6 + 0.6 * this.tr(p, tInt)) * (child ? 1.5 : 1) * (1 - p.skills[s]));
+  }
+
+  eat(p: Person, st: Settlement) {
+    if (p.invFood > 0.2) this.eatFrom(p, 'inv', st);
+    if (p.reserve < this.maxReserve(p) * 0.6) this.eatFrom(p, 'store', st);
+  }
+
+  eatFrom(p: Person, src: 'inv' | 'store', st: Settlement) {
+    const maxR = this.maxReserve(p);
+    const effic = 0.6 + 0.8 * this.tr(p, tEff);
+    const gap = Math.max(0, maxR - p.reserve);
+    let want = gap / effic * (0.55 + 0.9 * this.tr(p, tApp));
+    if (src === 'store') {
+      const share = st.store.food / Math.max(1, st.members.length);
+      if (share < 3) {
+        // shortage: cooperative people ration themselves; aggressive people grab
+        const ration = this.dailyNeed(p) * 2 / effic;
+        const coop = this.tr(p, tCoop) - this.tr(p, tAggr) * 0.5;
+        if (coop > 0) want = Math.min(want, ration * (1.2 - coop));
+      }
+    }
+    const avail = src === 'inv' ? p.invFood : st.store.food;
+    const take = Math.max(0, Math.min(avail, want));
+    if (src === 'inv') p.invFood -= take; else st.store.food -= take;
+    p.reserve = Math.min(maxR, p.reserve + take * effic); // overeating beyond the body's store is wasted
+    this.ledger.foodEaten += take;
+  }
+
+  seekPartner(p: Person, st: Settlement) {
+    const r = this.rng.behavior;
+    const tries = 6 + Math.round(this.tr(p, tSoc) * 10);
+    let best: Person | null = null, bs = -Infinity;
+    for (let k = 0; k < tries && st.members.length; k++) {
+      const o = this.byId.get(st.members[r.int(st.members.length)]);
+      if (!o || o === p || o.sex === p.sex || o.partner >= 0 || !this.isAdult(o)) continue;
+      if (Math.abs(this.ageYears(o) - this.ageYears(p)) > 15) continue;
+      if (this.related(p, o)) continue;
+      const s = o.urge + this.tr(o, tSoc) * 0.3 + (p.friends.includes(o.id) ? 0.5 : 0) + r.next() * 0.3;
+      if (s > bs) { bs = s; best = o; }
+    }
+    if (best && (best.urge > 0.25 || r.chance(0.3 + 0.4 * this.tr(best, tSoc)))) {
+      p.partner = best.id; best.partner = p.id;
+      this.lifeEvent(p, 'partner', best.id); this.lifeEvent(best, 'partner', p.id);
+      if (p.home >= 0 && best.home < 0) this.moveHome(best, p.home); else if (best.home >= 0 && p.home < 0) this.moveHome(p, best.home);
+    }
+  }
+
+  completeBuilding(b: Building) {
+    b.complete = true; this.dirty.add(b.tile);
+    const w = this.world;
+    if (b.type === 'hut') { this.ledger.woodLost += w.wood[b.tile]; w.wood[b.tile] = 0; }
+    w.food[b.tile] = 0;
+    if (b.type === 'hut') {
+      const n = this.buildings.filter(x => x.civ === b.civ && x.type === 'hut' && x.complete).length;
+      if (n === 1) this.logEvent(b.civ, 'firsthutdone', `The first hut of ${this.civs[b.civ].name} is finished.`, true);
+    }
+  }
+
+  checkCivs() {
+    for (const c of this.civs) {
+      if (!c.alive) continue;
+      if (!this.people.some(p => p.civ === c.id)) {
+        c.alive = false; c.extinctAt = this.tick;
+        this.logEvent(c.id, 'extinction', `${c.name} has died out after ${Math.floor((this.tick - c.founded) / (this.cfg.ticksPerDay * this.cfg.daysPerYear))} years.`, true);
+      }
+    }
+  }
+
+  // ---------- statistics ----------
+  traitStats(pop: { p: Uint8Array }[]): TraitStat[] {
+    const out: TraitStat[] = [];
+    for (let t = 0; t < NT; t++) {
+      if (!pop.length) { out.push({ mean: 0, sd: 0, min: 0, max: 0, median: 0 }); continue; }
+      const v = pop.map(x => x.p[t]).sort((a, b) => a - b);
+      const m = v.reduce((a, b) => a + b, 0) / v.length;
+      const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length);
+      out.push({ mean: round1(m), sd: round1(sd), min: v[0], max: v[v.length - 1], median: v[v.length >> 1] });
+    }
+    return out;
+  }
+
+  yearEnd() {
+    const y = this.year - 1;
+    for (const c of this.civs) {
+      const pop = this.people.filter(p => p.civ === c.id);
+      if (!pop.length && !c.alive && c.extinctAt < this.tick - 400 * this.cfg.ticksPerDay) continue;
+      const sts = this.settlements.filter(s => s.civ === c.id);
+      const yc = this.civYr(c.id);
+      const adults = pop.filter(p => this.isAdult(p)).length;
+      const housing = this.buildings.filter(b => b.civ === c.id).reduce((a, b) => a + this.housingOf(b), 0);
+      this.years.push({
+        year: y, civ: c.id, pop: pop.length, births: yc.births, deaths: yc.deaths, adults, children: pop.length - adults,
+        food: round1(sts.reduce((a, s) => a + s.store.food, 0)), wood: round1(sts.reduce((a, s) => a + s.store.wood, 0)),
+        housing, homeless: pop.filter(p => p.home < 0 && this.isAdult(p)).length,
+        avgHappiness: round2(avg(pop.map(p => p.happiness))), avgHealth: round2(avg(pop.map(p => p.health / p.maxHealth))),
+        avgFed: round2(avg(pop.map(p => p.fed))), farms: this.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
+        lifeExp: round1(avg(yc.ages)), traits: this.traitStats(pop), causes: { ...yc.causes },
+      });
+    }
+    this.yrByCiv = {};
+    this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };
+    // genomes of the dead are only needed for a pending birth; drop older ones to bound memory
+    const cutoff = this.tick - 400 * this.cfg.ticksPerDay;
+    for (const d of this.dead.values()) if (d.genome && d.died < cutoff) d.genome = undefined;
+  }
+
+  /** Deterministic fingerprint used by replay and save/load tests. */
+  hash(): string {
+    let h = 2166136261;
+    const mix = (v: number) => { h ^= Math.round(v * 1000) | 0; h = Math.imul(h, 16777619); };
+    mix(this.tick); mix(this.people.length);
+    for (const p of this.people) { mix(p.id); mix(p.x); mix(p.y); mix(p.reserve); mix(p.health); mix(p.act); }
+    for (const s of this.settlements) { mix(s.store.food); mix(s.store.wood); }
+    let f = 0; for (let i = 0; i < this.world.food.length; i += 7) f += this.world.food[i];
+    mix(f);
+    return (h >>> 0).toString(16);
+  }
+}
+
+export function traitName(t: number) { return (TRAITS_LOOKUP[t] ?? 'trait').toLowerCase(); }
+import { TRAITS } from '../genetics/genetics';
+const TRAITS_LOOKUP = TRAITS.map(t => t.name);
+function avg(a: number[]) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
+function round1(x: number) { return Math.round(x * 10) / 10; }
+function round2(x: number) { return Math.round(x * 100) / 100; }
+export type { LifeEvent };
+export { tSpd };
