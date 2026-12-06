@@ -1,6 +1,7 @@
 // Compact views of the simulation for renderers and UIs (browser worker, future server deltas).
 import { Sim, BUILDINGS, ERAS, TECH_BY, isHome } from './sim';
 import { mutNames, NM, MUTS } from '../genetics/mutations';
+import { enemiesOf } from './diplomacy';
 import { T, TERRAIN } from '../world/terrain';
 import { Act, ACT_NAMES, JOB_NAMES, SKILLS, Person } from './types';
 import { TRAITS, NT } from '../genetics/genetics';
@@ -138,6 +139,7 @@ export function civSummary(sim: Sim) {
       researchCost: c.research ? TECH_BY[c.research].cost : 0,
       buffs: Object.fromEntries(Object.entries(c.buffs).filter(([, v]) => v > sim.tick).map(([k, v]) => [k, Math.ceil((v - sim.tick) / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear) * 10) / 10])),
       mutants: pop.filter(p => p.mx).length,
+      atWar: enemiesOf(sim, c.id), warriors: pop.filter(p => p.job === 6).length,
       farms: sim.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
       center: sts[0]?.center ?? 0, settlement: sts[0]?.name,
       settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
@@ -170,4 +172,12 @@ export function mutationCounts(sim: Sim, civ: number) {
     }
   }
   return out;
+}
+
+/** Animal render record: id, x, y, kind, flags (1 = chasing/attacking). */
+export const ASTRIDE = 5;
+export function animalsFrame(sim: Sim): Float32Array {
+  const out = new Float32Array(sim.animals.length * ASTRIDE); let k = 0;
+  for (const a of sim.animals) { if (a.hp <= 0) continue; out[k++] = a.id; out[k++] = a.x; out[k++] = a.y; out[k++] = a.kind; out[k++] = a.prey >= 0 || a.cd > 0 ? 1 : 0; }
+  return out.subarray(0, k);
 }

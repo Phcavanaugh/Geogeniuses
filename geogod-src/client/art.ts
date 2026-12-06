@@ -444,3 +444,39 @@ export function powerIcon(cat: string, key: string, scale = 3): string {
   g.strokeStyle = col; g.lineWidth = 1 / scale * 2; g.strokeRect(0.2, 0.2, 9.6, 9.6);
   return c.toDataURL();
 }
+
+// ---------------- animals ----------------
+// Sheet 64×48: rows deer, wolf, bear; columns idle, walk A, walk B, attack/alert. Facing right.
+export const A_FRAMES = 4;
+export function makeAnimalSheet(): HTMLCanvasElement {
+  const { c, g } = canvas(A_FRAMES * TILE, 3 * TILE);
+  for (let k = 0; k < 3; k++) for (let f = 0; f < A_FRAMES; f++) drawAnimal(g, f * TILE, k * TILE, k, f);
+  return c;
+}
+function drawAnimal(g: CanvasRenderingContext2D, ox: number, oy: number, kind: number, f: number) {
+  const R = (x: number, y: number, w: number, h: number, col: string) => { g.fillStyle = col; g.fillRect(ox + x, oy + y, w, h); };
+  const OUT = '#2a2230';
+  R(3, 15, 10, 1, 'rgba(0,0,0,0.25)');
+  const step = f === 1 ? 1 : f === 2 ? -1 : 0;
+  if (kind === 0) { // deer
+    const body = '#b07a48', belly = '#e8d4b0', dark = '#7a5030';
+    R(3, 8, 9, 4, body); R(4, 11, 7, 1, belly); R(2, 8, 1, 2, '#f4efe2');
+    R(4, 12, 1, 3 + (step > 0 ? 0 : 0), dark); R(10, 12, 1, 3, dark); R(5 + step, 12, 1, 3, body); R(9 - step, 12, 1, 3, body);
+    const hy = f === 3 ? 3 : 5; R(11, hy, 3, 3, body); R(12, hy + 3, 1, 2, body); R(13, hy + 1, 1, 1, OUT); R(14, hy + 2, 1, 1, '#3a2a20');
+    R(11, hy - 3, 1, 3, '#8a6a4a'); R(13, hy - 3, 1, 3, '#8a6a4a'); R(10, hy - 3, 1, 1, '#8a6a4a'); R(14, hy - 3, 1, 1, '#8a6a4a');
+  } else if (kind === 1) { // wolf
+    const fur = '#8a8f9a', light = '#c8ccd4', dark = '#5a5f6a';
+    R(3, 8, 9, 4, fur); R(4, 11, 7, 1, light); R(1, 8, 2, 1, fur); R(0, 7, 1, 1, fur);
+    R(4 + step, 12, 1, 3, dark); R(6 - step, 12, 1, 3, fur); R(9 + step, 12, 1, 3, dark); R(11 - step, 12, 1, 3, fur);
+    const hy = f === 3 ? 8 : 6; R(11, hy, 4, 3, fur); R(14, hy + 1, 2, 2, light); R(12, hy - 1, 1, 1, dark); R(13, hy - 1, 1, 1, dark); R(13, hy + 1, 1, 1, '#ffe46a');
+    if (f === 3) { R(14, hy + 3, 1, 1, '#ffffff'); R(15, hy + 3, 1, 1, '#ffffff'); }
+  } else { // bear
+    const fur = '#6b4a30', light = '#8a6a48', dark = '#4a3020';
+    const up = f === 3;
+    if (up) { R(5, 3, 7, 10, fur); R(6, 6, 5, 6, light); R(4, 5, 2, 3, fur); R(11, 5, 2, 3, fur); R(6, 13, 2, 2, dark); R(9, 13, 2, 2, dark); R(6, 0, 5, 4, fur); R(6, 0, 1, 1, dark); R(10, 0, 1, 1, dark); R(8, 2, 1, 1, OUT); }
+    else {
+      R(2, 7, 11, 6, fur); R(3, 7, 9, 1, light); R(3 + step, 13, 2, 2, dark); R(10 - step, 13, 2, 2, dark);
+      R(12, 7, 4, 4, fur); R(12, 6, 1, 1, dark); R(14, 6, 1, 1, dark); R(15, 9, 1, 1, OUT); R(14, 8, 1, 1, '#1e1a22');
+    }
+  }
+}

@@ -2,9 +2,11 @@
 // Runs the simulation off the main thread so rendering stays smooth at any speed.
 import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
+import { animalsFrame } from '../shared/sim/view';
 import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
 import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
 import { TECHS, ERAS } from '../shared/sim/sim';
+import { strength, warlike } from '../shared/sim/diplomacy';
 import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
@@ -44,13 +46,15 @@ function sendTiles(force = false) {
 function sendFrame() {
   if (!sim) return;
   const people = peopleFrame(sim);
+  const animals = animalsFrame(sim);
   post({
     type: 'frame', tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
-    weather: sim.weather, people, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
+    weather: { ...sim.weather, rain: sim.rain, temp: sim.tempAnom }, people, scenario: sim.scenario().name, difficulty: sim.options.difficulty, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
     god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited,
       powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
-  }, [people.buffer]);
+    animals,
+  }, [people.buffer, animals.buffer]);
 }
 
 function loop() {
@@ -80,7 +84,7 @@ self.onmessage = (e: MessageEvent) => {
   try {
     switch (m.type) {
       case 'new': {
-        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters });
+        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters, scenario: m.scenario, difficulty: m.difficulty });
         speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
       case 'load': { sim = loadSim(m.json); speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
@@ -112,6 +116,12 @@ self.onmessage = (e: MessageEvent) => {
         break;
       }
       case 'techs': if (sim) post({ type: 'techs', req: m.req, techs: TECHS, eras: ERAS, eraPop: (techCfgJson as any).eraMinPopulation, pop: sim.people.length, civs: sim.civs.map(c => ({ id: c.id, techs: c.techs, research: c.research, knowledge: c.knowledge, era: sim!.era(c) })) }); break;
+      case 'relations': {
+        if (!sim) break;
+        const rels = Object.values(sim.relations).map(r => ({ ...r, aName: sim!.civs[r.a].name, bName: sim!.civs[r.b].name, aColor: sim!.civs[r.a].color, bColor: sim!.civs[r.b].color, aAlive: sim!.civs[r.a].alive, bAlive: sim!.civs[r.b].alive }));
+        post({ type: 'relations', req: m.req, rels, civs: sim.civs.map(c => ({ id: c.id, name: c.name, color: c.color, flag: c.flag, alive: c.alive, strength: Math.round(strength(sim!, c.id)), warlike: Math.round(warlike(sim!, c.id) * 100) })) });
+        break;
+      }
       case 'mutations': if (sim) post({ type: 'mutations', req: m.req, list: mutationCounts(sim, m.civ) }); break;
       case 'events': if (sim) post({ type: 'events', req: m.req, events: sim.events.slice(-400) }); break;
       case 'tile': {

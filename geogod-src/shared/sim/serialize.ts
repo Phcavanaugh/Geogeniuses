@@ -46,7 +46,7 @@ export function saveSim(sim: Sim): string {
     people: sim.people.map(packPerson), dead,
     buildings: sim.buildings, settlements: sim.settlements, civs: sim.civs, events: sim.events, years: sim.years,
     ledger: sim.ledger, weather: sim.weather, yr: sim.yr, yrByCiv: sim.yrByCiv, milestones: sim.milestones, records: sim.records,
-    claim: b64(sim.claim), traffic: b64(sim.traffic), road: b64(sim.road), burning: sim.burning, god: sim.god, weatherOverride: sim.weatherOverride, options: sim.options, stoneCache: sim.stoneCache, ch: [b64(sim.chFood), b64(sim.chFoodBest), b64(sim.chWood), b64(sim.chWoodBest)],
+    claim: b64(sim.claim), traffic: b64(sim.traffic), road: b64(sim.road), burning: sim.burning, god: sim.god, weatherOverride: sim.weatherOverride, relations: sim.relations, animals: sim.animals, nextAnimalId: sim.nextAnimalId, animalCaps: sim.animalCaps, options: sim.options, stoneCache: sim.stoneCache, ch: [b64(sim.chFood), b64(sim.chFoodBest), b64(sim.chWood), b64(sim.chWoodBest)],
   });
 }
 
@@ -58,12 +58,12 @@ export function loadSim(json: string): Sim {
   for (const [k, C] of WORLD_FIELDS) world[k] = unb64(o.world[k], C);
   sim.world = world;
   sim.rng = {} as any;
-  for (const s of STREAMS) { const r = new Rng(o.seed, s); r.setState(o.rng[s]); (sim.rng as any)[s] = r; }
+  for (const s of STREAMS) { const r = new Rng(o.seed, s); if (o.rng[s]) r.setState(o.rng[s]); (sim.rng as any)[s] = r; }
   sim.tick = o.tick; sim.nextId = o.nextId;
   sim.initIndexes();
   sim.claim = unb64(o.claim, Int32Array);
   if (o.traffic) { sim.traffic = unb64(o.traffic, Uint16Array); sim.road = unb64(o.road, Uint8Array); }
-  sim.burning = o.burning ?? []; if (o.god) sim.god = o.god; sim.weatherOverride = o.weatherOverride ?? {}; if (o.options) sim.options = o.options; sim.stoneCache = o.stoneCache ?? {};
+  sim.burning = o.burning ?? []; if (o.god) sim.god = o.god; sim.weatherOverride = o.weatherOverride ?? {}; sim.relations = o.relations ?? {}; sim.animals = o.animals ?? []; sim.nextAnimalId = o.nextAnimalId ?? 1; sim.animalCaps = o.animalCaps ?? {}; if (o.options) sim.options = { ...sim.options, ...o.options }; sim.stoneCache = o.stoneCache ?? {};
   sim.people = o.people.map(unpackPerson);
   for (const p of sim.people) sim.byId.set(p.id, p);
   for (const d of o.dead) sim.dead.set(d.id, { ...d, p: unb64(d.p, Uint8Array), genome: d.genome ? unb64(d.genome, Float32Array) : undefined, mut: d.mut ? unb64(d.mut, Uint8Array) : undefined } as DeadRecord);

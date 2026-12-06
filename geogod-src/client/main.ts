@@ -3,11 +3,12 @@ import { icon, flagURL, CIV_COLORS, powerIcon, POWER_COLORS } from './art';
 import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
-import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech } from './panels';
+import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
 import { TERRAIN } from '../shared/world/terrain';
 import { defaultFounderSpec } from '../shared/genetics/genetics';
+import scenarioCfg from '../shared/config/scenarios.json';
 import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
@@ -110,16 +111,17 @@ function defaultCiv(i: number): CivSetup {
   return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20 };
 }
 
-function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean }) {
+function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string }) {
   clear(ui);
   const st: any = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)], unlimited: false, disasters: true };
-  st.unlimited ??= false; st.disasters ??= true;
+  st.unlimited ??= false; st.disasters ??= true; st.scenario ??= 'standard'; st.difficulty ??= 'normal';
   const seed = h('input', { type: 'text', value: st.seed, oninput: () => { st.seed = seed.value.trim() || 'seed'; preview(); } });
   const size = h('select', { onchange: () => { st.size = +size.value; preview(); } }, ...SIZES.map(([v, l]) => h('option', { value: v, selected: v === st.size }, `${v}×${v} · ${l}`)));
   const prevImg = h('img', { class: 'px', style: { width: '100%', maxWidth: '320px', aspectRatio: '1', border: '3px solid #0b0e1c', display: 'block', margin: '0 auto', imageRendering: 'pixelated' } });
   let pt: any;
   const preview = () => { clearTimeout(pt); pt = setTimeout(() => {
-    const w = generateWorld(st.seed, Math.min(st.size, 128));
+    const scw = (scenarioCfg as any).scenarios.find((x: any) => x.key === st.scenario)?.world ?? {};
+    const w = generateWorld(st.seed, Math.min(st.size, 128), scw);
     const c = document.createElement('canvas'); c.width = w.w; c.height = w.h; const g = c.getContext('2d')!; const im = g.createImageData(w.w, w.h);
     const pal: Record<string, number[]> = { ocean: [47, 102, 168], lake: [63, 134, 198], river: [74, 144, 207], beach: [227, 210, 154], grassland: [88, 168, 70], temperate_forest: [52, 120, 54], tropical_forest: [40, 110, 50], desert: [226, 194, 124], savanna: [201, 182, 90], tundra: [190, 205, 200], mountain: [139, 134, 128], swamp: [85, 122, 67], volcanic: [90, 61, 58] };
     for (let i = 0; i < w.w * w.h; i++) { const col = pal[TERRAIN[w.terrain[i]].key]; im.data.set([col[0], col[1], col[2], 255], i * 4); }
@@ -141,6 +143,16 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
       h('label', { class: 'mute' }, 'World seed — the same seed always makes the same world'),
       h('div', { class: 'row' }, h('div', { class: 'grow' }, seed), h('button', { class: 'btn dark', onclick: () => { st.seed = randomSeed(); seed.value = st.seed; preview(); } }, 'Random')),
       h('label', { class: 'mute' }, 'Size'), size, prevImg),
+    h('div', { class: 'panel card col' }, h('b', {}, 'Scenario'),
+      (() => { const desc = h('p', { class: 'mute', style: { margin: 0 } });
+        const sel = h('select', { onchange: () => { st.scenario = sel.value; desc.textContent = scen().desc; preview(); } }, ...(scenarioCfg as any).scenarios.map((x: any) => h('option', { value: x.key, selected: x.key === st.scenario }, x.name)));
+        const scen = () => (scenarioCfg as any).scenarios.find((x: any) => x.key === st.scenario);
+        desc.textContent = scen().desc;
+        return h('div', { class: 'col' }, sel, desc); })(),
+      h('b', {}, 'Difficulty'),
+      (() => { const row = h('div', { class: 'row' }); const desc = h('p', { class: 'mute', style: { margin: 0 } });
+        const draw = () => { clear(row); for (const [k, d] of Object.entries((scenarioCfg as any).difficulty) as [string, any][]) row.appendChild(h('button', { class: 'btn small ' + (st.difficulty === k ? 'on' : 'dark'), onclick: () => { st.difficulty = k; draw(); } }, d.name)); desc.textContent = (scenarioCfg as any).difficulty[st.difficulty].desc; };
+        draw(); return h('div', { class: 'col' }, row, desc); })()),
     h('div', { class: 'panel card col' }, h('b', {}, 'Rules'),
       toggleRow('Unlimited divine powers (no mana)', () => st.unlimited, v => st.unlimited = v),
       toggleRow('Natural wildfires', () => st.disasters, v => st.disasters = v)),
@@ -156,9 +168,9 @@ function toggleRow(label: string, get: () => boolean, set: (v: boolean) => void)
   return h('div', { class: 'row' }, h('span', { class: 'grow' }, label), b);
 }
 
-async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean }) {
+async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string }) {
   current = { saveId: newId(), setup: JSON.parse(JSON.stringify(st)) };
-  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters });
+  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty });
 }
 async function loadSave(id: string) {
   const s = await saves.get(id);
@@ -274,7 +286,7 @@ function buildHud(world: any, bridge: Bridge) {
   const body = h('div', { class: 'body' });
   const tabs = h('div', { class: 'tabs' });
   const panel = h('div', { class: 'side panel' }, tabs, body, h('button', { class: 'btn small dark close', onclick: () => side.close() }, '×'));
-  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['tech', 'Tech'], ['history', 'History'], ['person', 'Person'], ['tree', 'Family']];
+  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['tech', 'Tech'], ['world', 'World'], ['history', 'History'], ['person', 'Person'], ['tree', 'Family']];
   let refreshTimer: any = null;
   const render = async () => {
     if (!frame) return;
@@ -291,6 +303,7 @@ function buildHud(world: any, bridge: Bridge) {
     else if (side.tab === 'genetics') await renderGenetics(body, req, panelCiv, panelTrait, (t) => { panelTrait = t; render(); });
     else if (side.tab === 'history') await renderHistory(body, req, frame.civs, openPerson);
     else if (side.tab === 'tech') await renderTech(body, req, frame, panelCiv);
+    else if (side.tab === 'world') await renderWorld(body, req);
     else if (side.tab === 'person') { const r = await req({ type: 'inspect', id: personId }); renderPerson(body, r.data, personCtx()); }
     else if (side.tab === 'tree') { const r = await req({ type: 'tree', id: personId }); renderTree(body, r.data, openPerson); }
     body.scrollTop = sy;
@@ -324,7 +337,7 @@ function buildHud(world: any, bridge: Bridge) {
     if (chips.childElementCount !== f.civs.length) {
       clear(chips);
       for (const c of f.civs) chips.appendChild(h('div', { class: 'civchip panel', onclick: () => { panelCiv = c.id; scene?.centerOnTile(c.center); side.show('overview'); } },
-        img(flagURL(c.flag, c.color), 'flag'), h('div', {}, h('b', {}, c.name), h('div', { class: 'row', style: { gap: '8px' } },
+        img(flagURL(c.flag, c.color), 'flag'), h('div', {}, h('b', {}, c.name, h('span', { 'data-k': 'war', style: { color: '#ff9a8a', marginLeft: '6px', fontSize: '12px' } }, '')), h('div', { class: 'row', style: { gap: '8px' } },
           h('span', { class: 'stat', 'data-k': 'pop' }, img(icon('pop')), ''), h('span', { class: 'stat', 'data-k': 'food' }, img(icon('food')), '')))));
     }
     f.civs.forEach((c: any, i: number) => {
@@ -332,6 +345,7 @@ function buildHud(world: any, bridge: Bridge) {
       (chip.querySelector('[data-k=pop]')!.lastChild as Text).textContent = String(c.pop);
       (chip.querySelector('[data-k=food]')!.lastChild as Text).textContent = fmt(c.food);
       chip.style.opacity = c.alive ? '1' : '0.5';
+      const wb = chip.querySelector('[data-k=war]') as HTMLElement | null; if (wb) wb.textContent = c.atWar?.length ? 'AT WAR' : '';
     });
     const anyAlive = f.civs.some((c: any) => c.alive);
     if (lastAlive && !anyAlive) {

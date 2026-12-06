@@ -13,12 +13,12 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 ✅ jobs, settlement planning, conservation ledger, event history, genetic dashboards, multiple civilizations ·
 ✅ technology tree with knowledge, 52 techs across all 8 eras (Medieval→Futuristic effects are multipliers only; their buildings are not built yet) · ✅ 8 building types incl. house tiers, granary, well, school ·
 ✅ roads · ✅ stone quarrying · ✅ 20 building types incl. 7 home tiers and 11 civic buildings · ⬜ 60+ buildings ·
-✅ migration and new villages · ⬜ trade, iron/clay/gold economy · ⬜ government and culture
+✅ migration and new villages · ✅ trade, alliances, migrants, war, conquest · ⬜ iron/clay/gold economy · ⬜ government and culture
 
 ## Phase 3 — God gameplay 🟡
 ✅ mana, cooldowns, 24 data-driven powers in 5 groups with targeting and confirmation · ✅ 10 rare mutations ·
 ✅ wildfire spread, meteor craters, quakes, plague, blizzard, drought · ✅ terrain edits (spring, raise land, forest) ·
-⬜ 50+ powers · ⬜ floods, tsunamis, volcano eruptions · ⬜ animals · ⬜ freehand terrain painting · ⬜ richer animation
+⬜ 50+ powers · ✅ scenarios with eruptions, plagues and rising seas · ✅ difficulty levels · ✅ deer, wolves and bears · ⬜ tsunamis · ⬜ freehand terrain painting · ⬜ richer animation
 
 ## Phase 4 — Weekly Challenge ⬜
 Cloudflare Worker + Durable Objects (SQLite) server; private profiles with secret tokens; weekly seed and

@@ -1,0 +1,88 @@
+{
+ "_doc": "Wild animals. capPer1000Land = target population per 1000 land tiles (predators scaled by the scenario's predatorMul). speed in tiles per tick. Hunting: meat = food units a kill gives. Predators eat when hunger > hungryAt; humans are only attacked when hunger > desperateAt (or by bears, when someone comes too close). smallGame = daily chance a hungry predator catches small prey (rabbits, fish, berries) when no deer are near.",
+ "kinds": [
+  {
+   "key": "deer",
+   "name": "Deer",
+   "prey": true,
+   "speed": 2.4,
+   "hp": 30,
+   "meat": 22,
+   "biomes": [
+    4,
+    5,
+    8,
+    9,
+    11
+   ],
+   "capPer1000Land": 40,
+   "herd": [
+    3,
+    7
+   ],
+   "breedPerYear": 1.6,
+   "lifespanYears": 12,
+   "fleeRange": 4,
+   "graze": 0.15
+  },
+  {
+   "key": "wolf",
+   "name": "Wolf",
+   "predator": true,
+   "speed": 3.0,
+   "hp": 45,
+   "meat": 10,
+   "attack": 16,
+   "biomes": [
+    4,
+    5,
+    8,
+    9
+   ],
+   "capPer1000Land": 1.4,
+   "herd": [
+    2,
+    5
+   ],
+   "breedPerYear": 0.35,
+   "lifespanYears": 10,
+   "huntRange": 12,
+   "hungerPerDay": 0.02,
+   "hungryAt": 0.45,
+   "desperateAt": 0.75,
+   "fearFire": 5,
+   "smallGame": 0.08
+  },
+  {
+   "key": "bear",
+   "name": "Bear",
+   "predator": true,
+   "territorial": true,
+   "speed": 2.0,
+   "hp": 110,
+   "meat": 40,
+   "attack": 24,
+   "biomes": [
+    5,
+    6,
+    9,
+    10,
+    11
+   ],
+   "capPer1000Land": 0.5,
+   "herd": [
+    1,
+    1
+   ],
+   "breedPerYear": 0.2,
+   "lifespanYears": 20,
+   "huntRange": 8,
+   "hungerPerDay": 0.015,
+   "hungryAt": 0.5,
+   "desperateAt": 0.9,
+   "fearFire": 3,
+   "attackRange": 2.2,
+   "smallGame": 0.15
+  }
+ ]
+}
