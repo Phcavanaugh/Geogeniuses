@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { TILE, SEASONS, VARIANTS, OV, PFRAMES, SKIN, makeTerrainSheet, makeOverlaySheet, makePeopleSheet, CIV_COLORS } from './art';
+import { TILE, SEASONS, VARIANTS, OV, makeTerrainSheet, makeOverlaySheet, CIV_COLORS } from './art';
+import { makePeopleTemplate, buildPeopleSheet, peopleFrame, BODY, PF } from './people';
 import { Act } from '../shared/sim/types';
 import { loadReplacementArt } from './assets';
 
@@ -43,6 +44,7 @@ export class WorldScene extends Phaser.Scene {
   targetZoom = 2;
   drag = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0, pinchZoom: 1 };
   ready = false;
+  civSlots = 1;
 
   constructor() { super('world'); }
   onReady: (s: WorldScene) => void = () => {};
@@ -57,8 +59,9 @@ export class WorldScene extends Phaser.Scene {
     for (const k of ['terrain', 'overlay', 'people']) if (this.textures.exists(k)) this.textures.remove(k);
     this.textures.addCanvas('terrain', terrainCanvas as HTMLCanvasElement);
     this.textures.addCanvas('overlay', overlayCanvas as HTMLCanvasElement);
-    const colors = wm.civs.map((c: any) => c.color).concat(CIV_COLORS).slice(0, 8);
-    const peopleCanvas = makePeopleSheet(colors);
+    const colors = wm.civs.map((c: any) => c.color).concat(CIV_COLORS).slice(0, Math.max(1, wm.civs.length));
+    this.civSlots = colors.length;
+    const peopleCanvas = buildPeopleSheet(repl.people ?? makePeopleTemplate(), colors);
     this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
 
@@ -292,7 +295,7 @@ export class WorldScene extends Phaser.Scene {
     // people
     const v = cam.worldView, margin = TILE * 4;
     const k = Math.min(1, dtMs / 120);
-    const walkPhase = Math.floor(time / 160) % 2;
+    const walk4 = Math.floor(time / 110) % 4, walk2 = Math.floor(time / 170) % 2, idlePhase = Math.floor(time / 700) % 2;
     for (const ps of this.sprites.values()) {
       const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
       const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
@@ -302,15 +305,17 @@ export class WorldScene extends Phaser.Scene {
       const far = dx * dx + dy * dy > (TILE * 8) ** 2;
       s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
       const moving = Math.abs(dx) + Math.abs(dy) > 0.6;
-      const act = ps.flags & 31, child = (ps.flags >> 6) & 1, carrying = (ps.flags >> 7) & 1, infant = (ps.flags >> 9) & 1;
-      let f = 0;
-      if (act === Act.Sleep && !moving) f = 3;
-      else if (moving) f = carrying ? 5 : 1 + walkPhase;
-      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage) f = walkPhase ? 4 : 0;
-      const row = Math.min(7, ps.civ) * SKIN.length + ((ps.id * 7) % SKIN.length);
-      s.setFrame(row * PFRAMES + f);
+      const act = ps.flags & 31, child = (ps.flags >> 6) & 1, carrying = (ps.flags >> 7) & 1, sick = (ps.flags >> 8) & 1, infant = (ps.flags >> 9) & 1, elder = (ps.flags >> 10) & 1, male = (ps.flags >> 5) & 1;
+      const body = child ? BODY.child : elder ? BODY.elder : male ? BODY.male : BODY.female;
+      let f: number;
+      if (act === Act.Sleep && !moving) f = PF.sleep;
+      else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry) f = PF.work + walk2;
+      else if (sick) f = PF.sick;
+      else f = PF.idleA + idlePhase;
+      s.setFrame(peopleFrame(Math.min(this.civSlots - 1, ps.civ), ps.id, body, f));
       if (dx < -0.3) s.setFlipX(true); else if (dx > 0.3) s.setFlipX(false);
-      s.setScale(infant ? 0.55 : child ? 0.75 : 1);
+      s.setScale(infant ? 0.6 : 1);
       s.setDepth(10 + s.y * 0.001);
       s.setAlpha(((ps.flags >> 8) & 1) ? 0.75 : 1);
     }

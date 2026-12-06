@@ -47,14 +47,14 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
   }
 }
 
-/** Per-person render record: id, x, y, flags, civ. flags = act | sex<<5 | child<<6 | carrying<<7 | sick<<8 | infant<<9 */
+/** Per-person render record: id, x, y, flags, civ. flags = act | sex<<5 | child<<6 | carrying<<7 | sick<<8 | infant<<9 | elder<<10 */
 export const PSTRIDE = 5;
 export function peopleFrame(sim: Sim): Float32Array {
   const out = new Float32Array(sim.people.length * PSTRIDE);
   let k = 0;
   for (const p of sim.people) {
     if (p.health <= 0) continue;
-    const flags = p.act | (p.sex << 5) | ((sim.isAdult(p) ? 0 : 1) << 6) | ((p.invFood + p.invWood > 1 ? 1 : 0) << 7) | ((p.sick > 0 ? 1 : 0) << 8) | ((sim.isInfant(p) ? 1 : 0) << 9);
+    const flags = p.act | (p.sex << 5) | ((sim.isAdult(p) ? 0 : 1) << 6) | ((p.invFood + p.invWood > 1 ? 1 : 0) << 7) | ((p.sick > 0 ? 1 : 0) << 8) | ((sim.isInfant(p) ? 1 : 0) << 9) | ((sim.ageYears(p) > Math.min(60, sim.lifespan(p) - 8) ? 1 : 0) << 10);
     out[k++] = p.id; out[k++] = p.x; out[k++] = p.y; out[k++] = flags; out[k++] = p.civ;
   }
   return out.subarray(0, k);
