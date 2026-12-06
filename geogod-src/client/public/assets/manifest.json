@@ -104,7 +104,7 @@
       "key": "people",
       "file": "people.png",
       "replaceable": true,
-      "useFile": false,
+      "useFile": true,
       "frameWidth": 16,
       "frameHeight": 16,
       "columns": 12,
