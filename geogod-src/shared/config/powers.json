@@ -1,0 +1,31 @@
+{
+  "_doc": "Divine powers. mana = cost; cooldown = game days; radius in tiles; target: tile, person, civ. weekly = allowed in the Weekly Challenge (balanced later). confirm = ask before using. Every power changes simulation state (see Sim.applyPower).",
+  "manaMax": 100,
+  "manaRegenPerDay": 0.6,
+  "powers": [
+    {"key":"bless_wilds","name":"Bountiful wilds","cat":"creation","mana":15,"cooldown":20,"radius":5,"target":"tile","weekly":true,"desc":"Wild plants and fish grow back to full."},
+    {"key":"grow_forest","name":"Grow forest","cat":"creation","mana":15,"cooldown":20,"radius":3,"target":"tile","weekly":true,"desc":"Trees spring up on open land."},
+    {"key":"fertile_soil","name":"Fertile soil","cat":"creation","mana":15,"cooldown":30,"radius":4,"target":"tile","weekly":true,"desc":"Soil becomes rich and fertile."},
+    {"key":"spring","name":"Spring of water","cat":"creation","mana":20,"cooldown":60,"radius":0,"target":"tile","weekly":true,"desc":"A freshwater pond appears."},
+    {"key":"raise_land","name":"Raise land","cat":"creation","mana":25,"cooldown":30,"radius":2,"target":"tile","weekly":false,"desc":"Shallow water becomes grassland."},
+    {"key":"settlers","name":"Gift of settlers","cat":"creation","mana":40,"cooldown":120,"radius":0,"target":"tile","weekly":false,"desc":"Two newcomers with your founders' genes join the nearest people."},
+    {"key":"heal","name":"Healing light","cat":"blessing","mana":15,"cooldown":15,"radius":4,"target":"tile","weekly":true,"desc":"Heals everyone nearby and cures illness."},
+    {"key":"feast","name":"Feast","cat":"blessing","mana":25,"cooldown":60,"radius":0,"target":"civ","weekly":true,"desc":"300 food appears in the stores."},
+    {"key":"rain","name":"Gentle rains","cat":"blessing","mana":30,"cooldown":180,"radius":0,"target":"civ","weekly":true,"desc":"A wet year: plants grow well until the year ends."},
+    {"key":"bless_harvest","name":"Bless harvest","cat":"blessing","mana":20,"cooldown":60,"radius":0,"target":"civ","weekly":true,"desc":"Growing crops ripen almost at once."},
+    {"key":"fertility","name":"Fertility blessing","cat":"blessing","mana":30,"cooldown":360,"radius":0,"target":"civ","weekly":true,"desc":"For two years, families have children more easily."},
+    {"key":"inspire","name":"Inspiration","cat":"civilization","mana":25,"cooldown":90,"radius":0,"target":"civ","weekly":true,"desc":"A flash of insight: +120 knowledge."},
+    {"key":"grant_tech","name":"Grant technology","cat":"civilization","mana":60,"cooldown":360,"radius":0,"target":"civ","weekly":false,"desc":"Completes the technology being researched."},
+    {"key":"calm","name":"Peace of mind","cat":"civilization","mana":20,"cooldown":180,"radius":0,"target":"civ","weekly":true,"desc":"No quarrels for two years."},
+    {"key":"meteor","name":"Meteor","cat":"destruction","mana":40,"cooldown":90,"radius":2,"target":"tile","weekly":false,"confirm":true,"desc":"A falling star leaves a crater and fire."},
+    {"key":"lightning","name":"Lightning","cat":"destruction","mana":10,"cooldown":5,"radius":0,"target":"tile","weekly":false,"confirm":true,"desc":"Strikes one spot; may start a fire."},
+    {"key":"wildfire","name":"Wildfire","cat":"destruction","mana":20,"cooldown":30,"radius":1,"target":"tile","weekly":false,"confirm":true,"desc":"Sets the land ablaze; fire spreads through trees and buildings."},
+    {"key":"drought","name":"Drought","cat":"destruction","mana":30,"cooldown":360,"radius":0,"target":"civ","weekly":false,"confirm":true,"desc":"A bone-dry year for this world."},
+    {"key":"plague","name":"Plague","cat":"destruction","mana":35,"cooldown":180,"radius":0,"target":"civ","weekly":false,"confirm":true,"desc":"A third of this people fall ill."},
+    {"key":"quake","name":"Earthquake","cat":"destruction","mana":35,"cooldown":120,"radius":5,"target":"tile","weekly":false,"confirm":true,"desc":"Shakes buildings apart and injures people."},
+    {"key":"blizzard","name":"Blizzard","cat":"destruction","mana":25,"cooldown":120,"radius":0,"target":"civ","weekly":false,"confirm":true,"desc":"A month of bitter cold for this world."},
+    {"key":"mutate","name":"Mutation storm","cat":"genetic","mana":25,"cooldown":120,"radius":4,"target":"tile","weekly":false,"desc":"For a year, children of people here carry ten times more mutations."},
+    {"key":"gift_mutation","name":"Rare gift","cat":"genetic","mana":30,"cooldown":60,"radius":0,"target":"person","weekly":false,"desc":"Gives one person a random rare mutation, which they can pass on."},
+    {"key":"bless_trait","name":"Bless a bloodline","cat":"genetic","mana":30,"cooldown":60,"radius":0,"target":"person","weekly":false,"desc":"Permanently raises one person's weakest trait in their genes, so children can inherit it."}
+  ]
+}

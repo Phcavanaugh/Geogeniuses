@@ -58,5 +58,13 @@ Raising a mean costs `2 × (Δ/10)^1.6 × weight`; lowering refunds `1 × (Δ/10
 capped at 12; narrowing the range costs 0.6 per 10 points of width, widening 0.3. Budget 30. Superlinear costs
 make one- or two-trait extremes expensive; capped refunds stop dump-stat builds. Optional in Free Play.
 
-## Not yet built
-Discrete rare mutations (giant, regeneration, twins, …) with dominance rules arrive in Phase 3.
+## Rare mutations
+`shared/genetics/mutations.ts`, data in `shared/config/mutations.json`. Each mutation is one locus with two copies
+(0 normal, 1 mutant). At birth the child takes one copy from each parent, then each copy can mutate fresh with the
+mutation's chance (×10 under a Mutation storm). Dominant mutations show with one copy; recessive ones need two, so
+carriers pass them on invisibly. Expressed mutations add their trait shifts (for example Giant: body size +22,
+strength +14) to the child's phenotype and switch on special effects read by the simulation (twins, triple healing,
++20 years lifespan, fire immunity, food from summer sun, four times the knowledge). Tested: recessive needs two copies,
+dominant one; a heterozygous parent passes a dominant mutation to about half of the children.
+Divine powers can add mutations (*Rare gift*) or raise one trait in a person's alleles (*Bless a bloodline*); both are
+heritable because they change the genome, not just the phenotype.

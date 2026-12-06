@@ -4,6 +4,7 @@ import { Sim } from './sim';
 import { World } from '../world/world';
 import { STREAMS, Rng } from '../rng';
 import type { Person, DeadRecord } from './types';
+import { emptyMutAlleles } from '../genetics/mutations';
 
 export const SAVE_VERSION = 1;
 
@@ -28,24 +29,24 @@ const WORLD_FIELDS: [keyof World, any][] = [
 ];
 
 function packPerson(p: Person) {
-  return { ...p, genome: b64(p.genome), p: b64(p.p), skills: Array.from(p.skills) };
+  return { ...p, genome: b64(p.genome), p: b64(p.p), skills: Array.from(p.skills), mut: b64(p.mut) };
 }
 function unpackPerson(o: any): Person {
-  return { ...o, genome: unb64(o.genome, Float32Array), p: unb64(o.p, Uint8Array), skills: Float32Array.from(o.skills) };
+  return { ...o, genome: unb64(o.genome, Float32Array), p: unb64(o.p, Uint8Array), skills: Float32Array.from(o.skills), mut: o.mut ? unb64(o.mut, Uint8Array) : emptyMutAlleles(), mx: o.mx ?? 0, mutBoost: o.mutBoost ?? 0 };
 }
 
 export function saveSim(sim: Sim): string {
   const w = sim.world;
   const world: any = { w: w.w, h: w.h, seed: w.seed };
   for (const [k] of WORLD_FIELDS) world[k] = b64(w[k] as any);
-  const dead = [...sim.dead.values()].map(d => ({ ...d, p: b64(d.p), genome: d.genome ? b64(d.genome) : undefined }));
+  const dead = [...sim.dead.values()].map(d => ({ ...d, p: b64(d.p), genome: d.genome ? b64(d.genome) : undefined, mut: d.mut ? b64(d.mut) : undefined }));
   return JSON.stringify({
     v: SAVE_VERSION, seed: sim.seed, cfg: sim.cfg, tick: sim.tick, nextId: sim.nextId, world,
     rng: Object.fromEntries(STREAMS.map(s => [s, sim.rng[s].getState()])),
     people: sim.people.map(packPerson), dead,
     buildings: sim.buildings, settlements: sim.settlements, civs: sim.civs, events: sim.events, years: sim.years,
     ledger: sim.ledger, weather: sim.weather, yr: sim.yr, yrByCiv: sim.yrByCiv, milestones: sim.milestones, records: sim.records,
-    claim: b64(sim.claim), ch: [b64(sim.chFood), b64(sim.chFoodBest), b64(sim.chWood), b64(sim.chWoodBest)],
+    claim: b64(sim.claim), traffic: b64(sim.traffic), road: b64(sim.road), burning: sim.burning, god: sim.god, weatherOverride: sim.weatherOverride, options: sim.options, stoneCache: sim.stoneCache, ch: [b64(sim.chFood), b64(sim.chFoodBest), b64(sim.chWood), b64(sim.chWoodBest)],
   });
 }
 
@@ -61,10 +62,13 @@ export function loadSim(json: string): Sim {
   sim.tick = o.tick; sim.nextId = o.nextId;
   sim.initIndexes();
   sim.claim = unb64(o.claim, Int32Array);
+  if (o.traffic) { sim.traffic = unb64(o.traffic, Uint16Array); sim.road = unb64(o.road, Uint8Array); }
+  sim.burning = o.burning ?? []; if (o.god) sim.god = o.god; sim.weatherOverride = o.weatherOverride ?? {}; if (o.options) sim.options = o.options; sim.stoneCache = o.stoneCache ?? {};
   sim.people = o.people.map(unpackPerson);
   for (const p of sim.people) sim.byId.set(p.id, p);
-  for (const d of o.dead) sim.dead.set(d.id, { ...d, p: unb64(d.p, Uint8Array), genome: d.genome ? unb64(d.genome, Float32Array) : undefined } as DeadRecord);
+  for (const d of o.dead) sim.dead.set(d.id, { ...d, p: unb64(d.p, Uint8Array), genome: d.genome ? unb64(d.genome, Float32Array) : undefined, mut: d.mut ? unb64(d.mut, Uint8Array) : undefined } as DeadRecord);
   sim.buildings = o.buildings; sim.settlements = o.settlements; sim.civs = o.civs; sim.events = o.events; sim.years = o.years;
+  for (const c of o.civs) { c.knowledge ??= 0; c.techs ??= []; c.research ??= null; c.buffs ??= {}; }
   sim.ledger = o.ledger; sim.weather = o.weather; sim.yr = o.yr; sim.yrByCiv = o.yrByCiv; sim.milestones = o.milestones; sim.records = o.records;
   sim.chFood = unb64(o.ch[0], Float32Array); sim.chFoodBest = unb64(o.ch[1], Int32Array);
   sim.chWood = unb64(o.ch[2], Float32Array); sim.chWoodBest = unb64(o.ch[3], Int32Array);

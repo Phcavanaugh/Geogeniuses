@@ -7,7 +7,7 @@ who survives and who has children.
 
 Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
 
-## What works today (Phase 1 — core simulation)
+## What works today (Phases 1–3 playable; see the roadmap for gaps)
 
 - Seeded procedural worlds (64–256 tiles square): oceans, lakes, rivers, 12 biomes, deposits, climate, seasons.
 - 46 inheritable traits on a multi-locus diploid genome with recombination and mutation.
@@ -18,6 +18,18 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
 - Weather drawn from an independent stream (droughts, cold years), illness and contagion, accidents,
   poison, exposure, quarrels, famine.
 - Multiple civilizations in one world (up to 4), civilization designer with presets and optional point budget.
+- Technology: 17 discoveries across the Primitive, Tribal and Ancient eras, driven by a knowledge resource that
+  people produce (intelligence, creativity, curiosity, learning, explorers, schools). Agriculture must be discovered
+  before anyone farms. Each technology has real effects (tools, fishing, pottery and granaries cut spoilage,
+  medicine, weaving, wells, writing, bronze, the wheel, masonry, irrigation…).
+- Buildings that respond to need: huts, timber houses and stone houses (upgrades), granary, well, school, farm plots;
+  stone quarrying; roads that wear in where people walk.
+- 24 divine powers in five groups (create, bless, guide, destroy, genes) with mana, cooldowns, targeting preview and
+  confirmation for destructive ones. Meteors leave craters, wildfires spread through forests and buildings,
+  springs create drinkable water, raised land joins the map.
+- 10 rare inherited mutations (giant, miniature, twins, regeneration, long-lived, cat's eyes, fireproof, green skin,
+  exceptional memory, magical affinity) with dominant/recessive inheritance and hidden carriers.
+- Natural wildfires from dry-weather lightning (optional).
 - Pixel-art world generated in code: animated water, swaying trees, seasons, snow, day/night, campfire glow,
   rain/snow particles, territory borders, data overlays (fertility, wild food, temperature).
 - Inspect anyone: needs vs. genes vs. learned skills, parents, children, life story, family tree, follow, favourite.
@@ -25,7 +37,7 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
 - Event history; speeds pause–32× with the actually-achieved speed shown; save, load, duplicate, delete (IndexedDB);
   autosave every 2 minutes and when the tab is hidden.
 
-Not built yet: divine powers, technology, government, war, the Weekly Challenge, multiplayer. See `docs/DEVELOPMENT_ROADMAP.md`.
+Not built yet: eras after Ancient, government, trade, war, migration/new settlements, the Weekly Challenge and multiplayer. See `docs/DEVELOPMENT_ROADMAP.md`.
 
 ## Run it locally
 

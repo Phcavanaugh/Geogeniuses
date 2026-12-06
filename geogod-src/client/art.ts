@@ -122,7 +122,10 @@ export const OV = {
   FARM: 48,          // 0 tilled, 1 sprouts, 2 growing, 3 ripe, 4 frozen
   HUT_SITE: 56, HUT: 57, HUT_SNOW: 58, CAMPFIRE: 60, // campfire 4 frames 60-63
   SNOW: 64, SNOW_LIGHT: 65,
-  COUNT: 72,
+  HOUSE: 66, HOUSE_SNOW: 67, STONE_HOUSE: 68, STONE_HOUSE_SNOW: 69, GRANARY: 70, WELL: 71, SCHOOL: 72, SITE: 73,
+  FIRE: 76,          // 4 frames 76-79
+  ROAD: 80,          // 16 autotile frames 80-95: bit 1 N, 2 E, 4 S, 8 W
+  COUNT: 96,
 };
 
 export function makeOverlaySheet(): HTMLCanvasElement {
@@ -211,6 +214,76 @@ export function makeOverlaySheet(): HTMLCanvasElement {
     for (let k = 0; k < 120; k++) px(g, x + r.int(TILE), y + r.int(TILE), hex('#f4f8fb'), 0.85);
     const [x2, y2] = at(OV.SNOW_LIGHT);
     for (let k = 0; k < 40; k++) px(g, x2 + r.int(TILE), y2 + r.int(TILE), hex('#f4f8fb'), 0.8); }
+  // ---- Phase 2 buildings ----
+  const shadow = (x: number, y: number, w: number) => rect(g, x + 8 - w / 2, y + 15, w, 1, [0, 0, 0], 0.25);
+  for (let sn = 0; sn < 2; sn++) {
+    // timber house: wider, plank walls, window, chimney
+    let [x, y] = at(OV.HOUSE + sn);
+    shadow(x, y, 15);
+    rect(g, x + 1, y + 7, 14, 8, hex('#c49058')); for (let k = 0; k < 8; k += 2) rect(g, x + 1, y + 7 + k, 14, 1, hex('#a8763e'));
+    rect(g, x + 3, y + 10, 3, 2, hex('#ffe08a')); rect(g, x + 10, y + 10, 3, 2, hex('#ffe08a')); rect(g, x + 7, y + 11, 2, 4, hex('#4a3020'));
+    const roof = sn ? hex('#eef3f6') : hex('#8a3a2a'), roofD = sn ? hex('#c9d6de') : hex('#6a2a20');
+    for (let k = 0; k < 6; k++) rect(g, x + 1 + Math.max(0, 5 - k) - 0, y + 1 + k, 14 - 2 * Math.max(0, 5 - k), 1, k % 2 ? roofD : roof);
+    rect(g, x + 11, y + 1, 2, 3, hex('#6b665f'));
+    // stone house: grey blocks, slate roof
+    [x, y] = at(OV.STONE_HOUSE + sn);
+    shadow(x, y, 15);
+    rect(g, x + 1, y + 6, 14, 9, hex('#a8a29a'));
+    for (let row = 0; row < 9; row += 2) for (let col = (row / 2) % 2 ? 0 : 2; col < 14; col += 4) rect(g, x + 1 + col, y + 6 + row, 1, 2, hex('#7d776f'));
+    for (let row = 1; row < 9; row += 2) rect(g, x + 1, y + 6 + row, 14, 1, hex('#8f8981'));
+    rect(g, x + 3, y + 9, 3, 3, hex('#ffe08a')); rect(g, x + 10, y + 9, 3, 3, hex('#ffe08a')); rect(g, x + 7, y + 10, 2, 5, hex('#3a2a1a'));
+    const sl = sn ? hex('#eef3f6') : hex('#4a5a7a'), slD = sn ? hex('#c9d6de') : hex('#36445e');
+    for (let k = 0; k < 5; k++) rect(g, x + 4 - k + 1, y + 1 + k, 8 + 2 * k - 2, 1, k % 2 ? slD : sl);
+  }
+  { // granary: round silo with conical roof
+    const [x, y] = at(OV.GRANARY); shadow(x, y, 12);
+    rect(g, x + 3, y + 6, 10, 9, hex('#d8b878')); for (let k = 0; k < 9; k += 3) rect(g, x + 3, y + 6 + k, 10, 1, hex('#b89858'));
+    for (let k = 0; k < 5; k++) rect(g, x + 8 - k - 1, y + 1 + k, 2 * k + 2, 1, hex('#c9a030'));
+    rect(g, x + 7, y + 11, 2, 4, hex('#6b4a2e'));
+  }
+  { // well
+    const [x, y] = at(OV.WELL); shadow(x, y, 10);
+    rect(g, x + 4, y + 9, 8, 6, hex('#9a948c')); rect(g, x + 5, y + 10, 6, 2, hex('#3a6aa8'));
+    rect(g, x + 4, y + 4, 1, 6, hex('#6b4a2e')); rect(g, x + 11, y + 4, 1, 6, hex('#6b4a2e')); rect(g, x + 3, y + 3, 10, 2, hex('#8a3a2a'));
+    rect(g, x + 7, y + 5, 2, 3, hex('#8a6a3a'));
+  }
+  { // school: long building with bell
+    const [x, y] = at(OV.SCHOOL); shadow(x, y, 16);
+    rect(g, x, y + 7, 16, 8, hex('#e8dcc0')); rect(g, x + 2, y + 9, 2, 2, hex('#5b8de0')); rect(g, x + 6, y + 9, 2, 2, hex('#5b8de0')); rect(g, x + 12, y + 9, 2, 2, hex('#5b8de0'));
+    rect(g, x + 9, y + 11, 2, 4, hex('#4a3020'));
+    for (let k = 0; k < 4; k++) rect(g, x + 3 - k + 1, y + 3 + k, 12 + 2 * k - 2, 1, hex('#2a6a5a'));
+    rect(g, x + 7, y, 2, 3, hex('#f2c14e'));
+  }
+  { // construction site / upgrade scaffold
+    const [x, y] = at(OV.SITE); const wood = hex('#8a5a30');
+    for (const cx of [2, 7, 13]) rect(g, x + cx, y + 4, 1, 11, wood);
+    rect(g, x + 2, y + 4, 12, 1, wood); rect(g, x + 2, y + 9, 12, 1, wood);
+    rect(g, x + 4, y + 13, 4, 2, hex('#a8a29a')); rect(g, x + 9, y + 13, 4, 2, hex('#a0703c'));
+  }
+  // fire: 4 flickering frames
+  for (let f = 0; f < 4; f++) {
+    const [x, y] = at(OV.FIRE + f);
+    const r = new Rng('fire' + f);
+    for (let k = 0; k < 7; k++) {
+      const fx = 1 + r.int(13), h = 4 + r.int(9);
+      for (let j = 0; j < h; j++) {
+        const col = j < h * 0.3 ? hex('#ffe46a') : j < h * 0.7 ? hex('#ff9a2a') : hex('#d8402a');
+        rect(g, x + fx + (j % 3 === 0 ? 1 : 0), y + 15 - j, Math.max(1, 3 - Math.floor(j / 3)), 1, col, 0.9);
+      }
+    }
+    for (let k = 0; k < 3; k++) px(g, x + r.int(16), y + r.int(5), hex('#8a8680'), 0.7);
+  }
+  // roads: dirt paths that connect to neighbours (bitmask N1 E2 S4 W8)
+  const dirt = hex('#b08a5a'), dirtD = hex('#97744a');
+  for (let m = 0; m < 16; m++) {
+    const [x, y] = at(OV.ROAD + m);
+    rect(g, x + 5, y + 5, 6, 6, dirt);
+    if (m & 1) rect(g, x + 5, y, 6, 6, dirt);
+    if (m & 2) rect(g, x + 10, y + 5, 6, 6, dirt);
+    if (m & 4) rect(g, x + 5, y + 10, 6, 6, dirt);
+    if (m & 8) rect(g, x, y + 5, 6, 6, dirt);
+    for (let k = 0; k < 10; k++) { const px_ = 5 + ((k * 7) % 6), py = 5 + ((k * 5) % 6); px(g, x + px_, y + py, dirtD); }
+  }
   return c;
 }
 
@@ -281,6 +354,9 @@ export function icon(kind: string, scale = 2): string {
     case 'chart': R(1, 5, 1, 2, '#58a846'); R(3, 3, 1, 4, '#f0d050'); R(5, 1, 1, 6, '#e8445a'); R(0, 7, 8, 1, '#ffffff'); break;
     case 'save': R(1, 1, 6, 6, '#5b8de0'); R(2, 1, 4, 2, '#ffffff'); R(2, 4, 4, 3, '#2a3a6a'); break;
     case 'eye': R(1, 3, 6, 2, '#ffffff'); R(2, 2, 4, 4, '#ffffff'); R(3, 3, 2, 2, '#2a2a2a'); break;
+    case 'bolt': R(4, 0, 3, 1, '#ffe46a'); R(3, 1, 3, 1, '#ffe46a'); R(2, 2, 3, 1, '#ffe46a'); R(2, 3, 5, 1, '#ffd24a'); R(4, 4, 2, 1, '#ffd24a'); R(3, 5, 2, 1, '#ffd24a'); R(2, 6, 2, 1, '#f0b030'); R(1, 7, 2, 1, '#f0b030'); break;
+    case 'bulb': R(2, 0, 4, 1, '#ffe46a'); R(1, 1, 6, 3, '#ffe46a'); R(2, 4, 4, 1, '#ffd24a'); R(3, 5, 2, 1, '#a9b0cf'); R(3, 6, 2, 1, '#8a8f9f'); P(2, 1, '#ffffff'); break;
+    case 'mana': R(3, 0, 2, 1, '#9cc4ff'); R(2, 1, 4, 2, '#5b8de0'); R(1, 3, 6, 3, '#5b8de0'); R(2, 6, 4, 1, '#3a5aa8'); P(2, 3, '#c8dbff'); break;
   }
   return c.toDataURL();
 }
@@ -308,3 +384,41 @@ export function flagURL(kind: number, color: number, w = 24, h = 16) {
 }
 
 export const CIV_COLORS = [0xd94a3a, 0x3a7fd9, 0xe0b62a, 0x7a4ad9, 0x2ab08a, 0xe0732a, 0xd94a9a, 0x5a6a7a];
+
+// Power icons: one small glyph per category, tinted by category colour.
+export const POWER_COLORS: Record<string, string> = { creation: '#6fcf5a', blessing: '#f2c14e', civilization: '#9cc4ff', destruction: '#ff7a5a', genetic: '#e05bd0' };
+export function powerIcon(cat: string, key: string, scale = 3): string {
+  const c = document.createElement('canvas'); c.width = c.height = 10 * scale; const g = c.getContext('2d')!; g.scale(scale, scale);
+  const col = POWER_COLORS[cat] ?? '#ffffff';
+  const R = (x: number, y: number, w: number, h: number, cc = col) => { g.fillStyle = cc; g.fillRect(x, y, w, h); };
+  g.fillStyle = '#0e1226'; g.fillRect(0, 0, 10, 10);
+  const shapes: Record<string, () => void> = {
+    bless_wilds: () => { R(4, 5, 2, 4, '#6b4a2e'); R(2, 2, 6, 4); R(3, 1, 4, 1); R(3, 3, 1, 1, '#d9304a'); R(6, 4, 1, 1, '#d9304a'); },
+    grow_forest: () => { R(1, 6, 1, 3, '#6b4a2e'); R(0, 3, 3, 3); R(6, 6, 1, 3, '#6b4a2e'); R(5, 2, 3, 4); R(4, 4, 1, 1); },
+    fertile_soil: () => { R(1, 6, 8, 3, '#7a5232'); R(2, 4, 1, 2); R(5, 3, 1, 3); R(7, 5, 1, 1); },
+    spring: () => { R(2, 5, 6, 3, '#3f86c6'); R(4, 1, 2, 4, '#9cc4ff'); R(3, 2, 1, 1, '#9cc4ff'); R(6, 2, 1, 1, '#9cc4ff'); },
+    raise_land: () => { R(1, 7, 8, 2, '#3f86c6'); R(3, 3, 4, 4); R(4, 1, 2, 2); },
+    settlers: () => { R(1, 2, 2, 2, '#f1c9a5'); R(1, 4, 2, 4); R(6, 2, 2, 2, '#f1c9a5'); R(6, 4, 2, 4, '#9cc4ff'); },
+    heal: () => { R(4, 1, 2, 8); R(1, 4, 8, 2); },
+    feast: () => { R(1, 5, 8, 3, '#c08a40'); R(2, 3, 2, 2); R(5, 2, 3, 3, '#d9304a'); },
+    rain: () => { R(1, 1, 8, 3, '#a9b0cf'); R(2, 5, 1, 2, '#5b8de0'); R(5, 6, 1, 2, '#5b8de0'); R(7, 5, 1, 2, '#5b8de0'); },
+    bless_harvest: () => { for (const x of [2, 4, 6]) { R(x, 3, 1, 6, '#c9a030'); R(x, 2, 1, 2, '#f0d050'); } },
+    fertility: () => { R(2, 3, 2, 2, '#f6a6c0'); R(6, 3, 2, 2, '#f6a6c0'); R(2, 4, 6, 2, '#f6a6c0'); R(3, 6, 4, 1, '#f6a6c0'); R(4, 7, 2, 1, '#f6a6c0'); },
+    inspire: () => { R(3, 1, 4, 4); R(4, 5, 2, 2, '#a9b0cf'); R(1, 2, 1, 1); R(8, 2, 1, 1); },
+    grant_tech: () => { R(1, 2, 8, 6, '#e8d8a8'); R(2, 3, 6, 1, '#8a7a5a'); R(2, 5, 4, 1, '#8a7a5a'); },
+    calm: () => { R(1, 5, 8, 1); R(2, 3, 6, 1); R(3, 7, 4, 1); },
+    meteor: () => { R(5, 5, 4, 4, '#ff9a2a'); R(6, 6, 2, 2, '#ffe46a'); R(1, 1, 2, 2); R(3, 3, 2, 2); },
+    lightning: () => { R(5, 0, 3, 1); R(4, 1, 3, 1); R(3, 2, 3, 2); R(4, 4, 2, 1); R(3, 5, 2, 2); R(2, 7, 2, 2); },
+    wildfire: () => { R(2, 4, 6, 5, '#d8402a'); R(3, 2, 4, 4, '#ff9a2a'); R(4, 3, 2, 3, '#ffe46a'); },
+    drought: () => { R(3, 1, 4, 4, '#ffd24a'); R(1, 7, 8, 2, '#c8a24e'); R(3, 7, 1, 1, '#6b4a2e'); R(6, 8, 1, 1, '#6b4a2e'); },
+    plague: () => { R(3, 2, 4, 4, '#9acf5a'); R(2, 3, 6, 2, '#9acf5a'); R(4, 3, 1, 1, '#2a2a2a'); R(6, 7, 2, 2, '#9acf5a'); R(1, 7, 1, 1, '#9acf5a'); },
+    quake: () => { R(0, 5, 10, 4, '#8b8680'); R(4, 5, 1, 2, '#0e1226'); R(5, 7, 1, 2, '#0e1226'); R(3, 2, 1, 2); R(7, 1, 1, 2); },
+    blizzard: () => { R(1, 1, 1, 1, '#ffffff'); R(4, 2, 1, 1, '#ffffff'); R(7, 1, 1, 1, '#ffffff'); R(2, 5, 1, 1, '#ffffff'); R(6, 5, 1, 1, '#ffffff'); R(4, 8, 1, 1, '#ffffff'); R(0, 3, 10, 1, '#c8dbff'); },
+    mutate: () => { for (let y = 0; y < 10; y++) { const a = Math.round(4.5 + Math.sin(y * 0.9) * 3.5); R(a, y, 1, 1); R(9 - a, y, 1, 1, '#ffffff'); } },
+    gift_mutation: () => { R(4, 0, 2, 2); R(2, 2, 6, 6); R(4, 8, 2, 2); R(0, 4, 2, 2); R(8, 4, 2, 2); R(4, 4, 2, 2, '#ffffff'); },
+    bless_trait: () => { R(1, 7, 2, 2); R(4, 4, 2, 5); R(7, 1, 2, 8); },
+  };
+  (shapes[key] ?? (() => R(3, 3, 4, 4)))();
+  g.strokeStyle = col; g.lineWidth = 1 / scale * 2; g.strokeRect(0.2, 0.2, 9.6, 9.6);
+  return c.toDataURL();
+}

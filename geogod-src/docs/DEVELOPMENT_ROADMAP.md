@@ -11,14 +11,14 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 
 ## Phase 2 — Civilization development 🟡
 ✅ jobs, settlement planning, conservation ledger, event history, genetic dashboards, multiple civilizations ·
-⬜ more buildings (granary, well, storage, workshop, roads — data entries exist for 3 of 60+) ·
-⬜ technology tree (knowledge resource, eras) · ⬜ settlement splitting / migration / new settlements ·
-⬜ trade, stone/iron/clay economy · ⬜ visible growth in sophistication (building tiers)
+✅ technology tree with knowledge, 17 techs in 3 eras · ✅ 8 building types incl. house tiers, granary, well, school ·
+✅ roads · ✅ stone quarrying · ⬜ Medieval and later eras · ⬜ 60+ buildings ·
+⬜ settlement splitting / migration / new settlements · ⬜ trade, iron/clay/gold economy · ⬜ government and culture
 
-## Phase 3 — God gameplay ⬜
-Mana, cooldowns, 50+ data-driven powers (creation, blessing, destruction, genetic, civilization),
-discrete rare mutations, disasters with simulation consequences (wildfire spread, floods, quakes),
-terrain editing, better animation.
+## Phase 3 — God gameplay 🟡
+✅ mana, cooldowns, 24 data-driven powers in 5 groups with targeting and confirmation · ✅ 10 rare mutations ·
+✅ wildfire spread, meteor craters, quakes, plague, blizzard, drought · ✅ terrain edits (spring, raise land, forest) ·
+⬜ 50+ powers · ⬜ floods, tsunamis, volcano eruptions · ⬜ animals · ⬜ freehand terrain painting · ⬜ richer animation
 
 ## Phase 4 — Weekly Challenge ⬜
 Cloudflare Worker + Durable Objects (SQLite) server; private profiles with secret tokens; weekly seed and
@@ -35,7 +35,6 @@ More technologies, buildings, animals, powers, biomes, culture, audio, tutorial,
 
 ## Known issues
 - Some seeds start the founders in poor land and the population dwindles (harness: see BALANCING.md).
-- Huts are sometimes over-built after population crashes (empty huts are reused, not demolished).
 - Famines can kill most of a population within a year; no migration yet to soften them.
 - Child sprites use the adult sheet scaled down.
 - Web fonts load from Google Fonts; without network the UI falls back to system fonts.

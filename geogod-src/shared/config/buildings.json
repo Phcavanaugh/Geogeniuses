@@ -1,8 +1,13 @@
 {
-  "_doc": "Data-driven buildings. cost = materials consumed; work = builder-ticks of labour; housing = residents.",
+  "_doc": "Data-driven buildings. cost = materials consumed; work = builder-ticks of labour; housing = residents; shelter = degrees of cold protection; tech = technology required. Building tiers are chosen automatically by need.",
   "buildings": [
     {"key":"campfire","name":"Campfire","cost":{},"work":0,"housing":0,"warmth":6,"storage":true,"sprite":"campfire"},
     {"key":"hut","name":"Hut","cost":{"wood":14},"work":14,"housing":5,"shelter":12,"sprite":"hut"},
-    {"key":"farm","name":"Farm plot","cost":{},"work":3,"housing":0,"plot":true,"sprite":"farm"}
+    {"key":"house","name":"Timber house","cost":{"wood":30},"work":22,"housing":7,"shelter":16,"tech":"carpentry","upgradeOf":"hut","sprite":"house"},
+    {"key":"stone_house","name":"Stone house","cost":{"wood":10,"stone":30},"work":30,"housing":8,"shelter":20,"tech":"masonry","upgradeOf":"house","sprite":"stone_house"},
+    {"key":"farm","name":"Farm plot","cost":{},"work":3,"housing":0,"plot":true,"tech":"agriculture","sprite":"farm"},
+    {"key":"granary","name":"Granary","cost":{"wood":25},"work":20,"housing":0,"tech":"pottery","spoil":0.6,"sprite":"granary"},
+    {"key":"well","name":"Well","cost":{"wood":10},"work":12,"housing":0,"tech":"wells","water":true,"sprite":"well"},
+    {"key":"school","name":"School","cost":{"wood":35},"work":30,"housing":0,"tech":"writing","knowledge":1.25,"childLearning":1.5,"sprite":"school"}
   ]
 }

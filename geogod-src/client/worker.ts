@@ -2,7 +2,9 @@
 // Runs the simulation off the main thread so rendering stays smooth at any speed.
 import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
-import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution } from '../shared/sim/view';
+import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
+import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
+import { TECHS, ERAS } from '../shared/sim/sim';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 
@@ -34,7 +36,8 @@ function sendTiles(force = false) {
   for (let i = 0; i < n; i++) snow[i] = sim.world.snow[i] > 50 ? 1 : 0;
   const ov = overlay.slice();
   const owner = Int8Array.from(sim.world.owner);
-  post({ type: 'tiles', overlay: ov, snow, owner, force }, [ov.buffer, snow.buffer, owner.buffer]);
+  const terrain = sim.world.terrain.slice();
+  post({ type: 'tiles', overlay: ov, snow, owner, terrain, force }, [ov.buffer, snow.buffer, owner.buffer, terrain.buffer]);
 }
 
 function sendFrame() {
@@ -44,6 +47,8 @@ function sendFrame() {
     type: 'frame', tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
     weather: sim.weather, people, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
+    god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited,
+      powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
   }, [people.buffer]);
 }
 
@@ -74,7 +79,7 @@ self.onmessage = (e: MessageEvent) => {
   try {
     switch (m.type) {
       case 'new': {
-        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[] });
+        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters });
         speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
       case 'load': { sim = loadSim(m.json); speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
@@ -98,6 +103,15 @@ self.onmessage = (e: MessageEvent) => {
           ledger: sim.ledger, records: sim.records });
         break;
       }
+      case 'power': {
+        if (!sim) break;
+        const res = applyPower(sim, m.cmd);
+        post({ type: 'powerResult', req: m.req, ...res });
+        sendTiles(); sendFrame();
+        break;
+      }
+      case 'techs': if (sim) post({ type: 'techs', req: m.req, techs: TECHS, eras: ERAS, civs: sim.civs.map(c => ({ id: c.id, techs: c.techs, research: c.research, knowledge: c.knowledge, era: sim!.era(c) })) }); break;
+      case 'mutations': if (sim) post({ type: 'mutations', req: m.req, list: mutationCounts(sim, m.civ) }); break;
       case 'events': if (sim) post({ type: 'events', req: m.req, events: sim.events.slice(-400) }); break;
       case 'tile': {
         if (!sim) break;

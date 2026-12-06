@@ -1,0 +1,15 @@
+{
+  "_doc": "Rare discrete mutations. Each has one locus with two allele copies. dominant = shows with one copy; recessive = needs two. chance = per-allele chance of arising fresh at each birth. Effects: traits = added to expressed trait values at birth; other keys are read by the simulation.",
+  "mutations": [
+    {"key":"giant","name":"Giant","inheritance":"dominant","chance":0.0006,"traits":{"bodySize":22,"strength":14},"desc":"Huge and strong, and always hungry."},
+    {"key":"miniature","name":"Miniature","inheritance":"recessive","chance":0.003,"traits":{"bodySize":-25,"strength":-8,"agility":10},"desc":"Tiny, nimble and cheap to feed."},
+    {"key":"twins","name":"Twin births","inheritance":"dominant","chance":0.0008,"effects":{"twins":0.5},"desc":"Mothers often have twins."},
+    {"key":"regeneration","name":"Regeneration","inheritance":"recessive","chance":0.002,"effects":{"heal":3},"desc":"Wounds and illness heal three times as fast."},
+    {"key":"longlived","name":"Long-lived","inheritance":"recessive","chance":0.002,"effects":{"lifespan":20},"desc":"Ages about twenty years more slowly."},
+    {"key":"catseye","name":"Cat's eyes","inheritance":"dominant","chance":0.0006,"traits":{"nightVision":45},"desc":"Sees clearly in the dark."},
+    {"key":"fireproof","name":"Fireproof skin","inheritance":"recessive","chance":0.0015,"effects":{"fireproof":1},"traits":{"heatTolerance":20},"desc":"Unharmed by flames and heat."},
+    {"key":"photosynthetic","name":"Green skin","inheritance":"recessive","chance":0.0012,"effects":{"sunFood":0.3},"desc":"Makes some of their own food in summer sunshine."},
+    {"key":"sharpmind","name":"Exceptional memory","inheritance":"dominant","chance":0.0006,"traits":{"memory":30,"learning":12},"desc":"Forgets nothing they learn."},
+    {"key":"arcane","name":"Magical affinity","inheritance":"recessive","chance":0.001,"effects":{"knowledge":4},"desc":"A spark of insight: discovers knowledge four times as fast."}
+  ]
+}

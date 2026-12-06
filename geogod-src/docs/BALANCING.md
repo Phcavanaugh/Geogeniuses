@@ -11,37 +11,37 @@ high fertility + drive; low fertility + high parental care; intelligence + curio
 cooperation + industriousness; low metabolism + high food efficiency; environmental tolerance; narrow
 diversity (every trait ±2); broad diversity (every trait ±35).
 
-## Latest results (60 years × 4 seeds × 96×96, 20 founders) — see harness-results.md for every run
-| Strategy | Median final | Median peak | Extinct | Mean births |
+## Latest results (after technology, buildings and powers; 60 years × 4 seeds × 96×96, 20 founders)
+Full per-run table: `harness-results.md`.
+
+| Strategy | Median final | Extinct | Mean births | Famine years |
 |---|---|---|---|---|
-| Balanced | 49 | 60 | 1/4 | 111 |
-| High fertility + drive | 42 | 63 | 1/4 | 175 |
-| Low fertility + parental care | 38 | 46 | 1/4 | 69 |
-| Intelligence + curiosity | 40 | 49 | 1/4 | 105 |
-| Strength + aggression | 21 | 39 | 1/4 | 88 |
-| Cooperation + industriousness | 33 | 63 | 1/4 | 112 |
-| Low metabolism + high efficiency | 72 | 102 | 0/4 | 227 |
-| Environmental tolerance | 42 | 66 | 1/4 | 109 |
-| Narrow diversity | 29 | 62 | 1/4 | 100 |
-| Broad diversity | 38 | 75 | 1/4 | 147 |
+| Balanced | 109 | 0/4 | 218 | 0.0 |
+| High fertility + drive | 84 (peak 151) | 0/4 | 377 | 0.0 |
+| Low fertility + parental care | 109 | 0/4 | 149 | 0.0 |
+| Intelligence + curiosity | 82 | 0/4 | 160 | 0.0 |
+| Strength + aggression | 103 | 0/4 | 173 | 0.3 |
+| Cooperation + industriousness | 116 | 0/4 | 228 | 0.0 |
+| Low metabolism + high efficiency | 147 | 0/4 | 259 | 0.0 |
+| Environmental tolerance | 97 | 0/4 | 224 | 0.0 |
+| Narrow diversity | 105 | 0/4 | 204 | 0.0 |
+| Broad diversity | 146 | 0/4 | 223 | 0.0 |
 
 ## What the results say
-- **No scripted growth, real boom and bust.** Populations grow from 20 to 40–150, crash in drought or cold
-  years (one run lost 85% in a single famine) and recover. Crashes come from the weather stream, identical
-  for every strategy on a seed.
-- **One seed (h2) is lethal for almost every strategy**: the founding site cannot carry the band. World
-  start-site selection needs work (Phase 2: carrying-capacity check, migration).
-- **Diversity is preserved.** Average gene SD after 60 years is 0.96–1.03× the founders' (narrow-diversity
-  founders gain variance through mutation and recombination: 1.74×).
-- **High fertility + drive** produces the most births but not the largest population: more famine years
-  (2.8 vs 1.5) — the intended "boom then starve" dynamic.
-- **Low fertility + parental care** has fewer births but steadier survival.
-- **Strength + aggression** does worst: strength and size raise food demand and aggression adds quarrels.
-- ⚠ **Low metabolism + high food efficiency currently dominates** (no extinctions, highest population).
-  Its intended cost — "limits peak physical output" — is too weak (work speed only ±15% from metabolism).
-  To fix next: stronger metabolism→work-speed link and cold-exposure cost for low metabolism, then re-run.
-- Selection shifts after 60 years are modest (±5–8 points on unselected-looking traits, which is mostly drift
-  in populations of 20–100). Clear directional selection needs longer runs and harsher scenarios.
+- **Start sites fixed.** The previous lethal seed now survives: start-site scoring prefers longer growing seasons and
+  winter still yields a little wild food and fish.
+- **Farming changes everything.** With agriculture discovered around year 4 and granaries cutting spoilage,
+  famines nearly disappear on ordinary worlds. Default play is now on the easy side; harder weekly scenarios
+  (cold, drought, plague) and natural disasters are where strategies will separate.
+- **Evolution is visible.** Every strategy shows healing rate and constitution rising (+5 to +18 points in 60 years),
+  driven by illness deaths — no code nudges those traits.
+- **High fertility + drive** booms (peak 151, the most births) then falls back (final 84): more mouths, more illness
+  in crowded huts.
+- **Broad diversity** gives selection the most to work with (healing rate +18) and ends among the largest.
+- ⚠ **Low metabolism + high efficiency is still the strongest single build.** Its costs (slower work, colder) were
+  increased but abundance hides them. Next steps: cost more points in the weekly budget, or make metabolism matter for
+  cold survival and work output in harder scenarios.
+- **Diversity holds**: gene SD stays at 0.99–1.06× the founders' (narrow founders gain variance: 1.84×).
 
 ## Performance
 Single-thread throughput is about 750,000 person-ticks per second in Node 22 (harness tick rates per run are
