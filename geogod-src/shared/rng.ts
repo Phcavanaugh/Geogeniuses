@@ -58,8 +58,8 @@ export class Rng {
   setState(s: number[]) { [this.a, this.b, this.c, this.d] = s; }
 }
 
-export type StreamName = 'world' | 'weather' | 'events' | 'genetics' | 'behavior' | 'names';
-export const STREAMS: StreamName[] = ['world', 'weather', 'events', 'genetics', 'behavior', 'names'];
+export type StreamName = 'world' | 'weather' | 'events' | 'genetics' | 'behavior' | 'names' | 'animals';
+export const STREAMS: StreamName[] = ['world', 'weather', 'events', 'genetics', 'behavior', 'names', 'animals'];
 
 export function makeStreams(seed: string): Record<StreamName, Rng> {
   const out = {} as Record<StreamName, Rng>;

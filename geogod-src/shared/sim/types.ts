@@ -2,14 +2,14 @@ import type { Genome, FounderSpec } from '../genetics/genetics';
 
 export const enum Act {
   Idle = 0, Eat, Drink, Sleep, Forage, Deposit, Chop, Build, Farm, Socialize, SeekPartner,
-  Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander, Quarry,
+  Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander, Quarry, Raid, Flee, Hunt,
 }
 export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
   'Building', 'Farming', 'Socializing', 'Looking for a partner', 'Family time', 'Caring for a child', 'Praying',
-  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone'];
+  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone', 'Raiding', 'Fleeing', 'Hunting'];
 
-export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child }
-export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child'];
+export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child, Warrior }
+export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child', 'Warrior'];
 
 export const SKILLS = ['foraging', 'farming', 'woodcutting', 'building'] as const;
 export const NSKILL = SKILLS.length;
@@ -44,6 +44,7 @@ export interface Person {
   carer: number;        // tick last cared for (infants)
   path: number[]; pathFor: number; // cached route to `stand`
   mut: Uint8Array; mx: number;     // rare-mutation alleles and expressed mask
+  raidCd?: number;                 // tick before which this warrior won't raid again
   mutBoost: number;                // tick until which this person's children mutate ten times as often
 }
 
@@ -71,6 +72,8 @@ export interface Settlement {
   buildings: number[];
   members: number[];    // rebuilt daily
   radius: number;
+  alarmUntil?: number;  // tick until which raiders have been seen here
+  protectedUntil?: number; // recently conquered: can't change hands again yet
 }
 
 export interface Civ {
@@ -99,3 +102,6 @@ export interface Ledger {
 }
 
 export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number }
+
+export type RelationState = 'none' | 'peace' | 'ally' | 'war';
+export interface Relation { a: number; b: number; opinion: number; state: RelationState; contact: boolean; since: number; weariness: number; truceUntil: number; deaths: [number, number]; traded: number }

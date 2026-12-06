@@ -46,7 +46,8 @@ function percentile(arr: Float32Array, p: number): number {
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 }
 
-export function generateWorld(seed: string, size: number): World {
+export interface WorldParams { seaLevelPercentile?: number; tempOffset?: number; moistureOffset?: number; islands?: boolean; volcanoShare?: number; fertilityMul?: number }
+export function generateWorld(seed: string, size: number, params: WorldParams = {}): World {
   const n = size * size;
   const rng = new Rng(seed, 'world');
   const elevN = new Simplex2(rng), moistN = new Simplex2(rng), tempN = new Simplex2(rng);
@@ -60,11 +61,12 @@ export function generateWorld(seed: string, size: number): World {
     const nx = x / size - 0.5, ny = y / size - 0.5;
     const d = Math.sqrt(nx * nx + ny * ny) * 2; // 0 center .. ~1.4 corners
     let el = elevN.fbm(x * sc, y * sc, 6) * 0.9 + elevN.fbm(x * sc * 0.35 + 50, y * sc * 0.35, 3) * 0.6;
-    el -= Math.pow(d, 2.4) * 1.2; // ocean around the edges
+    if (params.islands) el += elevN.fbm(x * sc * 2.5 + 300, y * sc * 2.5, 3) * 0.7 - Math.pow(d, 3) * 0.6; // many small islands
+    else el -= Math.pow(d, 2.4) * 1.2; // ocean around the edges
     e[i] = el;
     m[i] = moistN.fbm(x * sc * 1.2 + 100, y * sc * 1.2, 5);
   }
-  const sea = percentile(e, cfg.seaLevelPercentile);
+  const sea = percentile(e, params.seaLevelPercentile ?? cfg.seaLevelPercentile);
   const mtn = percentile(e, cfg.mountainPercentile);
   const top = percentile(e, 0.999);
 
@@ -86,9 +88,9 @@ export function generateWorld(seed: string, size: number): World {
     const rel = land ? (e[i] - sea) / Math.max(1e-6, top - sea) : 0;
     world.elevation[i] = land ? Math.min(255, 60 + Math.round(rel * 195)) : Math.max(0, Math.round(59 * (1 - (sea - e[i]) / 0.6)));
     const lat = y / (size - 1); // 0 = north (cold), 1 = south (warm)
-    const temp = cfg.minTempC + (cfg.maxTempC - cfg.minTempC) * lat + tempN.fbm(x * sc, y * sc, 3) * 5 - Math.max(0, rel) * 13;
+    const temp = (params.tempOffset ?? 0) + cfg.minTempC + (cfg.maxTempC - cfg.minTempC) * lat + tempN.fbm(x * sc, y * sc, 3) * 5 - Math.max(0, rel) * 13;
     world.temperature[i] = Math.max(-40, Math.min(45, Math.round(temp)));
-    world.moisture[i] = Math.max(0, Math.min(100, Math.round(((m[i] - mLo) / (mHi - mLo)) * 100)));
+    world.moisture[i] = Math.max(0, Math.min(100, Math.round(((m[i] - mLo) / (mHi - mLo)) * 100 + (params.moistureOffset ?? 0))));
     if (!land) {
       world.terrain[i] = T.Ocean;
       world.waterDepth[i] = Math.min(255, Math.round((sea - e[i]) * 400));
@@ -171,7 +173,7 @@ export function generateWorld(seed: string, size: number): World {
     const temp = world.temperature[i], mo = world.moisture[i];
     let t: T;
     const nearOcean = nbrs8(size, x, y).some(j => world.terrain[j] === T.Ocean);
-    if (e[i] >= mtn) t = volcN.fbm(x * sc * 2, y * sc * 2, 2) > 0.45 ? T.Volcanic : T.Mountain;
+    if (e[i] >= mtn) t = volcN.fbm(x * sc * 2, y * sc * 2, 2) > 0.45 - (params.volcanoShare ?? 0) ? T.Volcanic : T.Mountain;
     else if (nearOcean && e[i] < sea + (mtn - sea) * 0.06) t = T.Beach;
     else if (temp < -1) t = T.Tundra;
     else if (mo > 78 && e[i] < sea + (mtn - sea) * 0.25 && temp > 6) t = T.Swamp;
@@ -186,7 +188,7 @@ export function generateWorld(seed: string, size: number): World {
     const def = TERRAIN[world.terrain[i]];
     const x = i % size, y = (i / size) | 0;
     const jitter = 0.75 + rng.next() * 0.5;
-    world.fertility[i] = def.water ? 0 : Math.max(0, Math.min(100, def.fertility * (0.6 + world.moisture[i] / 125) * jitter));
+    world.fertility[i] = def.water ? 0 : Math.max(0, Math.min(100, def.fertility * (0.6 + world.moisture[i] / 125) * jitter * (params.fertilityMul ?? 1)));
     world.food[i] = def.forageMax * (0.6 + rng.next() * 0.4);
     world.wood[i] = def.woodMax * (0.5 + rng.next() * 0.5);
     if (def.water) continue;

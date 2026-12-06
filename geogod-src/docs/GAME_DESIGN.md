@@ -53,6 +53,31 @@ in store, builders upgrade huts to timber houses and then stone houses. A granar
 (writing) are built once. Woodcutters quarry stone after masonry. Paths that many people walk become roads, which are
 faster to walk on.
 
+## Peoples meeting: diplomacy and war
+Each month every pair of civilizations within about 45 tiles is in contact. Opinion drifts with both peoples' average
+temperament (aggression lowers it; cooperation and empathy raise it), crowded borders and trade. Friendly peoples trade
+food from surplus to need, exchange single migrants (mixing their genes) and, above 60, ally and teach each other
+technologies. A warlike people (aggression and ambition over empathy and cooperation) that dislikes a neighbour and
+is well fed may declare war, more readily if it is stronger. In war each village names warriors (its strongest
+fighters); they raid the nearest enemy village, steal food, sometimes set homes alight, and duel defenders. Brave
+villagers defend (with a home advantage); the timid flee. A village with no adults left is conquered and its people
+join the victors. Wars end when war weariness (time and deaths) builds up or one side is crushed, followed by a
+six-year truce. Combat depends on strength, agility, endurance, size, dexterity, courage, health and weapons
+technology. Powers: Whisper of peace and Whisper of war.
+
+## Scenarios and difficulty
+`shared/config/scenarios.json`. Difficulty (Easy / Normal / Harsh) scales wild food, harvests, illness, temperature,
+starvation and weather swings. Scenarios: Standard, Garden of Eden, Ice Age, Endless Winter, Desert Kingdom,
+Archipelago, Volcanic Islands (eruptions every 6 years), Great Plague (epidemics every 12 years), Unstable Climate,
+Great Flood (the sea rises every decade) and Hostile Wilderness (three times the predators). Scenario disasters come
+from a per-year stream shared by every player on the seed.
+
+## Animals
+Deer graze, breed and flee; hunters with stone tools chase them for meat. Wolf packs hunt deer, and when desperate
+attack children, the wounded or people alone, but fear village fires. Bears are territorial and strike anyone who comes
+too close. Strong, brave, agile villagers sometimes fight them off. Wildlife wanders back in from the wilds when local
+numbers fall. Powers: Release herds and Unleash wolves.
+
 ## Villages and migration
 Every 30 days each village checks whether it is crowded (more than about 55 people, more if its people are loyal) or
 starving. If so, the most restless adults (low loyalty, high ambition, curiosity and risk tolerance) leave with their

@@ -6,6 +6,8 @@ import { isWalkable } from '../world/world';
 import { founderGenome, NT, TRAITS, GEN } from '../genetics/genetics';
 import { MUTS, NM, expressedMask, applyMutTraits } from '../genetics/mutations';
 import { Rng } from '../rng';
+import { getRel } from './diplomacy';
+import { spawnAnimals } from './animals';
 
 export interface PowerDef { key: string; name: string; cat: string; mana: number; cooldown: number; radius: number; target: 'tile' | 'person' | 'civ'; weekly: boolean; confirm?: boolean; desc: string }
 export const POWERS: PowerDef[] = (powerCfg as any).powers;
@@ -87,6 +89,8 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
       }
       msg = `Two newcomers join ${c.name}.`; break;
     }
+    case 'release_herds': if (!isWalkable(w, tile)) return { ok: false, message: 'Choose land' }; spawnAnimals(sim, 'deer', tile, 6); msg = 'A herd of deer wanders in.'; break;
+    case 'unleash_wolves': { if (!isWalkable(w, tile)) return { ok: false, message: 'Choose land' }; const before = sim.animals.length; spawnAnimals(sim, 'wolf', tile, 4); for (const a of sim.animals.slice(before)) a.hunger = 0.8; msg = 'Howls fill the night: a hungry wolf pack appears.'; break; }
     case 'heal': for (const p of peopleNear(sim, tile, def.radius)) { p.health = p.maxHealth; p.sick = 0; } msg = 'A warm light heals the sick and wounded.'; break;
     case 'feast': {
       const st = sim.settlements.find(s => s.civ === civ!.id); if (!st) return { ok: false, message: 'No settlement' };
@@ -103,6 +107,18 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     }
     case 'fertility': civ!.buffs.fertility = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; msg = `${civ!.name} is blessed with children.`; break;
     case 'calm': civ!.buffs.calm = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; msg = `A deep calm settles over ${civ!.name}.`; break;
+    case 'encourage_peace': {
+      for (const o of sim.civs) if (o.id !== civ!.id && o.alive) { const rel = getRel(sim, civ!.id, o.id); rel.opinion = Math.min(100, rel.opinion + 40); if (rel.state === 'war') rel.weariness = 1e6; }
+      msg = `${civ!.name} long for peace.`; break;
+    }
+    case 'encourage_war': {
+      const others = sim.civs.filter(o => o.id !== civ!.id && o.alive);
+      if (!others.length) return { ok: false, message: 'There is no one else to fight' };
+      const home = sim.settlements.find(x => x.civ === civ!.id && x.members.length);
+      others.sort((x, y) => { const cx = sim.settlements.find(z => z.civ === x.id && z.members.length), cy = sim.settlements.find(z => z.civ === y.id && z.members.length); return (cx && home ? sim.dist(cx.center, home.center) : 1e9) - (cy && home ? sim.dist(cy.center, home.center) : 1e9); });
+      const rel = getRel(sim, civ!.id, others[0].id); rel.opinion = Math.max(-100, rel.opinion - 60); rel.truceUntil = 0;
+      msg = `${civ!.name} grow hostile towards ${others[0].name}.`; break;
+    }
     case 'inspire': civ!.knowledge += 120; msg = `${civ!.name} is struck by inspiration.`; break;
     case 'grant_tech': {
       const key = civ!.research ?? sim.chooseResearch(civ!);

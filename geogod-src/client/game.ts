@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE, SEASONS, VARIANTS, OV, makeTerrainSheet, makeOverlaySheet, CIV_COLORS } from './art';
+import { TILE, SEASONS, VARIANTS, OV, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES } from './art';
 import { makePeopleTemplate, buildPeopleSheet, peopleFrame, BODY, PF } from './people';
 import { Act } from '../shared/sim/types';
 import { loadReplacementArt } from './assets';
@@ -31,6 +31,7 @@ export class WorldScene extends Phaser.Scene {
   ov: Uint8Array | null = null; snow: Uint8Array | null = null; owner: Int8Array | null = null;
   season = 1; waterFrame = 0; sway = 0;
   sprites = new Map<number, PSprite>();
+  beasts = new Map<number, { s: Phaser.GameObjects.Sprite; tx: number; ty: number; kind: number; flags: number; seen: number }>();
   frameNo = 0;
   fires = new Map<number, Phaser.GameObjects.Sprite>();
   night!: Phaser.GameObjects.Rectangle;
@@ -64,6 +65,8 @@ export class WorldScene extends Phaser.Scene {
     this.civSlots = colors.length;
     const peopleCanvas = buildPeopleSheet(repl.people ?? makePeopleTemplate(), colors);
     this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+    if (this.textures.exists('animals')) this.textures.remove('animals');
+    this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
 
     this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: this.W, height: this.H });
@@ -278,6 +281,15 @@ export class WorldScene extends Phaser.Scene {
       ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
     }
     for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); this.sprites.delete(id); }
+    const an: Float32Array | undefined = f.animals;
+    if (an) {
+      for (let k = 0; k < an.length; k += 5) {
+        const id = an[k]; let b = this.beasts.get(id);
+        if (!b) { b = { s: this.add.sprite(an[k + 1] * TILE, an[k + 2] * TILE, 'animals', an[k + 3] * A_FRAMES).setOrigin(0.5, 0.85), tx: an[k + 1], ty: an[k + 2], kind: an[k + 3], flags: 0, seen: 0 }; this.beasts.set(id, b); }
+        b.tx = an[k + 1]; b.ty = an[k + 2]; b.kind = an[k + 3]; b.flags = an[k + 4]; b.seen = this.frameNo;
+      }
+      for (const [id, b] of this.beasts) if (b.seen !== this.frameNo) { b.s.destroy(); this.beasts.delete(id); }
+    }
   }
 
   lastWater = 0; lastSway = 0; lastFire = 0; fireFrame = 0;
@@ -316,7 +328,7 @@ export class WorldScene extends Phaser.Scene {
       let f: number;
       if (act === Act.Sleep && !moving) f = PF.sleep;
       else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
-      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry) f = PF.work + walk2;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid) f = PF.work + walk2;
       else if (sick) f = PF.sick;
       else f = PF.idleA + idlePhase;
       s.setFrame(peopleFrame(Math.min(this.civSlots - 1, ps.civ), ps.id, body, f));
@@ -326,6 +338,19 @@ export class WorldScene extends Phaser.Scene {
       s.setAlpha(((ps.flags >> 8) & 1) ? 0.75 : 1);
     }
 
+    for (const b of this.beasts.values()) {
+      const tx = b.tx * TILE, ty = b.ty * TILE, s = b.s;
+      const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
+      s.setVisible(vis);
+      if (!vis) { s.x = tx; s.y = ty; continue; }
+      const dx = tx - s.x, dy = ty - s.y;
+      const far = dx * dx + dy * dy > (TILE * 8) ** 2;
+      s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
+      const moving = Math.abs(dx) + Math.abs(dy) > 0.5;
+      s.setFrame(b.kind * A_FRAMES + (b.flags && !moving ? 3 : moving ? 1 + walk2 : 0));
+      if (dx < -0.3) s.setFlipX(true); else if (dx > 0.3) s.setFlipX(false);
+      s.setDepth(10 + s.y * 0.001);
+    }
     // follow
     const fid = this.bridge.getFollow();
     if (fid >= 0) { const ps = this.sprites.get(fid); if (ps) cam.centerOn(ps.s.x, ps.s.y); }

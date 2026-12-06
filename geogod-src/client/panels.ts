@@ -59,10 +59,12 @@ const LIFE: Record<string, (o: string) => string> = {
   founder: () => 'Arrived as a founder', born: () => 'Born', partner: o => `Formed a family with ${o}`, child: o => `Welcomed a child, ${o}`,
   expecting: o => `Expecting a child with ${o}`, widowed: o => `Lost their partner ${o}`, sick: () => 'Fell ill', injured: () => 'Was injured in an accident',
   poisoned: () => 'Ate something poisonous', quarrel: o => `Quarrelled with ${o}`,
-  twin: () => 'Born a twin', gift: () => 'Touched by a god', settler: () => 'Arrived as a gift of the gods',
+  twin: () => 'Born a twin', battle: o => `Fought ${o} in battle`, migrated: () => 'Left to help found a new village', emigrated: () => 'Moved to live among another people', conquered: () => 'Their village was conquered', gift: () => 'Touched by a god', settler: () => 'Arrived as a gift of the gods',
 };
 function lifeText(e: any) {
   if (e.k.startsWith('died:')) return 'Died (' + e.k.slice(5) + ')';
+  if (e.k.startsWith('attacked:')) return 'Attacked by a ' + e.k.slice(9);
+  if (e.k.startsWith('killed:')) return 'Fought off and killed a ' + e.k.slice(7);
   const f = LIFE[e.k]; return f ? f(e.o?.name ?? 'someone') : e.k;
 }
 
@@ -134,6 +136,8 @@ export async function renderOverview(body: HTMLElement, req: Req, frame: any, ci
     h('dt', {}, c.settlements?.length > 1 ? 'Villages' : 'Settlement'), h('dd', {}, c.settlements?.length ? c.settlements.map((x: any, i: number) => [i ? ', ' : '', h('span', { class: 'link', onclick: () => (window as any).__centerOn?.(x.center) }, `${x.name} (${x.pop})`)]) : '—'),
     h('dt', {}, 'Food store'), h('dd', {}, `${fmt(c.food)} (about ${c.pop ? Math.round(c.food / c.pop) : 0} days)`),
     h('dt', {}, 'Wood'), h('dd', {}, fmt(c.wood)),
+    c.atWar?.length ? [h('dt', {}, 'At war with'), h('dd', { style: { color: '#ff9a8a' } }, c.atWar.map((e: number) => frame.civs[e]?.name).join(', ') + ` (${c.warriors} warriors)`)] : null,
+    h('dt', {}, 'World'), h('dd', {}, `${frame.scenario ?? 'Standard world'} · ${frame.difficulty ?? 'normal'}`),
     h('dt', {}, 'Era'), h('dd', {}, c.era),
     h('dt', {}, 'Researching'), h('dd', {}, c.research ? `${c.research.replace(/_/g, ' ')} (${Math.floor(c.knowledge)} / ${c.researchCost})` : '—'),
     h('dt', {}, 'Homes / beds'), h('dd', {}, `${c.huts} / ${c.housing}`),
@@ -245,4 +249,25 @@ export async function renderTech(body: HTMLElement, req: Req, frame: any, civ: n
     body.appendChild(g);
   }
   void frame;
+}
+
+export async function renderWorld(body: HTMLElement, req: Req) {
+  const r = await req({ type: 'relations' });
+  clear(body);
+  body.appendChild(h('div', { class: 'row' }, img(icon('globe')), h('h2', { class: 'grow' }, 'Peoples of the world')));
+  body.appendChild(h('div', { class: 'sect' }, 'Peoples'));
+  for (const c of r.civs) body.appendChild(h('div', { class: 'event' }, img(flagURL(c.flag, c.color), 'flag'), ' ', h('b', {}, c.name), c.alive ? '' : h('span', { class: 'pill' }, 'gone'),
+    h('div', { class: 'mute', style: { fontSize: '13px' } }, `Fighting strength ${c.strength} · warlike temperament ${c.warlike}/100`)));
+  body.appendChild(h('div', { class: 'sect' }, 'Relations'));
+  if (!r.rels.length) body.appendChild(h('p', { class: 'mute' }, 'No peoples have met yet. Peoples meet when their villages come within about 45 tiles of each other.'));
+  const label: Record<string, string> = { none: 'not met', peace: 'at peace', ally: 'allies', war: 'AT WAR' };
+  for (const x of r.rels) {
+    const op = Math.round(x.opinion);
+    body.appendChild(h('div', { class: 'event' },
+      h('div', { class: 'row', style: { gap: '6px' } }, h('span', { style: { color: hexc(x.aColor) } }, '■'), h('b', {}, x.aName), ' & ', h('span', { style: { color: hexc(x.bColor) } }, '■'), h('b', {}, x.bName),
+        h('span', { class: 'grow' }), h('span', { class: 'pill', style: { background: x.state === 'war' ? '#7a2a2a' : x.state === 'ally' ? '#2a6a3a' : '' } }, label[x.state] + (x.contact || x.state === 'war' ? '' : ' · out of touch'))),
+      h('div', { class: 'bar', style: { marginTop: '4px' } }, h('i', { style: { width: ((op + 100) / 2) + '%', background: op < -30 ? '#e8445a' : op > 30 ? '#6fcf5a' : '#f2c14e' } })),
+      h('div', { class: 'mute', style: { fontSize: '12px' } }, `Opinion ${op > 0 ? '+' : ''}${op}` + (x.traded ? ` · ${x.traded} trades` : '') + (x.state === 'war' ? ` · war weariness ${Math.round(x.weariness)}/70` : ''))));
+  }
+  body.appendChild(h('p', { class: 'mute', style: { fontSize: '13px' } }, 'Opinions drift with each people\'s temperament (aggression lowers them; cooperation and empathy raise them), crowded borders and trade. Warlike peoples declare war when they dislike a neighbour and think they can win; wars end when losses pile up or one side is crushed. Friendly peoples trade food, swap knowledge as allies, and exchange migrants — mixing their genes.'));
 }

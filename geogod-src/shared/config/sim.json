@@ -121,5 +121,28 @@
   "spacing": 12,
   "maxSettlementsPerCiv": 12,
   "famineFed": 0.5
+ },
+ "diplomacy": {
+  "checkEveryDays": 30,
+  "contactDistance": 45,
+  "nearDistance": 22,
+  "borderFriction": 1.5,
+  "warThreshold": -40,
+  "peaceWeariness": 70,
+  "truceYears": 6,
+  "allyThreshold": 60,
+  "warriorShare": 0.2,
+  "raidRange": 70,
+  "tradeMinOpinion": 10,
+  "migrantMinOpinion": 25,
+  "weaponTechs": [
+   "stone_tools",
+   "bronze",
+   "ironworking",
+   "precision_tools",
+   "steam_power",
+   "electricity",
+   "robotics"
+  ]
  }
 }

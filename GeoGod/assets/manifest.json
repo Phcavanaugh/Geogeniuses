@@ -145,6 +145,29 @@
         0.5,
         0.85
       ]
+    },
+    {
+      "key": "animals",
+      "file": "animals.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "columns": 4,
+      "layout": "64x48: rows 0 deer, 1 wolf, 2 bear; columns 0 standing, 1-2 walking, 3 alert/attacking (deer: head up; wolf: snarling; bear: rearing up). Facing right; the game mirrors for left.",
+      "animation": {
+        "walk": {
+          "frames": [
+            1,
+            2
+          ],
+          "frameMs": 170
+        }
+      },
+      "anchor": [
+        0.5,
+        0.85
+      ]
     }
   ]
 }
