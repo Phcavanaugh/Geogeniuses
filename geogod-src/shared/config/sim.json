@@ -34,6 +34,9 @@
   "workAgeYears": 10,
   "infantYears": 3
  },
+ "selection": {
+  "strength": 3
+ },
  "reproduction": {
   "urgeBasePerDay": 0.008,
   "urgeDrivePerDay": 0.04,
