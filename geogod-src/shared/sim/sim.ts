@@ -8,6 +8,7 @@ const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChanc
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath } from '../world/path';
+import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
 import buildingCfg from '../config/buildings.json';
@@ -48,6 +49,8 @@ const CH = 8; // chunk size for resource indexing
 export interface SimOptions {
   seed: string; size: number; civs: CivSetup[];
   cfg?: SimCfg; unlimitedPowers?: boolean; disasters?: boolean; scenario?: string; difficulty?: string;
+  /** Simple mode: 7 trait buckets and a yearly divine nudge. */
+  simple?: boolean;
 }
 
 export class Sim {
@@ -84,7 +87,10 @@ export class Sim {
   terrainDirty = new Set<number>();
   god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number> };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
-  options: { disasters: boolean; scenario?: string; difficulty?: string } = { disasters: true };
+  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean } = { disasters: true };
+  /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
+  blessings: { year: number; civ: number; bucket: string; action: BlessAction }[] = [];
+  bucketSnap: Record<number, number[]> = {};
   scenario(): any { return SCENARIOS.find(x => x.key === this.options.scenario) ?? SCENARIOS[0]; }
   /** Combined scenario × difficulty multipliers. */
   get mods() {
@@ -121,11 +127,13 @@ export class Sim {
     s.initIndexes();
     s.god.unlimited = !!opts.unlimitedPowers;
     s.options.disasters = opts.disasters !== false;
+    s.options.simple = !!opts.simple;
     const used: number[] = [];
     opts.civs.forEach((c, i) => s.foundCiv(c, i, used));
     s.rebuildChunks();
     spawnInitialAnimals(s);
     s.rollWeather();
+    for (const c of s.civs) s.bucketSnap[c.id] = bucketStats(s.people.filter(p => p.civ === c.id)).map(b => b.mean);
     return s;
   }
 
@@ -257,10 +265,25 @@ export class Sim {
     return st;
   }
 
+  maxHealthFor(pheno: Uint8Array) { return this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100); }
+
+  /** Simple mode: the god's once-a-year nudge to one bucket of traits for a whole civilization. */
+  bless(civ: number, bucket: string, action: BlessAction) {
+    const c = this.civs[civ];
+    if (!c || !c.alive || !BUCKET_BY[bucket]) return false;
+    const pop = this.people.filter(p => p.civ === civ);
+    applyBlessing(pop, bucket, action, new Rng(this.seed, `bless:${this.tick}:${civ}`), p => this.maxHealthFor(p.p));
+    this.blessings.push({ year: this.year, civ, bucket, action });
+    const b = BUCKET_BY[bucket];
+    this.logEvent(civ, 'blessing', `The gods ${action === 'widen' ? 'stirred up' : action === 'raise' ? 'strengthened' : 'weakened'} the ${b.name.toLowerCase()} of ${c.name}${action === 'widen' ? ', making them more varied' : ''}.`, true);
+    this.bucketSnap[civ] = bucketStats(pop).map(x => x.mean);
+    return true;
+  }
+
   newPerson(genome: Float32Array, pheno: Uint8Array, sex: 0 | 1, born: number, civ: number, settlement: number,
     mother: number, father: number, generation: number, tile: number): Person {
     const w = this.world;
-    const maxH = this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100);
+    const maxH = this.maxHealthFor(pheno);
     const p: Person = {
       id: this.nextId++, name: makeName(this.rng.names), sex, born, civ, settlement, mother, father, children: [], partner: -1,
       genome, p: pheno, skills: new Float32Array(NSKILL), job: Job.None, home: -1,

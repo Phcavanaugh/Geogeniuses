@@ -200,3 +200,30 @@ body.side-open .watchbar { left: calc(50% - 210px); width: min(560px, calc(100vw
 .skip-events { max-height: 38vh; overflow-y: auto; gap: 4px; font-size: 13px; }
 .skip-box .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .skip-box .good { color: #7fd17f; } .skip-box .bad { color: #ff8a7a; }
+
+/* ---------- simple mode: gifts ---------- */
+.god-box { max-width: 560px; gap: 10px; }
+.god-box h2 { font-size: 20px; color: var(--gold); }
+.god-sum { display: flex; flex-direction: column; gap: 4px; }
+.god-box .good, .gift-why .good { color: #7fd17f; } .god-box .bad, .gift-why .bad { color: #ff8a7a; }
+.gmeter { flex: 1; font-size: 12px; } .gmeter .bar { height: 8px; }
+.god-last { font-size: 14px; background: #1a2040; padding: 6px 8px; border-left: 3px solid var(--gold); }
+.god-omens { display: flex; flex-direction: column; gap: 4px; background: #241d3a; padding: 8px; border: 2px solid #3d3363; }
+.god-omens .omen { font-size: 14px; cursor: pointer; } .god-omens .omen:hover { color: var(--gold); }
+.gift { padding: 6px 6px; border: 2px solid transparent; cursor: pointer; display: flex; flex-direction: column; gap: 6px; background: #181d34; }
+.gift.sel { border-color: var(--gold); background: #20264a; }
+.gift.did { box-shadow: 0 0 0 2px #7fd17f; }
+.gemoji { width: 24px; text-align: center; font-size: 18px; }
+.gname { width: 92px; font-size: 14px; white-space: nowrap; }
+.gval { width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.gch { width: 44px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gbar { flex: 1; height: 14px; position: relative; background: #0e1226; border: 2px solid #0b0e1c; min-width: 60px; }
+.gbar i { position: absolute; top: 0; bottom: 0; }
+.gbar .grange { background: rgba(120, 140, 220, 0.25); }
+.gbar .gsd { background: rgba(120, 160, 255, 0.55); }
+.gbar .gstart { width: 2px; background: #9aa3c7; top: -4px; bottom: -4px; }
+.gbar .gmean { width: 4px; margin-left: -2px; background: var(--gold); }
+.gift-why { font-size: 13px; line-height: 1.35; }
+.god-did { background: #1d3324; border: 2px solid #3f7a4c; padding: 8px; font-size: 14px; }
+.gift-design { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid #2c3458; }
+@media (max-width: 480px) { .gname { width: 70px; font-size: 13px; } .gch { width: 38px; } }

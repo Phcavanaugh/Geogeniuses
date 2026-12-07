@@ -9,6 +9,12 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
 
 ## What works today (Phases 1–3 playable; see the roadmap for gaps)
 
+- **Simple mode (the default):** the 46 traits are grouped into seven gifts — Brawn, Health, Mind, Work ethic,
+  Heart, Family, Hardiness (`shared/genetics/buckets.ts`). Time stops at the end of each year (or every 5/10 years)
+  and shows what happened, what killed people, hints, and how each gift drifted. The god may nudge one gift per
+  year: strengthen or weaken it (about 4 points on every trait in the bucket, written into everyone's genes so
+  children inherit it) or add variety (spreads people out around the average). Detailed mode is unchanged.
+
 - Seeded procedural worlds (64–256 tiles square): oceans, lakes, rivers, 12 biomes, deposits, climate, seasons.
 - 46 inheritable traits on a multi-locus diploid genome with recombination and mutation.
 - Individuals with needs (food reserve, water, energy, health, happiness, family urge), utility-based AI,
