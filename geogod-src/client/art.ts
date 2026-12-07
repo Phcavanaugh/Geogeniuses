@@ -130,6 +130,78 @@ export const OV = {
   COUNT: 128,
 };
 
+/** Map tiles that appear with technology, stacked under the overlay sheet (frame numbers start at 128). */
+export const TX = {
+  COBBLE: 128,   // 16 road autotiles (stone roads)
+  PAVED: 144,    // 16 road autotiles (modern transport)
+  RAIL: 160,     // 16 rail autotiles (railways)
+  PASTURE: 176,  // 2 frames: grazing animals (domestication)
+  MFARM: 178,    // 5 frames: machine-farmed field stages 0 tilled, 1 sprouts, 2 growing, 3 ripe, 4 frozen (mechanized farming)
+  RAFT: 184, SAIL: 186, SHIP: 188, // 2 frames each, facing right (fishing / navigation / steam power)
+  LAMP: 190,     // street lamp (electricity)
+  COUNT: 64,
+};
+export function makeTechTileSheet(): HTMLCanvasElement {
+  const cols = 16, { c, g } = canvas(cols * TILE, (TX.COUNT / cols) * TILE);
+  const at = (i: number) => [((i - 128) % cols) * TILE, Math.floor((i - 128) / cols) * TILE] as const;
+  const road = (base: number, a: RGB, b: RGB, deco: (x: number, y: number, m: number) => void) => {
+    for (let m = 0; m < 16; m++) {
+      const [x, y] = at(base + m);
+      rect(g, x + 4, y + 4, 8, 8, a);
+      if (m & 1) rect(g, x + 4, y, 8, 5, a);
+      if (m & 2) rect(g, x + 11, y + 4, 5, 8, a);
+      if (m & 4) rect(g, x + 4, y + 11, 8, 5, a);
+      if (m & 8) rect(g, x, y + 4, 5, 8, a);
+      for (let yy = 0; yy < 16; yy += 2) for (let xx = (yy / 2) % 2; xx < 16; xx += 3) {
+        const inside = (xx >= 4 && xx < 12 && yy >= 4 && yy < 12) || (m & 1 && xx >= 4 && xx < 12 && yy < 5) || (m & 2 && yy >= 4 && yy < 12 && xx >= 11) || (m & 4 && xx >= 4 && xx < 12 && yy >= 11) || (m & 8 && yy >= 4 && yy < 12 && xx < 5);
+        if (inside) px(g, x + xx, y + yy, b);
+      }
+      deco(x, y, m);
+    }
+  };
+  road(TX.COBBLE, hex('#a8a29a'), hex('#8a847c'), () => {});
+  road(TX.PAVED, hex('#4a4d56'), hex('#43464e'), (x, y, m) => {
+    const line = hex('#e8d070');
+    if ((m & 5) === 5 && !(m & 10)) for (let k = 0; k < 16; k += 4) rect(g, x + 7, y + k, 2, 2, line);
+    else if ((m & 10) === 10 && !(m & 5)) for (let k = 0; k < 16; k += 4) rect(g, x + k, y + 7, 2, 2, line);
+  });
+  // rails: gravel bed, wooden sleepers, two steel rails
+  for (let m = 0; m < 16; m++) {
+    const [x, y] = at(TX.RAIL + m), bed = hex('#8f8478'), tie = hex('#6b4a2e'), steel = hex('#c8ccd4');
+    const ns = (m & 5) !== 0 || m === 0, ew = (m & 10) !== 0;
+    if (ns) { rect(g, x + 4, y + ((m & 1) ? 0 : 4), 8, (m & 1 ? 4 : 0) + 8 + (m & 4 ? 4 : 0), bed); }
+    if (ew) { rect(g, x + ((m & 8) ? 0 : 4), y + 4, (m & 8 ? 4 : 0) + 8 + (m & 2 ? 4 : 0), 8, bed); }
+    if (ns) { for (let k = (m & 1 ? 1 : 5); k < (m & 4 ? 16 : 12); k += 3) rect(g, x + 4, y + k, 8, 1, tie); rect(g, x + 5, y + (m & 1 ? 0 : 4), 1, (m & 1 ? 4 : 0) + 8 + (m & 4 ? 4 : 0), steel); rect(g, x + 10, y + (m & 1 ? 0 : 4), 1, (m & 1 ? 4 : 0) + 8 + (m & 4 ? 4 : 0), steel); }
+    if (ew) { for (let k = (m & 8 ? 1 : 5); k < (m & 2 ? 16 : 12); k += 3) rect(g, x + k, y + 4, 1, 8, tie); rect(g, x + (m & 8 ? 0 : 4), y + 5, (m & 8 ? 4 : 0) + 8 + (m & 2 ? 4 : 0), 1, steel); rect(g, x + (m & 8 ? 0 : 4), y + 10, (m & 8 ? 4 : 0) + 8 + (m & 2 ? 4 : 0), 1, steel); }
+  }
+  // pasture: fenced grass with sheep (2 frames: grazing heads up/down)
+  for (let f = 0; f < 2; f++) {
+    const [x, y] = at(TX.PASTURE + f), post = hex('#8a6a3a');
+    rect(g, x + 1, y + 2, 14, 1, post); rect(g, x + 1, y + 13, 14, 1, post); rect(g, x + 1, y + 2, 1, 12, post); rect(g, x + 14, y + 2, 1, 12, post);
+    for (const [sx, sy] of [[4, 5], [9, 8]] as const) { rect(g, x + sx, y + sy, 4, 3, hex('#f0ece2')); rect(g, x + sx + (f ? 3 : 3), y + sy + (f ? 1 : 0), 2, 2, hex('#3a3430')); px(g, x + sx, y + sy + 3, hex('#3a3430')); px(g, x + sx + 3, y + sy + 3, hex('#3a3430')); }
+  }
+  // machine-farmed fields: long straight rows edge to edge
+  const mcol: RGB[] = [hex('#7a5a36'), hex('#8fcf5a'), hex('#5fa83e'), hex('#e8c040'), hex('#dfe8ee')];
+  for (let st = 0; st < 5; st++) {
+    const [x, y] = at(TX.MFARM + st);
+    rect(g, x, y, 16, 16, hex('#6b4e30'));
+    for (let r = 1; r < 16; r += 3) rect(g, x, y + r, 16, 2, st === 0 ? hex('#7a5a36') : mcol[st]);
+  }
+  // boats facing right, 2 bobbing frames each
+  for (let f = 0; f < 2; f++) {
+    let [x, y] = at(TX.RAFT + f); const b = f;
+    rect(g, x + 3, y + 9 + b, 10, 3, hex('#a07040')); for (let k = 3; k < 13; k += 2) px(g, x + k, y + 9 + b, hex('#7a5230')); rect(g, x + 7, y + 4 + b, 1, 5, hex('#6b4a2e'));
+    [x, y] = at(TX.SAIL + f);
+    rect(g, x + 2, y + 10 + b, 12, 3, hex('#8a5a2a')); rect(g, x + 3, y + 13 + b, 10, 1, hex('#5a3a1a')); rect(g, x + 8, y + 2 + b, 1, 8, hex('#5a3a1a'));
+    for (let k = 0; k < 7; k++) rect(g, x + 3 + Math.floor(k / 1.5), y + 3 + k + b, 5 - Math.floor(k / 1.5), 1, hex('#f0ece2'));
+    [x, y] = at(TX.SHIP + f);
+    rect(g, x + 1, y + 9 + b, 14, 4, hex('#3a3f4a')); rect(g, x + 1, y + 12 + b, 14, 1, hex('#b04040')); rect(g, x + 4, y + 6 + b, 7, 3, hex('#e8e8ea')); rect(g, x + 9, y + 3 + b, 2, 3, hex('#b04040')); px(g, x + 10, y + 1 + b, hex('#c8ccd4'));
+  }
+  // street lamp
+  { const [x, y] = at(TX.LAMP); rect(g, x + 7, y + 4, 2, 11, hex('#3a3f4a')); rect(g, x + 6, y + 3, 4, 2, hex('#ffe08a')); rect(g, x + 6, y + 15, 4, 1, hex('#2a2e36')); }
+  return c;
+}
+
 export function makeOverlaySheet(): HTMLCanvasElement {
   const cols = 16, rows = Math.ceil(OV.COUNT / cols);
   const { c, g } = canvas(cols * TILE, rows * TILE);

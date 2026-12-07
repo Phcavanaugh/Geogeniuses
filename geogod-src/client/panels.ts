@@ -1,5 +1,6 @@
 import { h, clear, img, fmt } from './dom';
 import { icon, flagURL } from './art';
+import { techIconURLs } from './techicons';
 import { TRAITS, NT } from '../shared/genetics/genetics';
 
 export type Req = (msg: any) => Promise<any>;
@@ -225,6 +226,7 @@ export async function renderHistory(body: HTMLElement, req: Req, civs: any[], in
 
 export async function renderTech(body: HTMLElement, req: Req, frame: any, civ: number) {
   const r = await req({ type: 'techs' });
+  const icons = await techIconURLs();
   clear(body);
   const c = r.civs[civ];
   body.appendChild(h('div', { class: 'row' }, img(icon('bulb')), h('h2', { class: 'grow' }, 'Technology'), h('span', { class: 'pill' }, r.eras[c.era] + ' era')));
@@ -243,7 +245,7 @@ export async function renderTech(body: HTMLElement, req: Req, frame: any, civ: n
     for (const t of list) {
       const known = c.techs.includes(t.key), ready = t.requires.every((q: string) => c.techs.includes(q));
       g.appendChild(h('div', { class: 'tech' + (known ? ' known' : '') + (c.research === t.key ? ' now' : '') + (!known && !ready ? ' locked' : '') },
-        h('b', {}, (known ? '✓ ' : '') + t.name, h('span', { class: 'mute', style: { fontWeight: 400 } }, ` · ${t.cost}`)),
+        h('div', { class: 'row', style: { gap: '6px', alignItems: 'center' } }, img(icons.get(t.key) ?? '', 'px techico', 32), h('b', {}, (known ? '✓ ' : '') + t.name, h('span', { class: 'mute', style: { fontWeight: 400 } }, ` · ${t.cost}`))),
         h('small', {}, t.desc, t.requires.length ? ` Needs: ${t.requires.map((q: string) => r.techs.find((x: any) => x.key === q)?.name).join(', ')}.` : '', t.unlocks.length ? ` Unlocks: ${t.unlocks.join(', ').replace(/_/g, ' ')}.` : '')));
     }
     body.appendChild(g);

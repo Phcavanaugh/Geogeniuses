@@ -228,3 +228,7 @@ body.side-open .watchbar { left: calc(50% - 210px); width: min(560px, calc(100vw
 .gift-design { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid #2c3458; }
 @media (max-width: 480px) { .gname { width: 70px; font-size: 13px; } .gch { width: 38px; } }
 .god-other { font-size: 14px; background: #1a2238; padding: 6px 8px; border-left: 3px solid #8fa6d8; }
+.discovery { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; gap: 10px; padding: 10px 14px; align-items: center; max-width: min(92vw, 420px); cursor: pointer; animation: disc-in .25s ease-out; }
+.discovery .col { gap: 2px; }
+@keyframes disc-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+img.techico { image-rendering: pixelated; flex: none; }
