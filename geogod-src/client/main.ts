@@ -3,7 +3,7 @@ import { icon, flagURL, CIV_COLORS, powerIcon, POWER_COLORS } from './art';
 import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
-import { openSimpleDesigner, openGodChoice, GOD_NAMES } from './simple';
+import { openSimpleDesigner, openGodChoice, GOD_NAMES, TEMPERS, TEMPER_KEYS } from './simple';
 import { techIconURLs } from './techicons';
 import techCfgJson from '../shared/config/techs.json';
 import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
@@ -133,9 +133,11 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
   const civBox = h('div', { class: 'list' });
   const drawCivs = () => {
     clear(civBox);
-    st.civs.forEach((c: CivSetup, i: number) => civBox.appendChild(h('div', { class: 'panel save-item' }, img(flagURL(c.flag, c.color), 'flag'),
-      h('div', { class: 'meta' }, h('b', {}, c.name), h('span', { class: 'mute' }, `${c.founders} founders`)),
+    st.civs.forEach((c: CivSetup, i: number) => civBox.appendChild(h('div', { class: 'panel save-item civ-row' }, img(flagURL(c.flag, c.color), 'flag'),
+      h('div', { class: 'meta' }, h('b', {}, c.name), h('span', { class: 'mute' }, `${c.founders} founders`), st.simple && c.god === 'rival' ? h('span', { class: 'mute', style: { fontSize: '12px' } }, TEMPERS[c.temper ?? 'sensible'].blurb) : null),
       st.simple ? h('button', { class: 'btn small dark', title: 'Who guides this civilization each year', onclick: () => { const order = ['player', 'rival', 'none'] as const; c.god = order[(order.indexOf(c.god ?? 'player') + 1) % 3]; drawCivs(); } }, GOD_NAMES[c.god ?? 'player']) : null,
+      st.simple && c.god === 'rival' ? h('button', { class: 'btn small dark', title: TEMPERS[c.temper ?? 'sensible'].blurb, onclick: () => { c.temper = TEMPER_KEYS[(TEMPER_KEYS.indexOf(c.temper ?? 'sensible') + 1) % TEMPER_KEYS.length]; drawCivs(); } }, TEMPERS[c.temper ?? 'sensible'].name) : null,
+
       h('button', { class: 'btn small', onclick: async () => { const used = st.civs.map((x: CivSetup) => x.color); const r = st.simple ? await openSimpleDesigner(ui, c, used) : await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: used }); if (r) st.civs[i] = r; showNewWorld(st); } }, st.simple ? 'Choose gifts' : 'Design genes'),
       st.civs.length > 1 ? h('button', { class: 'btn small red', onclick: () => { st.civs.splice(i, 1); drawCivs(); } }, 'Remove') : null)));
     if (st.civs.length < 4) civBox.appendChild(h('button', { class: 'btn dark', onclick: () => { st.civs.push(defaultCiv(st.civs.length)); drawCivs(); } }, '+ Add another civilization'));
@@ -167,7 +169,7 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
     h('div', { class: 'panel card col' }, h('b', {}, 'Rules'),
       toggleRow('Unlimited divine powers (no mana)', () => st.unlimited, v => st.unlimited = v),
       toggleRow('Natural wildfires', () => st.disasters, v => st.disasters = v)),
-    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, st.simple ? 'Each one starts in a different spot. Tap the god button to choose who guides it: you, a rival computer god, or no god at all (evolution only).' : 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
+    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, st.simple ? 'Each one starts in a different spot. Tap the god button to choose who guides it: you, a rival computer god, or no god at all (evolution only). Tap a rival\'s temperament to change its character.' : 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
     h('button', { class: 'btn', style: { fontSize: '20px', padding: '14px' }, onclick: () => startNew(st) }, 'Create world'))));
   preview();
 }
@@ -438,6 +440,7 @@ function buildHud(world: any, bridge: Bridge) {
       manaFill.style.width = (f.god.unlimited ? 100 : Math.max(0, f.god.mana / f.god.max * 100)) + '%';
       manaFill.style.background = '#5b8de0';
       manaTxt.textContent = f.god.unlimited ? '∞' : String(Math.floor(f.god.mana));
+      manaBox.title = `Mana refills from your people's faith: +${(f.god.regen ?? 0).toFixed(2)} a day (devotion ${Math.round(100 * (f.god.piety ?? 0))}%).`;
       if (powersOpen) refreshPowers(f);
     }
     const seasons: Record<string, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
@@ -556,6 +559,8 @@ function refreshPowers(f: any, rebuild = false) {
       h('span', { class: 'grow' }),
       f.civs.length > 1 ? h('span', { class: 'mute', style: { fontSize: '13px' } }, 'People: ', img(flagURL(f.civs[panelCiv].flag, f.civs[panelCiv].color, 18, 12))) : null,
       h('button', { class: 'btn small dark', onclick: () => togglePowers() }, '×')));
+    if (!f.god.unlimited) powerDrawer.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } },
+      `Mana comes from your people's faith: +${(f.god.regen ?? 0).toFixed(2)} a day at ${Math.round(100 * (f.god.piety ?? 0))}% devotion. Devout peoples give more mana, but they research more slowly and quarrel more with neighbours.`));
     const grid = h('div', { class: 'pgrid' });
     for (const p of POWERS.filter(x => x.cat === powerCat)) {
       grid.appendChild(h('button', { class: 'pbtn', 'data-k': p.key, title: p.desc, onclick: () => choosePower(p.key) },

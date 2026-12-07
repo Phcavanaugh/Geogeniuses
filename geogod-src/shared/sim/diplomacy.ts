@@ -76,7 +76,8 @@ export function diplomacyMonthly(sim: Sim) {
       sim.logEvent(A.id, 'contact', `${A.name} meet ${B.name} for the first time.`, true);
     }
     // opinion drifts with temperament, crowding and trade
-    const temper = (c: number) => 2 * (avgTrait(sim, c, 'cooperation') - 0.5) + 2 * (avgTrait(sim, c, 'empathy') - 0.5) - 3 * (avgTrait(sim, c, 'aggression') - 0.5);
+    // devout peoples are zealous: they think less of neighbours who don't share their faith
+    const temper = (c: number) => 2 * (avgTrait(sim, c, 'cooperation') - 0.5) + 2 * (avgTrait(sim, c, 'empathy') - 0.5) - 3 * (avgTrait(sim, c, 'aggression') - 0.5) - 2 * Math.max(0, avgTrait(sim, c, 'spirituality') - 0.45);
     let delta = temper(A.id) + temper(B.id) - near * d.borderFriction + (r.next() - 0.5) * 4;
     // competition: long shared borders, crowded land and a much stronger neighbour all breed resentment
     const touching = border.get(A.id < B.id ? A.id * 64 + B.id : B.id * 64 + A.id) ?? 0;

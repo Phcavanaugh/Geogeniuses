@@ -9,7 +9,6 @@ import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSui
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
 import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
-import { rivalGods } from './simple';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
 import buildingCfg from '../config/buildings.json';
@@ -87,7 +86,7 @@ export class Sim {
   road!: Uint8Array;
   burning: number[] = [];
   terrainDirty = new Set<number>();
-  god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number> };
+  god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number>, regen: 0 as number, piety: 0 as number };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
   options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean } = { disasters: true };
   /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
@@ -238,7 +237,7 @@ export class Sim {
   foundCiv(setup: CivSetup, civId: number, used: number[]) {
     const start = this.pickStart(used); used.push(start);
     const civ: Civ = { id: civId, name: setup.name, color: setup.color, flag: setup.flag, spec: setup.spec, founded: this.tick,
-      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {}, god: setup.god ?? 'player' };
+      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {}, god: setup.god ?? 'player', temper: setup.temper };
     this.civs.push(civ);
     const st = this.newSettlement(civId, start);
     const ageTicks = this.cfg.ticksPerDay * this.cfg.daysPerYear;
@@ -267,12 +266,21 @@ export class Sim {
     return st;
   }
 
+  /** Daily mana: a little from the god's own presence, most from how devout its people are. */
+  manaRegen(): number {
+    let sum = 0, n = 0;
+    for (const p of this.people) { const g = this.civs[p.civ]?.god ?? 'player'; if (g !== 'player' || !this.isAdult(p)) continue; sum += this.tr(p, tSpi); n++; }
+    const piety = n ? sum / n : 0; this.god.piety = piety;
+    const pc = POWER_CFG as any;
+    return n ? pc.manaRegenBase + pc.manaRegenFaith * Math.pow(piety, 1.5) : pc.manaRegenBase;
+  }
+
   maxHealthFor(pheno: Uint8Array) { return this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100); }
 
   /** Simple mode: the god's once-a-year nudge to one bucket of traits for a whole civilization. */
   bless(civ: number, bucket: string, action: BlessAction) {
     const c = this.civs[civ];
-    if (!c || !c.alive || !BUCKET_BY[bucket]) return false;
+    if (!c || !c.alive || !BUCKET_BY[bucket] || action !== 'widen') return false; // gods can only add variety; nature does the choosing
     const pop = this.people.filter(p => p.civ === civ);
     applyBlessing(pop, bucket, action, new Rng(this.seed, `bless:${this.tick}:${civ}`), p => this.maxHealthFor(p.p));
     this.blessings.push({ year: this.year, civ, bucket, action });
@@ -369,7 +377,9 @@ export class Sim {
     animalsDaily(this);
     if (d % 10 === 0) this.roadsUpdate();
     if (d % this.cfg.diplomacy.checkEveryDays === 0 && this.civs.length > 1) diplomacyMonthly(this);
-    if (!this.god.unlimited) this.god.mana = Math.min(POWER_CFG.manaMax, this.god.mana + POWER_CFG.manaRegenPerDay);
+    // mana is the worship of the god's own people: the more devout they are, the faster it refills
+    this.god.regen = this.manaRegen();
+    if (!this.god.unlimited) this.god.mana = Math.min(POWER_CFG.manaMax, this.god.mana + this.god.regen);
     if (this.options.disasters) this.naturalDisasters();
     if (this.terrainDirty.size) this.refreshTerrain();
     this.checkCivs();
@@ -899,7 +909,7 @@ export class Sim {
     let k = 0;
     for (const p of this.people) {
       if (p.civ !== c.id || !this.isAdult(p)) continue;
-      k += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.25 + 0.4 * this.tr(p, tInt) + 0.3 * this.tr(p, tCre) + 0.2 * this.tr(p, tCur) + 0.15 * this.tr(p, tLearn)) * (0.4 + 0.6 * p.fed) * (1 + mutEffect(p.mx, 'knowledge'));
+      k += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.25 + 0.4 * this.tr(p, tInt) + 0.3 * this.tr(p, tCre) + 0.2 * this.tr(p, tCur) + 0.15 * this.tr(p, tLearn)) * (0.4 + 0.6 * p.fed) * (1.2 - 0.5 * this.tr(p, tSpi)) /* the devout question less */ * (1 + mutEffect(p.mx, 'knowledge'));
     }
     c.knowledge += k * (techCfg as any).knowledgePerAdultPerDay * this.eff(c.id).knowledge;
     if (!c.research || c.techs.includes(c.research)) c.research = this.chooseResearch(c);
@@ -2279,7 +2289,7 @@ export class Sim {
     }
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };
-    if (this.options.simple) rivalGods(this);
+    // rival gods act only when the player gets the chance to bless (see the worker), not every year
     // genomes of the dead are only needed for a pending birth; drop older ones to bound memory
     const cutoff = this.tick - 400 * this.cfg.ticksPerDay;
     for (const d of this.dead.values()) if (d.genome && d.died < cutoff) d.genome = undefined;

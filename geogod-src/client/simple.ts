@@ -86,6 +86,7 @@ function giftBar(b: YearReport['buckets'][number], preview?: number) {
 
 const GOD_TAG: Record<string, string> = { rival: ' 🤖', none: ' 🌿' };
 export const GOD_NAMES: Record<string, string> = { player: '🙋 You', rival: '🤖 Rival god', none: '🌿 No god' };
+export { TEMPERS, TEMPER_KEYS } from '../shared/sim/simple';
 const ACTION_LABEL: Record<BlessAction, string> = { raise: '▲ Strengthen', lower: '▼ Weaken', widen: '↔ More variety' };
 const ACTION_PAST: Record<string, string> = { raise: 'strengthened', lower: 'weakened', widen: 'stirred up' };
 
@@ -145,8 +146,8 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
           row.appendChild(h('div', { class: 'gift-why' }, h('span', { class: 'good' }, '+ ', b.blurb), ' ', h('span', { class: 'bad' }, '− ', b.cost)));
           row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Average ${b.mean} · people range ${b.min}–${b.max} · founders started at ${b.start}`));
           if (canAct) {
-            row.appendChild(h('div', { class: 'row wrap', style: { gap: '6px' } }, ...(['raise', 'lower', 'widen'] as BlessAction[]).map(a =>
-              h('button', { class: 'btn small ' + (a === 'raise' ? '' : 'dark'), onclick: async (e: Event) => {
+            row.appendChild(h('div', { class: 'row wrap', style: { gap: '6px' } }, ...(['widen'] as BlessAction[]).map(a =>
+              h('button', { class: 'btn small', onclick: async (e: Event) => {
                 (e.currentTarget as HTMLButtonElement).disabled = true;
                 const before = b.mean, sdBefore = b.sd;
                 reports = await opts.bless(r.civ, b.key, a);
@@ -154,7 +155,7 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
                 justDid = { civ: r.civ, bucket: b.key, action: a, before, after: nb.mean, sdBefore, sdAfter: nb.sd };
                 draw();
               } }, ACTION_LABEL[a]))));
-            row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Strengthen/weaken moves every trait in ${b.name} about ${BLESS.step} points, in everyone alive — and their children inherit it.`));
+            row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Gods can't make a people stronger or weaker, only more varied: everyone alive moves further from the average in ${b.name}, and their children inherit it. Then nature keeps what works.`));
           }
         }
         list.appendChild(row);

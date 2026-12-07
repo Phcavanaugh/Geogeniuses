@@ -1,7 +1,7 @@
 import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
 import { BUCKETS, bucketStats, simpleSpec, levelsFromSpec } from '../shared/genetics/buckets';
-import { yearReport } from '../shared/sim/simple';
+import { yearReport, rivalGods } from '../shared/sim/simple';
 import { TRAITS, TI } from '../shared/genetics/genetics';
 
 const YEAR = 1440;
@@ -29,23 +29,19 @@ describe('simple mode buckets', () => {
 });
 
 describe('yearly blessing', () => {
-  it('raising a bucket shifts genes and is inherited by children', () => {
+  it('gods can only add variety: raising or lowering a gift is refused', () => {
     const s = mk('bless1');
     const mi = BUCKETS.findIndex(b => b.key === 'mind');
-    const before = mean(s, mi);
-    expect(s.bless(0, 'mind', 'raise')).toBe(true);
-    expect(mean(s, mi) - before).toBeGreaterThan(3);
-    // lower is the opposite side: hardiness lowers appetite
-    const app = s.people.map(p => p.p[TI.appetite]);
-    s.bless(0, 'hardy', 'raise');
-    expect(s.people.every((p, i) => p.p[TI.appetite] <= app[i])).toBe(true);
-    // children born afterwards carry the change
+    const before = bucketStats(s.people)[mi];
+    expect(s.bless(0, 'mind', 'raise')).toBe(false);
+    expect(s.bless(0, 'mind', 'lower')).toBe(false);
+    expect(bucketStats(s.people)[mi].mean).toBe(before.mean);
+    expect(s.bless(0, 'mind', 'widen')).toBe(true);
+    // the extra variety is in the genes, so children born afterwards are more varied too
     const oldIds = new Set(s.people.map(p => p.id));
-    const control = mk('bless1');
-    s.step(YEAR * 4); control.step(YEAR * 4);
-    const kids = s.people.filter(p => !oldIds.has(p.id)), ckids = control.people.filter(p => !oldIds.has(p.id));
-    expect(kids.length).toBeGreaterThan(3); expect(ckids.length).toBeGreaterThan(3);
-    expect(bucketStats(kids)[mi].mean).toBeGreaterThan(bucketStats(ckids)[mi].mean + 1.5);
+    s.step(YEAR * 4);
+    const kids = s.people.filter(p => !oldIds.has(p.id));
+    expect(kids.length).toBeGreaterThan(3);
   });
   it('widening raises spread without moving the average much', () => {
     const s = mk('bless2');
@@ -64,7 +60,7 @@ describe('yearly blessing', () => {
     expect(r.buckets).toHaveLength(7);
     expect(r.omens.length).toBeGreaterThan(0);
     expect(r.usedThisYear).toBe(false);
-    s.bless(0, 'family', 'raise');
+    s.bless(0, 'family', 'widen');
     expect(yearReport(s, 0).usedThisYear).toBe(true);
     expect(yearReport(s, 0).buckets.every(b => b.change === 0)).toBe(true);
     const t = loadSim(saveSim(s));
@@ -77,11 +73,17 @@ describe('yearly blessing', () => {
 
 describe('rival and godless civilizations', () => {
   const civ = (name: string, god: 'player' | 'rival' | 'none', color: number) => ({ name, color, flag: 0, spec: simpleSpec({}), founders: 20, god });
-  it('a rival god nudges its own people every year; godless and player civs are left alone', () => {
-    const s = Sim.create({ seed: 'rivals', size: 96, simple: true, civs: [civ('Me', 'player', 1), civ('Bot', 'rival', 2), civ('Wild', 'none', 3)] });
+  it('a rival god acts only when the player is offered a blessing; godless and player civs are left alone', () => {
+    const s = Sim.create({ seed: 'rivals', size: 96, simple: true, civs: [civ('Me', 'player', 1), { ...civ('Bot', 'rival', 2), temper: 'scholarly' as const }, civ('Wild', 'none', 3)] });
     s.step(YEAR * 3 + 2);
     const by = (c: number) => s.blessings.filter(b => b.civ === c);
-    expect(by(1).length).toBe(3);
+    expect(by(1).length).toBe(0); // no blessing moments offered yet (e.g. a skip): no rival turns
+    rivalGods(s); // the worker calls this when the player's blessing screen opens
+    expect(by(1).length).toBe(1);
+    expect(by(1)[0].action).toBe('widen');
+    expect(['mind', 'work']).toContain(by(1)[0].bucket); // a scholarly god stirs mind or work ethic
+    rivalGods(s); // only once per year
+    expect(by(1).length).toBe(1);
     expect(by(0).length).toBe(0);
     expect(by(2).length).toBe(0);
     expect(yearReport(s, 1).god).toBe('rival');

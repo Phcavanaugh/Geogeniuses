@@ -11,7 +11,7 @@ import { strength, warlike } from '../shared/sim/diplomacy';
 import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
-import { yearReports } from '../shared/sim/simple';
+import { yearReports, rivalGods } from '../shared/sim/simple';
 
 // Simple mode: time stops at the end of each year (or every N years) so the god can nudge one bucket of traits.
 let awaitingBlessing = false;
@@ -20,6 +20,7 @@ function yearCrossed(y0: number) {
   if (!sim || !sim.options.simple || sim.year === y0 || awaitingBlessing || !sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) return false;
   if (sim.year % blessEvery !== 0 && sim.people.length) return false;
   awaitingBlessing = true; speed = 0; carry = 0;
+  rivalGods(sim); // rival gods get a turn exactly when the player does
   post({ type: 'yearReport', reports: yearReports(sim), year: sim.year });
   return true;
 }
@@ -69,7 +70,7 @@ function sendFrame() {
     type: 'frame', simple: !!sim.options.simple, tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
     weather: { ...sim.weather, rain: sim.rain, temp: sim.tempAnom }, people, scenario: sim.scenario().name, difficulty: sim.options.difficulty, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
-    god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited,
+    god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited, regen: sim.god.regen, piety: sim.god.piety,
       powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
     animals,
   }, trails ? [people.buffer, animals.buffer, trails.buffer] : [people.buffer, animals.buffer]);
