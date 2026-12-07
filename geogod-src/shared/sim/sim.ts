@@ -1010,6 +1010,11 @@ export class Sim {
     const enemies = enemiesOf(this, p.civ);
     if (!enemies.length) return -1;
     const home = this.settlements[p.settlement];
+    const fr = this.civs[p.civ].forcedRaid;
+    if (fr && fr.until > this.tick) {
+      const t = this.settlements[fr.target];
+      if (t && t.members.length && enemies.includes(t.civ) && this.world.landmass[t.center] === this.world.landmass[this.tileOf(p)]) return t.id;
+    }
     let best = -1, bd = this.cfg.diplomacy.raidRange;
     for (const s of this.settlements) {
       if (!enemies.includes(s.civ) || !s.members.length || this.world.landmass[s.center] !== this.world.landmass[home.center]) continue;
@@ -1046,10 +1051,14 @@ export class Sim {
     const st = this.settlements[p.target];
     if (!st || !atWar(this, p.civ, st.civ)) { p.actTicks = 0; return; }
     st.alarmUntil = this.tick + 16;
+    const fr = this.civs[p.civ].forcedRaid;
+    if (fr && fr.target === st.id && !fr.announced) { fr.announced = true; this.logEvent(p.civ, 'battle', `Warriors of ${this.civs[p.civ].name} storm ${st.name}!`, true, p.id); }
     const foe = this.nearestEnemy(p, 2.5);
     if (foe) { this.duel(p, foe); p.raidCd = this.tick + 25 * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
     const defenders = st.members.some(id => { const q = this.byId.get(id); return q && q.health > 0 && this.isAdult(q); });
-    if (!defenders && (st.protectedUntil ?? 0) < this.tick) { conquer(this, st, p.civ); st.protectedUntil = this.tick + this.cfg.daysPerYear * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
+    // a people's last settlement holds out (refugees, hidden stores): war alone never wipes a civilization out
+    const lastHome = this.settlements.filter(s => s.civ === st.civ && s.members.length > 0).length <= 1;
+    if (!defenders && !lastHome && (st.protectedUntil ?? 0) < this.tick) { conquer(this, st, p.civ); st.protectedUntil = this.tick + this.cfg.daysPerYear * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
     const cap = (this.cfg.food.carryBase + this.cfg.food.carryStrength * this.tr(p, tStr)) * this.eff(p.civ).carry;
     const take = Math.min(st.store.food, cap - p.invFood);
     st.store.food -= take; p.invFood += take;
