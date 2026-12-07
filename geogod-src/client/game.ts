@@ -6,6 +6,41 @@ import { loadReplacementArt } from './assets';
 
 const WATER = new Set([0, 1, 2]);
 const SEASON_IDX: Record<string, number> = { spring: 0, summer: 1, autumn: 2, winter: 3 };
+const OV_FRAMES = 128;
+// building frames whose roofs are drawn in the key colours (see assets/overlay.png)
+const ROOF_FRAMES = new Set([57, 58, 66, 67, 68, 69, 70, 72, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115]);
+const ROOF_KEY: Record<string, number> = { 'ff00ff': 0.22, 'cc00cc': 0, '990099': -0.32 };
+const NEUTRAL_ROOF = 0x9c4a3a;
+// era name -> outfit block in people-eras.png
+const ERA_OUTFIT: Record<string, number> = { Primitive: 0, Tribal: 0, Ancient: 1, Medieval: 2, Renaissance: 2, Industrial: 3, Modern: 4, Futuristic: 5 };
+function shadeRgb(c: number, f: number): [number, number, number] {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  const k = (v: number) => Math.max(0, Math.min(255, Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))));
+  return [k(r), k(g), k(b)];
+}
+/** The overlay sheet stacked: slot 0 = neutral roofs, slot k = civ k-1's roof colour. */
+function buildRoofSheet(src: HTMLCanvasElement, colors: number[]): HTMLCanvasElement {
+  const H = src.height, out = document.createElement('canvas'); out.width = src.width; out.height = H * (colors.length + 1);
+  const g = out.getContext('2d')!; const base = src.getContext('2d')!.getImageData(0, 0, src.width, H);
+  [NEUTRAL_ROOF, ...colors].forEach((col, slot) => {
+    const img = g.createImageData(src.width, H), d = img.data, s = base.data;
+    const shades: Record<string, [number, number, number]> = {}; for (const k in ROOF_KEY) shades[k] = shadeRgb(col, ROOF_KEY[k]);
+    for (let i = 0; i < s.length; i += 4) {
+      d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3];
+      if (!s[i + 3] || s[i + 1] !== 0) continue;
+      const key = s[i].toString(16).padStart(2, '0') + '00' + s[i + 2].toString(16).padStart(2, '0');
+      const rep = shades[key]; if (rep) { d[i] = rep[0]; d[i + 1] = rep[1]; d[i + 2] = rep[2]; }
+    }
+    g.putImageData(img, 0, slot * H);
+  });
+  return out;
+}
+/** people-eras.png is six template blocks stacked vertically. */
+function splitEras(src: HTMLCanvasElement): HTMLCanvasElement[] {
+  const bh = 4 * TILE, out: HTMLCanvasElement[] = [];
+  for (let y = 0; y + bh <= src.height; y += bh) { const c = document.createElement('canvas'); c.width = src.width; c.height = bh; c.getContext('2d')!.drawImage(src, 0, y, src.width, bh, 0, 0, src.width, bh); out.push(c); }
+  return out;
+}
 function depthTint(d: number) {
   const k = Math.min(1, Math.max(0, (d - 4) / 55));
   const lerp = (a: number, b: number) => Math.round(a + (b - a) * k);
@@ -79,6 +114,7 @@ export class WorldScene extends Phaser.Scene {
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
   coast!: Phaser.GameObjects.Graphics;
+  civColors: number[] = []; peopleSrc: HTMLCanvasElement[] = []; civBlock: number[] = []; peopleCanvas: HTMLCanvasElement | null = null;
   clouds: { g: Phaser.GameObjects.Image; x: number; y: number; v: number }[] = [];
   latest: any = null;
   tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0; lastNightAmp = 0;
@@ -100,16 +136,21 @@ export class WorldScene extends Phaser.Scene {
     if (repl.overlay) { const og = overlayCanvas.getContext('2d')!; og.clearRect(0, 0, repl.overlay.width, repl.overlay.height); og.drawImage(repl.overlay, 0, 0); }
     for (const k of ['terrain', 'overlay', 'people']) if (this.textures.exists(k)) this.textures.remove(k);
     this.textures.addCanvas('terrain', terrainCanvas as HTMLCanvasElement);
-    this.textures.addCanvas('overlay', overlayCanvas as HTMLCanvasElement);
     const colors = wm.civs.map((c: any) => c.color).concat(CIV_COLORS).slice(0, Math.max(1, wm.civs.length));
     this.civSlots = colors.length;
-    const peopleCanvas = buildPeopleSheet(repl.people ?? makePeopleTemplate(), colors);
-    this.textures.addSpriteSheet('people', peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+    const roofed = buildRoofSheet(overlayCanvas as HTMLCanvasElement, colors);
+    this.textures.addCanvas('overlay', roofed);
+    // people: one outfit block per era (people-eras.png), falling back to the single template
+    this.civColors = colors;
+    this.peopleSrc = repl.peopleEras ? splitEras(repl.peopleEras) : [repl.people ?? makePeopleTemplate()];
+    this.civBlock = colors.map(() => 0);
+    this.peopleCanvas = buildPeopleSheet(this.peopleSrc[0], colors, this.civBlock.map(b => this.peopleSrc[Math.min(b, this.peopleSrc.length - 1)]));
+    this.textures.addSpriteSheet('people', this.peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
     if (this.textures.exists('acticons')) this.textures.remove('acticons');
     this.textures.addSpriteSheet('acticons', (repl.acticons ?? makeActIconSheet()) as any, { frameWidth: 8, frameHeight: 8 });
     if (this.textures.exists('animals')) this.textures.remove('animals');
     this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
-    this.textures.addSpriteSheet('ovsheet', overlayCanvas as any, { frameWidth: TILE, frameHeight: TILE });
+    this.textures.addSpriteSheet('ovsheet', roofed as any, { frameWidth: TILE, frameHeight: TILE });
 
     this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: this.W, height: this.H });
     const tsG = this.map.addTilesetImage('terrain', 'terrain', TILE, TILE, 0, 0)!;
@@ -210,6 +251,19 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Switch a civilization's clothes when it enters a new era (re-colours the shared people sheet in place). */
+  updateOutfits(civs: any[]) {
+    let dirty = false;
+    for (let ci = 0; ci < this.civBlock.length && ci < civs.length; ci++) {
+      const b = ERA_OUTFIT[civs[ci]?.era] ?? 0;
+      if (b !== this.civBlock[ci]) { this.civBlock[ci] = b; dirty = true; }
+    }
+    if (!dirty || !this.peopleCanvas) return;
+    const fresh = buildPeopleSheet(this.peopleSrc[0], this.civColors, this.civBlock.map(b => this.peopleSrc[Math.min(b, this.peopleSrc.length - 1)]));
+    const g = this.peopleCanvas.getContext('2d')!; g.clearRect(0, 0, this.peopleCanvas.width, this.peopleCanvas.height); g.drawImage(fresh, 0, 0);
+    (this.textures.get('people').source[0] as any).update();
+  }
+
   makeClouds() {
     // soft, blocky cloud shadows drifting slowly across the land (real time, not game time).
     // Each is drawn ONCE into a tiny canvas (1 px per 4x4 block) and shown as a scaled image,
@@ -254,7 +308,16 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Building frames in the civ's roof colour: the overlay sheet holds one recoloured copy per civ
+   *  below the neutral one, so a building's frame is offset by its owner's slot. */
   overlayFrame(code: number, i: number): number {
+    const f = this.baseOverlayFrame(code, i);
+    if (f < 0 || !ROOF_FRAMES.has(f)) return f;
+    const o = this.owner ? this.owner[i] : -1;
+    return f + OV_FRAMES * (o >= 0 && o < this.civSlots ? o + 1 : 0);
+  }
+
+  baseOverlayFrame(code: number, i: number): number {
     if (code >= 1 && code <= 5) return TREE_BASE[code - 1] + this.season * 2 + (((i + this.sway) & 1));
     if (code === 11) return OV.BUSH + this.season * 2;
     if (code === 12) return OV.BUSH + this.season * 2 + 1;
@@ -290,7 +353,7 @@ export class WorldScene extends Phaser.Scene {
     const force = m.force || !prevOv;
     for (let i = 0; i < n; i++) {
       const c = this.ov![i];
-      const changed = force || prevOv![i] !== c || (prevSnow![i] !== this.snow![i]);
+      const changed = force || prevOv![i] !== c || (prevSnow![i] !== this.snow![i]) || (!!prevOwner && prevOwner[i] !== this.owner![i] && c >= 30);
       if (!changed) continue;
       const x = i % this.W, y = Math.floor(i / this.W);
       if (c === 32) {
@@ -370,6 +433,7 @@ export class WorldScene extends Phaser.Scene {
 
   onFrame(f: any) {
     this.latest = f;
+    if (this.peopleSrc.length > 1 && f.civs) this.updateOutfits(f.civs);
     const now = performance.now();
     if (f.tick !== this.tickF) { this.tickF = f.tick; this.lastTickAt = now; }
     if (f.tps > 0) this.tps = f.tps;
