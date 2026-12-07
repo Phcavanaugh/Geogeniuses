@@ -25,7 +25,7 @@ const WORLD_FIELDS: [keyof World, any][] = [
   ['terrain', Uint8Array], ['elevation', Uint8Array], ['temperature', Int8Array], ['moisture', Uint8Array], ['fertility', Float32Array],
   ['food', Float32Array], ['wood', Float32Array], ['deposit', Uint8Array], ['depositAmt', Float32Array], ['waterDepth', Uint8Array],
   ['building', Int32Array], ['owner', Int16Array], ['fire', Uint8Array], ['pollution', Uint8Array], ['snow', Uint8Array],
-  ['landmass', Int32Array], ['drinkAt', Int32Array], ['drinkDist', Uint16Array],
+  ['landmass', Int32Array], ['drinkAt', Int32Array], ['drinkDist', Uint16Array], ['wall', Uint8Array], ['wallCiv', Int16Array],
 ];
 
 function packPerson(p: Person) {
@@ -55,7 +55,7 @@ export function loadSim(json: string): Sim {
   if (o.v !== SAVE_VERSION) throw new Error('Unsupported save version ' + o.v);
   const sim = new Sim(o.seed, o.cfg);
   const world: any = { w: o.world.w, h: o.world.h, seed: o.world.seed };
-  for (const [k, C] of WORLD_FIELDS) world[k] = unb64(o.world[k], C);
+  for (const [k, C] of WORLD_FIELDS) world[k] = o.world[k] !== undefined ? unb64(o.world[k], C) : (k === 'wallCiv' ? new C(o.world.w * o.world.h).fill(-1) : new C(o.world.w * o.world.h));
   sim.world = world;
   sim.rng = {} as any;
   for (const s of STREAMS) { const r = new Rng(o.seed, s); if (o.rng[s]) r.setState(o.rng[s]); (sim.rng as any)[s] = r; }

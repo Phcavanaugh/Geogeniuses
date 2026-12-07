@@ -1,15 +1,29 @@
 import { World, isWalkable } from './world';
 import { TERRAIN } from './terrain';
 
+/** Who may pass closed gates during the next path searches (set by the simulation per traveller). */
+let gateOpen: (wallCiv: number) => boolean = () => true;
+export function setGateRule(f: (wallCiv: number) => boolean) { gateOpen = f; }
+/** Walkable and not blocked by a wall: walls stop everyone, gates only those they're closed to. */
+export function passable(w: World, i: number): boolean {
+  if (!isWalkable(w, i)) return false;
+  const k = w.wall ? w.wall[i] : 0;
+  return !k || k === 3 || (k === 2 && gateOpen(w.wallCiv[i]));
+}
+
 /** True if a straight walk between tile centres crosses only walkable tiles. */
 export function lineClear(w: World, a: number, b: number): boolean {
   const ax = (a % w.w) + 0.5, ay = Math.floor(a / w.w) + 0.5, bx = (b % w.w) + 0.5, by = Math.floor(b / w.w) + 0.5;
   const d = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-  const steps = Math.ceil(d * 2);
+  const steps = Math.ceil(d * 4);
+  let px = Math.floor(ax), py = Math.floor(ay);
   for (let s = 1; s <= steps; s++) {
     const t = s / steps;
-    const i = Math.floor(ay + (by - ay) * t) * w.w + Math.floor(ax + (bx - ax) * t);
-    if (!isWalkable(w, i)) return false;
+    const x = Math.floor(ax + (bx - ax) * t), y = Math.floor(ay + (by - ay) * t);
+    if (!passable(w, y * w.w + x)) return false;
+    // stepping diagonally through a corner: both side cells must be open (no squeezing between wall pieces)
+    if (x !== px && y !== py && (!passable(w, py * w.w + x) || !passable(w, y * w.w + px))) return false;
+    px = x; py = y;
   }
   return true;
 }
@@ -58,8 +72,8 @@ export function findPath(w: World, start: number, goal: number, maxExpand = 6000
       const nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
       const ni = ny * w.w + nx;
-      if (!isWalkable(w, ni)) continue;
-      if (dx && dy && (!isWalkable(w, cy * w.w + nx) || !isWalkable(w, ny * w.w + cx))) continue; // no corner cutting
+      if (!passable(w, ni)) continue;
+      if (dx && dy && (!passable(w, cy * w.w + nx) || !passable(w, ny * w.w + cx))) continue; // no corner cutting
       const cost = (dx && dy ? 1.41 : 1) * TERRAIN[w.terrain[ni]].moveCost;
       const ng = g[cur] + cost;
       if (seen[ni] === stamp && ng >= g[ni]) continue;

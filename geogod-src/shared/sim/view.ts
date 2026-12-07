@@ -174,7 +174,7 @@ export function civSummary(sim: Sim) {
       defenses: [...new Set(sim.buildings.filter(b => b.civ === c.id && b.complete && (BUILDINGS[b.type] as any)?.military && sim.settlements[b.settlement]?.members.length).map(b => BUILDINGS[b.type].name))],
       farms: sim.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
       center: sts[0]?.center ?? 0, settlement: sts[0]?.name,
-      settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, walls: x.buildings.some(id => sim.buildings[id].type === 'walls' && sim.buildings[id].complete) ? 2 : x.buildings.some(id => sim.buildings[id].type === 'palisade' && sim.buildings[id].complete) ? 1 : 0, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
+      settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, walls: x.wall ? x.wall.level : 0, wall: x.wall ? x.wall.tiles.map(i => [i, sim.world.wall[i]]).flat() : undefined, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
       fed: pop.length ? pop.reduce((a, p) => a + p.fed, 0) / pop.length : 0,
       happiness: pop.length ? pop.reduce((a, p) => a + p.happiness, 0) / pop.length : 0,
       health: pop.length ? pop.reduce((a, p) => a + p.health / p.maxHealth, 0) / pop.length : 0,

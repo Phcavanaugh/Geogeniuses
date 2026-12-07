@@ -74,7 +74,8 @@ function step(sim: Sim, a: Animal, tx: number, ty: number, speed: number) {
     const c = Math.cos(ang), sn = Math.sin(ang);
     const nx = a.x + (dx * c - dy * sn) * s, ny = a.y + (dx * sn + dy * c) * s;
     if (nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
-    if (!isWalkable(w, Math.floor(ny) * w.w + Math.floor(nx))) continue;
+    const ni = Math.floor(ny) * w.w + Math.floor(nx);
+    if (!isWalkable(w, ni) || w.wall[ni] === 1 || w.wall[ni] === 2) continue; // walls and gates keep beasts out
     a.x = nx; a.y = ny; return;
   }
   a.tx = -1;

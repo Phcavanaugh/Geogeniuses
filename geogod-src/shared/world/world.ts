@@ -24,6 +24,8 @@ export interface World {
   pollution: Uint8Array;
   snow: Uint8Array;           // 0-100 seasonal
   landmass: Int32Array;       // connected land id, -1 for water
+  wall: Uint8Array;           // 0 none, 1 wall, 2 gate, 3 broken gate
+  wallCiv: Int16Array;        // whose wall it is (-1 none)
   drinkAt: Int32Array;        // nearest land tile from which fresh water can be drunk, -1 if none
   drinkDist: Uint16Array;
 }
@@ -112,7 +114,7 @@ export function generateWorld(seed: string, size: number, params: WorldParams = 
     wood: new Float32Array(n), deposit: new Uint8Array(n), depositAmt: new Float32Array(n),
     waterDepth: new Uint8Array(n), building: new Int32Array(n).fill(-1), owner: new Int16Array(n).fill(-1),
     fire: new Uint8Array(n), pollution: new Uint8Array(n), snow: new Uint8Array(n),
-    landmass: new Int32Array(n).fill(-1), drinkAt: new Int32Array(n).fill(-1), drinkDist: new Uint16Array(n).fill(65535),
+    landmass: new Int32Array(n).fill(-1), wall: new Uint8Array(n), wallCiv: new Int16Array(n).fill(-1), drinkAt: new Int32Array(n).fill(-1), drinkDist: new Uint16Array(n).fill(65535),
   };
 
   // Elevation, temperature, moisture
