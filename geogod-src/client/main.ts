@@ -3,7 +3,7 @@ import { icon, flagURL, CIV_COLORS, powerIcon, POWER_COLORS } from './art';
 import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
-import { openSimpleDesigner, openGodChoice } from './simple';
+import { openSimpleDesigner, openGodChoice, GOD_NAMES } from './simple';
 import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
@@ -109,7 +109,7 @@ const SIZES: [number, string][] = [[64, 'Small (fast, best on phones)'], [96, 'M
 function randomSeed() { const w = ['amber', 'basil', 'cobalt', 'dune', 'ember', 'fjord', 'grove', 'harbor', 'iris', 'jade', 'kelp', 'lumen', 'moss', 'nova', 'opal', 'pine', 'quartz', 'reed', 'sage', 'tide']; return w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(Math.random() * 9000 + 1000); }
 function defaultCiv(i: number): CivSetup {
   const names = ['Emberfolk', 'Tidewalkers', 'Sunhollow', 'Mossborn'];
-  return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20 };
+  return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20, god: i === 0 ? 'player' : 'none' };
 }
 
 function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean }) {
@@ -133,6 +133,7 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
     clear(civBox);
     st.civs.forEach((c: CivSetup, i: number) => civBox.appendChild(h('div', { class: 'panel save-item' }, img(flagURL(c.flag, c.color), 'flag'),
       h('div', { class: 'meta' }, h('b', {}, c.name), h('span', { class: 'mute' }, `${c.founders} founders`)),
+      st.simple ? h('button', { class: 'btn small dark', title: 'Who guides this civilization each year', onclick: () => { const order = ['player', 'rival', 'none'] as const; c.god = order[(order.indexOf(c.god ?? 'player') + 1) % 3]; drawCivs(); } }, GOD_NAMES[c.god ?? 'player']) : null,
       h('button', { class: 'btn small', onclick: async () => { const used = st.civs.map((x: CivSetup) => x.color); const r = st.simple ? await openSimpleDesigner(ui, c, used) : await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: used }); if (r) st.civs[i] = r; showNewWorld(st); } }, st.simple ? 'Choose gifts' : 'Design genes'),
       st.civs.length > 1 ? h('button', { class: 'btn small red', onclick: () => { st.civs.splice(i, 1); drawCivs(); } }, 'Remove') : null)));
     if (st.civs.length < 4) civBox.appendChild(h('button', { class: 'btn dark', onclick: () => { st.civs.push(defaultCiv(st.civs.length)); drawCivs(); } }, '+ Add another civilization'));
@@ -164,7 +165,7 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
     h('div', { class: 'panel card col' }, h('b', {}, 'Rules'),
       toggleRow('Unlimited divine powers (no mana)', () => st.unlimited, v => st.unlimited = v),
       toggleRow('Natural wildfires', () => st.disasters, v => st.disasters = v)),
-    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
+    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, st.simple ? 'Each one starts in a different spot. Tap the god button to choose who guides it: you, a rival computer god, or no god at all (evolution only).' : 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
     h('button', { class: 'btn', style: { fontSize: '20px', padding: '14px' }, onclick: () => startNew(st) }, 'Create world'))));
   preview();
 }

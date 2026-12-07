@@ -17,7 +17,7 @@ import { yearReports } from '../shared/sim/simple';
 let awaitingBlessing = false;
 let blessEvery = 1;
 function yearCrossed(y0: number) {
-  if (!sim || !sim.options.simple || sim.year === y0 || awaitingBlessing || !sim.civs.some(c => c.alive)) return false;
+  if (!sim || !sim.options.simple || sim.year === y0 || awaitingBlessing || !sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) return false;
   if (sim.year % blessEvery !== 0 && sim.people.length) return false;
   awaitingBlessing = true; speed = 0; carry = 0;
   post({ type: 'yearReport', reports: yearReports(sim), year: sim.year });

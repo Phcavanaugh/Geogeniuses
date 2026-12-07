@@ -84,6 +84,8 @@ function giftBar(b: YearReport['buckets'][number], preview?: number) {
     preview != null ? h('i', { class: 'gprev', style: { left: pct(preview) + '%' } }) : null);
 }
 
+const GOD_TAG: Record<string, string> = { rival: ' 🤖', none: ' 🌿' };
+export const GOD_NAMES: Record<string, string> = { player: '🙋 You', rival: '🤖 Rival god', none: '🌿 No god' };
 const ACTION_LABEL: Record<BlessAction, string> = { raise: '▲ Strengthen', lower: '▼ Weaken', widen: '↔ More variety' };
 const ACTION_PAST: Record<string, string> = { raise: 'strengthened', lower: 'weakened', widen: 'stirred up' };
 
@@ -93,9 +95,10 @@ const ACTION_PAST: Record<string, string> = { raise: 'strengthened', lower: 'wea
  */
 export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; bless: (civ: number, bucket: string, action: BlessAction) => Promise<YearReport[]>; setEvery?: (n: number) => void }): Promise<void> {
   return new Promise(done => {
-    let civIdx = Math.max(0, reports.findIndex(r => r.alive));
+    const firstMine = reports.findIndex(r => r.alive && r.god === 'player');
+    let civIdx = Math.max(0, firstMine >= 0 ? firstMine : reports.findIndex(r => r.alive));
     let sel: string | null = null;
-    let justDid: { bucket: string; action: BlessAction; before: number; after: number; sdBefore: number; sdAfter: number } | null = null;
+    let justDid: { civ: number; bucket: string; action: BlessAction; before: number; after: number; sdBefore: number; sdAfter: number } | null = null;
     const box = h('div', { class: 'modal panel col god-box' });
     let close = () => {};
     const finish = () => { close(); done(); };
@@ -104,9 +107,11 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
       clear(box);
       const r = reports[civIdx];
       const d = r.pop - r.popBefore;
+      const mine = r.god === 'player', canAct = mine && !r.usedThisYear;
       box.appendChild(h('div', { class: 'row' },
         h('h2', { class: 'grow' }, opts.yearEnd ? `End of year ${r.year + 1}` : `Year ${r.year + 2} · the gifts`),
-        ...(reports.length > 1 ? reports.map((x, i) => h('button', { class: 'btn small ' + (i === civIdx ? 'alt' : 'dark'), onclick: () => { civIdx = i; sel = null; justDid = null; draw(); } }, img(flagURL(x.flag, x.color, 18, 12)))) : [])));
+        ...(reports.length > 1 ? reports.map((x, i) => h('button', { class: 'btn small ' + (i === civIdx ? 'alt' : 'dark'), onclick: () => { civIdx = i; sel = null; justDid = null; draw(); } }, img(flagURL(x.flag, x.color, 18, 12)), x.god === 'player' ? '' : GOD_TAG[x.god])) : [])));
+      if (!mine) box.appendChild(h('div', { class: 'god-other' }, r.god === 'rival' ? '🤖 A rival god guides these people. Watch what it chooses — and whether it beats you.' : '🌿 No god watches over these people. Only evolution shapes them.'));
       if (!r.alive) {
         box.appendChild(h('p', { class: 'bad' }, `${r.name} has died out.`));
         box.appendChild(h('button', { class: 'btn', onclick: finish }, 'Continue'));
@@ -121,11 +126,11 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
           meter('Fed', r.fed), meter('Health', r.health), meter('Happy', r.happiness))));
       if (r.last) {
         const lp = r.pop - (r.last.popThen || r.pop);
-        box.appendChild(h('div', { class: 'god-last' }, `Your last gift (year ${r.last.year + 1}): ${r.last.bucket} ${ACTION_PAST[r.last.action] ?? r.last.action}. `,
+        box.appendChild(h('div', { class: 'god-last' }, `${mine ? 'Your' : 'The rival god\'s'} last gift (year ${r.last.year + 1}): ${r.last.bucket} ${ACTION_PAST[r.last.action] ?? r.last.action}. `,
           r.last.popThen ? h('span', { class: lp >= 0 ? 'good' : 'bad' }, `Population since then ${lp >= 0 ? '+' : ''}${lp}.`) : null));
       }
       if (r.omens.length) box.appendChild(h('div', { class: 'god-omens' }, h('b', {}, '🔮 The people pray…'),
-        ...r.omens.map(o => h('div', { class: 'omen', onclick: () => { if (!r.usedThisYear) { sel = o.bucket; draw(); } } }, o.text))));
+        ...r.omens.map(o => h('div', { class: 'omen', onclick: () => { if (canAct) { sel = o.bucket; draw(); } } }, o.text))));
 
       // the seven gifts
       const list = h('div', { class: 'col', style: { gap: '4px' } });
@@ -133,20 +138,20 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
         const open = sel === b.key;
         const ch = b.change;
         const changeEl = Math.abs(ch) < 0.15 ? h('span', { class: 'mute gch' }, '—') : h('span', { class: 'gch ' + (ch > 0 ? 'good' : 'bad') }, (ch > 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1));
-        const row = h('div', { class: 'gift' + (open ? ' sel' : '') + (justDid?.bucket === b.key ? ' did' : '') },
-          h('div', { class: 'row', style: { gap: '6px' }, onclick: () => { if (r.usedThisYear && !justDid) { sel = sel === b.key ? null : b.key; draw(); return; } if (justDid) return; sel = open ? null : b.key; draw(); } },
+        const row = h('div', { class: 'gift' + (open ? ' sel' : '') + (justDid?.civ === r.civ && justDid.bucket === b.key ? ' did' : '') },
+          h('div', { class: 'row', style: { gap: '6px' }, onclick: () => { if (justDid && justDid.civ === r.civ) return; sel = open ? null : b.key; draw(); } },
             h('span', { class: 'gemoji' }, b.emoji), h('b', { class: 'gname' }, b.name), giftBar(b), h('span', { class: 'gval' }, b.mean.toFixed(0)), changeEl));
         if (open) {
           row.appendChild(h('div', { class: 'gift-why' }, h('span', { class: 'good' }, '+ ', b.blurb), ' ', h('span', { class: 'bad' }, '− ', b.cost)));
           row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Average ${b.mean} · people range ${b.min}–${b.max} · founders started at ${b.start}`));
-          if (!r.usedThisYear) {
+          if (canAct) {
             row.appendChild(h('div', { class: 'row wrap', style: { gap: '6px' } }, ...(['raise', 'lower', 'widen'] as BlessAction[]).map(a =>
               h('button', { class: 'btn small ' + (a === 'raise' ? '' : 'dark'), onclick: async (e: Event) => {
                 (e.currentTarget as HTMLButtonElement).disabled = true;
                 const before = b.mean, sdBefore = b.sd;
                 reports = await opts.bless(r.civ, b.key, a);
                 const nb = reports[civIdx].buckets.find(x => x.key === b.key)!;
-                justDid = { bucket: b.key, action: a, before, after: nb.mean, sdBefore, sdAfter: nb.sd };
+                justDid = { civ: r.civ, bucket: b.key, action: a, before, after: nb.mean, sdBefore, sdAfter: nb.sd };
                 draw();
               } }, ACTION_LABEL[a]))));
             row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Strengthen/weaken moves every trait in ${b.name} about ${BLESS.step} points, in everyone alive — and their children inherit it.`));
@@ -154,19 +159,19 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
         }
         list.appendChild(row);
       }
-      box.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, opts.yearEnd ? 'Arrows show how each gift changed since your last choice — that\'s evolution at work. Tap a gift to change it.' : 'Tap a gift to see more.'));
+      box.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, opts.yearEnd && canAct ? 'Arrows show how each gift changed since your last choice — that\'s evolution at work. Tap a gift to change it.' : 'Tap a gift to see more.'));
       box.appendChild(list);
 
-      if (justDid) {
+      if (justDid && justDid.civ === r.civ) {
         const b = BUCKETS.find(x => x.key === justDid!.bucket)!;
         box.appendChild(h('div', { class: 'god-did' }, '✨ ', h('b', {}, `${b.name} ${ACTION_PAST[justDid.action]}. `),
           justDid.action === 'widen' ? `Spread ${justDid.sdBefore} → ${justDid.sdAfter}. Nature now has more to choose from.` : `Average ${justDid.before} → ${justDid.after}.`,
           ' Watch next year to see how they do.'));
-      } else if (r.usedThisYear) box.appendChild(h('div', { class: 'god-did' }, 'You have already used this year\'s gift.'));
+      } else if (mine && r.usedThisYear) box.appendChild(h('div', { class: 'god-did' }, 'You have already used this year\'s gift.'));
 
       const every = prefs.get('blessEvery', 1);
       const foot = h('div', { class: 'row wrap', style: { gap: '8px', alignItems: 'center' } },
-        h('button', { class: 'btn', onclick: finish }, justDid || r.usedThisYear || !opts.yearEnd ? 'Continue ▶' : 'Let nature decide ▶'));
+        h('button', { class: 'btn', onclick: finish }, !reports.some(x => x.god === 'player' && x.alive && !x.usedThisYear) || !opts.yearEnd ? 'Continue ▶' : 'Let nature decide ▶'));
       if (opts.setEvery) foot.appendChild(h('span', { class: 'row', style: { gap: '4px', marginLeft: 'auto' } }, h('span', { class: 'mute', style: { fontSize: '12px' } }, 'Ask every'),
         ...[1, 5, 10].map(n => h('button', { class: 'btn small ' + (n === every ? 'on' : 'dark'), onclick: () => { prefs.set('blessEvery', n); opts.setEvery!(n); draw(); } }, n === 1 ? '1 yr' : n + ' yrs'))));
       box.appendChild(foot);

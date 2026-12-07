@@ -1,6 +1,33 @@
 // Simple mode: the end-of-year report the god reads before choosing a nudge.
 import { ERAS, type Sim } from './sim';
-import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans } from '../genetics/buckets';
+import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans, BlessAction } from '../genetics/buckets';
+import type { CivGod } from './types';
+
+export const godOf = (c: { god?: CivGod }): CivGod => c.god ?? 'player';
+
+/**
+ * The computer god: once a year it answers its people's loudest prayer, the same hints the player sees.
+ * If that gift is already very high it moves on to the next hint; if a gift has almost no variety left
+ * it stirs it up instead. Deterministic (uses only the report), so replays and saves stay identical.
+ */
+export function rivalGods(sim: Sim) {
+  for (const c of sim.civs) {
+    if (!c.alive || godOf(c) !== 'rival') continue;
+    if (sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
+    const r = yearReport(sim, c.id);
+    if (!r.alive) continue;
+    let pick: { bucket: string; action: BlessAction } | null = null;
+    for (const o of r.omens) {
+      const b = r.buckets.find(x => x.key === o.bucket)!;
+      const lower = o.text.startsWith('Lots of babies');
+      if (!lower && b.mean > 78) continue;
+      pick = { bucket: o.bucket, action: lower ? 'lower' : b.sd < 3 ? 'widen' : 'raise' };
+      break;
+    }
+    if (!pick) { const low = [...r.buckets].sort((a, b) => a.mean - b.mean)[0]; pick = { bucket: low.key, action: 'raise' }; }
+    sim.bless(c.id, pick.bucket, pick.action);
+  }
+}
 
 const CAUSE_TO_BUCKET: Record<string, [string, string]> = {
   starvation: ['hardy', 'Hunger is killing people. Hardier bodies live on less food.'],
@@ -18,7 +45,7 @@ const CAUSE_TO_BUCKET: Record<string, [string, string]> = {
 };
 
 export interface YearReport {
-  civ: number; name: string; color: number; flag: number; alive: boolean;
+  civ: number; name: string; color: number; flag: number; alive: boolean; god: CivGod;
   year: number;               // the year that just ended
   popBefore: number; pop: number; births: number; deaths: number;
   causes: [string, number][];
@@ -60,7 +87,7 @@ export function yearReport(sim: Sim, civ: number): YearReport {
   const lastB = [...sim.blessings].reverse().find(b => b.civ === civ) ?? null;
   const popThen = lastB ? (mine.find(y => y.year === lastB.year - 1)?.pop ?? 0) : 0;
   return {
-    civ, name: c.name, color: c.color, flag: c.flag, alive: c.alive && pop.length > 0, year: sim.year - 1,
+    civ, name: c.name, color: c.color, flag: c.flag, god: godOf(c), alive: c.alive && pop.length > 0, year: sim.year - 1,
     popBefore: prev ? prev.pop : Math.max(0, pop.length - (cur?.births ?? 0) + (cur?.deaths ?? 0)),
     pop: pop.length, births: cur?.births ?? 0, deaths: cur?.deaths ?? 0, causes,
     fed, health: cur?.avgHealth ?? 1, happiness: cur?.avgHappiness ?? 0.5, food: cur?.food ?? 0,

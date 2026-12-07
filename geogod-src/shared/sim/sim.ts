@@ -9,6 +9,7 @@ import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSui
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath } from '../world/path';
 import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
+import { rivalGods } from './simple';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
 import buildingCfg from '../config/buildings.json';
@@ -236,7 +237,7 @@ export class Sim {
   foundCiv(setup: CivSetup, civId: number, used: number[]) {
     const start = this.pickStart(used); used.push(start);
     const civ: Civ = { id: civId, name: setup.name, color: setup.color, flag: setup.flag, spec: setup.spec, founded: this.tick,
-      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {} };
+      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {}, god: setup.god ?? 'player' };
     this.civs.push(civ);
     const st = this.newSettlement(civId, start);
     const ageTicks = this.cfg.ticksPerDay * this.cfg.daysPerYear;
@@ -1848,6 +1849,7 @@ export class Sim {
     }
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };
+    if (this.options.simple) rivalGods(this);
     // genomes of the dead are only needed for a pending birth; drop older ones to bound memory
     const cutoff = this.tick - 400 * this.cfg.ticksPerDay;
     for (const d of this.dead.values()) if (d.genome && d.died < cutoff) d.genome = undefined;
