@@ -84,6 +84,8 @@ export interface Civ {
   founderStats: TraitStat[];
   knowledge: number; techs: string[]; research: string | null;
   buffs: Record<string, number>; // buff key -> tick it expires
+  /** Simple mode: who nudges this civ each year. Missing = the player. */
+  god?: CivGod;
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }
@@ -102,7 +104,8 @@ export interface Ledger {
   woodChopped: number; woodUsed: number; woodLost: number;
 }
 
-export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number }
+export type CivGod = 'player' | 'rival' | 'none';
+export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number; god?: CivGod }
 
 export type RelationState = 'none' | 'peace' | 'ally' | 'war';
 export interface Relation { a: number; b: number; opinion: number; state: RelationState; contact: boolean; since: number; weariness: number; truceUntil: number; deaths: [number, number]; traded: number }

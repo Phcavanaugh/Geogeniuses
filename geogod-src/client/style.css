@@ -227,3 +227,4 @@ body.side-open .watchbar { left: calc(50% - 210px); width: min(560px, calc(100vw
 .god-did { background: #1d3324; border: 2px solid #3f7a4c; padding: 8px; font-size: 14px; }
 .gift-design { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid #2c3458; }
 @media (max-width: 480px) { .gname { width: 70px; font-size: 13px; } .gch { width: 38px; } }
+.god-other { font-size: 14px; background: #1a2238; padding: 6px 8px; border-left: 3px solid #8fa6d8; }

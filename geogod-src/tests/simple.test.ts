@@ -74,3 +74,20 @@ describe('yearly blessing', () => {
     expect(t.hash()).toBe(s.hash());
   });
 });
+
+describe('rival and godless civilizations', () => {
+  const civ = (name: string, god: 'player' | 'rival' | 'none', color: number) => ({ name, color, flag: 0, spec: simpleSpec({}), founders: 20, god });
+  it('a rival god nudges its own people every year; godless and player civs are left alone', () => {
+    const s = Sim.create({ seed: 'rivals', size: 96, simple: true, civs: [civ('Me', 'player', 1), civ('Bot', 'rival', 2), civ('Wild', 'none', 3)] });
+    s.step(YEAR * 3 + 2);
+    const by = (c: number) => s.blessings.filter(b => b.civ === c);
+    expect(by(1).length).toBe(3);
+    expect(by(0).length).toBe(0);
+    expect(by(2).length).toBe(0);
+    expect(yearReport(s, 1).god).toBe('rival');
+    const t = loadSim(saveSim(s));
+    s.step(YEAR); t.step(YEAR);
+    expect(t.hash()).toBe(s.hash());
+    expect(t.blessings.length).toBe(s.blessings.length);
+  });
+});
