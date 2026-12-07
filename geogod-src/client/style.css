@@ -240,3 +240,4 @@ img.techico { image-rendering: pixelated; flex: none; }
 .cmp-name { width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cmp-track { position: relative; flex: 1; height: 10px; background: #0e1226; border: 2px solid #0b0e1c; }
 .cmp-fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.favoured { background: #1d2a1e; border: 2px solid #0b0e1c; padding: 6px 8px; margin: 0 0 8px; font-size: 13px; color: #d6e8cf; }

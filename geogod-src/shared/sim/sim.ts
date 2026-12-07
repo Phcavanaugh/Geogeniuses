@@ -9,6 +9,7 @@ import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSui
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
 import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
+import { computeSelection, fitMul, Selection } from './selection';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
 import buildingCfg from '../config/buildings.json';
@@ -92,6 +93,8 @@ export class Sim {
   /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
   blessings: { year: number; civ: number; bucket: string; action: BlessAction }[] = [];
   bucketSnap: Record<number, number[]> = {};
+  /** Natural selection per civ, reset each year from how people died (see selection.ts). */
+  selection: Record<number, Selection> = {};
   scenario(): any { return SCENARIOS.find(x => x.key === this.options.scenario) ?? SCENARIOS[0]; }
   /** Combined scenario × difficulty multipliers. */
   get mods() {
@@ -522,7 +525,7 @@ export class Sim {
     // aging mortality (Gompertz)
     const L = this.lifespan(p);
     const ann = c.aging.hazardAtLifespan * Math.exp(c.aging.gompertzB * (age - L));
-    const childRisk = age < 5 ? 0.012 * care * (1.4 - 0.8 * p.fed) * this.pEff(p, 'childRisk') : 0;
+    const childRisk = age < 5 ? 0.012 * care * (1.4 - 0.8 * p.fed) * this.pEff(p, 'childRisk') / fitMul(p, this.selection[p.civ], this.cfg.selection?.strength ?? 0) : 0;
     if (r.chance((ann + childRisk) / c.daysPerYear)) return this.die(p, age < 5 ? 'childhood illness' : 'old age');
     const sun = mutEffect(p.mx, 'sunFood');
     if (sun && this.effTemp(tile) > 12) p.reserve = Math.min(this.maxReserve(p), p.reserve + this.dailyNeed(p) * sun);
@@ -682,7 +685,9 @@ export class Sim {
     if (f.sex !== 0 || m.sex !== 1 || f.expecting) return;
     const fa = this.ageYears(f), ma = this.ageYears(m);
     if (fa > this.fertileYears(f) || ma > this.fertileYears(m)) return;
-    const spacing = rc.minSpacingDays + rc.spacingFertilityDays * (1 - this.tr(f, tFert));
+    // natural selection: fitter mothers can have children closer together (more children in a lifetime)
+    const sel = this.selection[f.civ], ss = this.cfg.selection?.strength ?? 0;
+    const spacing = (rc.minSpacingDays + rc.spacingFertilityDays * (1 - this.tr(f, tFert))) / fitMul(f, sel, ss);
     if (this.tick - f.lastBirth < spacing * this.cfg.ticksPerDay) return;
     const fert = (0.15 + 0.85 * Math.pow(this.tr(f, tFert), 1.2)) * (0.5 + 0.5 * this.tr(m, tFert));
     const ageF = Math.max(0, 1 - Math.pow(Math.max(0, fa - 18) / (this.fertileYears(f) - 18), 3));
@@ -696,7 +701,8 @@ export class Sim {
     const full = this.people.length >= this.cfg.population.hardCapPerWorld ? 0 : 1; // performance cap per world
     // demographic transition: families get smaller as a civilization develops
     const devF = DEV_FERTILITY[Math.min(DEV_FERTILITY.length - 1, this.era(this.civs[f.civ]))];
-    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF;
+    const fit = fitMul(f, sel, ss) * fitMul(m, sel, ss);
+    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF * fit;
     if (r.chance(pr)) {
       f.expecting = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
       f.expectingWith = m.id;
@@ -2286,6 +2292,11 @@ export class Sim {
         avgFed: round2(avg(pop.map(p => p.fed))), farms: this.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
         lifeExp: round1(avg(yc.ages)), traits: this.traitStats(pop), causes: { ...yc.causes },
       });
+    }
+    for (const c of this.civs) {
+      const pop = this.people.filter(p => p.civ === c.id);
+      if (!pop.length) { delete this.selection[c.id]; continue; }
+      this.selection[c.id] = computeSelection(y, pop, this.years.filter(x => x.civ === c.id).slice(-3), this.era(c));
     }
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };

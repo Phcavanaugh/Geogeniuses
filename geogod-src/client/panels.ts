@@ -195,6 +195,8 @@ export async function renderGenetics(body: HTMLElement, req: Req, civ: number, t
     if (genesView === 'gifts') {
       const r = reports.find(x => x.civ === civ) ?? reports[0];
       if (!r) return;
+      if (r.favoured?.length) body.appendChild(h('div', { class: 'favoured' }, h('b', {}, '🌿 Nature is favouring'),
+        ...r.favoured.map((f: any) => h('div', { style: { marginTop: '3px' } }, h('b', {}, `${f.emoji} ${f.name}: `), f.why))));
       body.appendChild(h('p', { class: 'mute', style: { margin: '0 0 6px', fontSize: '13px' } }, `${r.name}: the bar shows everyone's range, the white mark the average, the gold mark where the founders started. Tap a gift for what it does.`));
       for (const b of r.buckets) {
         const d = Math.round((b.mean - b.start) * 10) / 10;

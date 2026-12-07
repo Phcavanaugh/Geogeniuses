@@ -4,6 +4,7 @@ import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans, BlessAction } from '.
 import type { CivGod, GodTemper } from './types';
 import { Rng } from '../rng';
 import { getRel } from './diplomacy';
+import { CAUSE_TO_BUCKET } from './selection';
 
 export const godOf = (c: { god?: CivGod }): CivGod => c.god ?? 'player';
 
@@ -53,20 +54,6 @@ export function rivalGods(sim: Sim) {
   }
 }
 
-const CAUSE_TO_BUCKET: Record<string, [string, string]> = {
-  starvation: ['hardy', 'Hunger is killing people. Hardier bodies live on less food.'],
-  thirst: ['hardy', 'People are dying of thirst. Hardier bodies need less water.'],
-  cold: ['hardy', 'The cold is taking lives. Hardier people bear the cold better.'],
-  heat: ['hardy', 'The heat is taking lives. Hardier people bear the heat better.'],
-  illness: ['health', 'Sickness is spreading. Healthier bodies fight it off.'],
-  'childhood illness': ['health', 'Children are dying of illness. Healthier families lose fewer children.'],
-  poison: ['health', 'People are eating poisonous plants. Healthier bodies resist poison.'],
-  accident: ['brawn', 'Accidents keep happening. Nimbler people get hurt less (but bold people take risks).'],
-  wolves: ['brawn', 'Wild animals are killing people. Brawnier people fight back.'],
-  'bear attack': ['brawn', 'Bears are killing people. Brawnier people fight back.'],
-  battle: ['brawn', 'War is costing lives. Brawnier people win fights.'],
-  quarrel: ['heart', 'Neighbours are killing each other in quarrels. More Heart means fewer fights.'],
-};
 
 export interface YearReport {
   civ: number; name: string; color: number; flag: number; alive: boolean; god: CivGod;
@@ -76,6 +63,8 @@ export interface YearReport {
   fed: number; health: number; happiness: number; food: number; knowledge: number; era: string;
   buckets: { key: string; name: string; emoji: string; blurb: string; cost: string; mean: number; sd: number; min: number; max: number; change: number; start: number }[];
   omens: { bucket: string; text: string }[];
+  /** Gifts nature is favouring right now (natural selection), with the reason. */
+  favoured: { key: string; name: string; emoji: string; why: string }[];
   last: { year: number; bucket: string; action: string; popThen: number } | null;
   usedThisYear: boolean;
 }
@@ -117,6 +106,7 @@ export function yearReport(sim: Sim, civ: number): YearReport {
     fed, health: cur?.avgHealth ?? 1, happiness: cur?.avgHappiness ?? 0.5, food: cur?.food ?? 0,
     knowledge: Math.round(c.knowledge), era: ERAS[sim.era(c)] ?? '',
     buckets, omens: omens.slice(0, 3),
+    favoured: (sim.selection[civ]?.top ?? []).map(t => ({ key: t.key, name: BUCKET_BY[t.key].name, emoji: BUCKET_BY[t.key].emoji, why: t.why })),
     last: lastB ? { year: lastB.year, bucket: BUCKET_BY[lastB.bucket].name, action: lastB.action, popThen } : null,
     usedThisYear: sim.blessings.some(b => b.civ === civ && b.year === sim.year),
   };
