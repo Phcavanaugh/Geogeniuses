@@ -8,6 +8,8 @@ const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChanc
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath } from '../world/path';
+import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
+import { rivalGods } from './simple';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
 import buildingCfg from '../config/buildings.json';
@@ -49,6 +51,8 @@ const CH = 8; // chunk size for resource indexing
 export interface SimOptions {
   seed: string; size: number; civs: CivSetup[];
   cfg?: SimCfg; unlimitedPowers?: boolean; disasters?: boolean; scenario?: string; difficulty?: string;
+  /** Simple mode: 7 trait buckets and a yearly divine nudge. */
+  simple?: boolean;
 }
 
 export class Sim {
@@ -85,7 +89,10 @@ export class Sim {
   terrainDirty = new Set<number>();
   god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number> };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
-  options: { disasters: boolean; scenario?: string; difficulty?: string } = { disasters: true };
+  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean } = { disasters: true };
+  /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
+  blessings: { year: number; civ: number; bucket: string; action: BlessAction }[] = [];
+  bucketSnap: Record<number, number[]> = {};
   scenario(): any { return SCENARIOS.find(x => x.key === this.options.scenario) ?? SCENARIOS[0]; }
   /** Combined scenario × difficulty multipliers. */
   get mods() {
@@ -122,11 +129,13 @@ export class Sim {
     s.initIndexes();
     s.god.unlimited = !!opts.unlimitedPowers;
     s.options.disasters = opts.disasters !== false;
+    s.options.simple = !!opts.simple;
     const used: number[] = [];
     opts.civs.forEach((c, i) => s.foundCiv(c, i, used));
     s.rebuildChunks();
     spawnInitialAnimals(s);
     s.rollWeather();
+    for (const c of s.civs) s.bucketSnap[c.id] = bucketStats(s.people.filter(p => p.civ === c.id)).map(b => b.mean);
     return s;
   }
 
@@ -229,7 +238,7 @@ export class Sim {
   foundCiv(setup: CivSetup, civId: number, used: number[]) {
     const start = this.pickStart(used); used.push(start);
     const civ: Civ = { id: civId, name: setup.name, color: setup.color, flag: setup.flag, spec: setup.spec, founded: this.tick,
-      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {} };
+      alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {}, god: setup.god ?? 'player' };
     this.civs.push(civ);
     const st = this.newSettlement(civId, start);
     const ageTicks = this.cfg.ticksPerDay * this.cfg.daysPerYear;
@@ -258,10 +267,25 @@ export class Sim {
     return st;
   }
 
+  maxHealthFor(pheno: Uint8Array) { return this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100); }
+
+  /** Simple mode: the god's once-a-year nudge to one bucket of traits for a whole civilization. */
+  bless(civ: number, bucket: string, action: BlessAction) {
+    const c = this.civs[civ];
+    if (!c || !c.alive || !BUCKET_BY[bucket]) return false;
+    const pop = this.people.filter(p => p.civ === civ);
+    applyBlessing(pop, bucket, action, new Rng(this.seed, `bless:${this.tick}:${civ}`), p => this.maxHealthFor(p.p));
+    this.blessings.push({ year: this.year, civ, bucket, action });
+    const b = BUCKET_BY[bucket];
+    this.logEvent(civ, 'blessing', `The gods ${action === 'widen' ? 'stirred up' : action === 'raise' ? 'strengthened' : 'weakened'} the ${b.name.toLowerCase()} of ${c.name}${action === 'widen' ? ', making them more varied' : ''}.`, true);
+    this.bucketSnap[civ] = bucketStats(pop).map(x => x.mean);
+    return true;
+  }
+
   newPerson(genome: Float32Array, pheno: Uint8Array, sex: 0 | 1, born: number, civ: number, settlement: number,
     mother: number, father: number, generation: number, tile: number): Person {
     const w = this.world;
-    const maxH = this.cfg.health.base * (0.6 + 0.8 * pheno[tMaxH] / 100);
+    const maxH = this.maxHealthFor(pheno);
     const p: Person = {
       id: this.nextId++, name: makeName(this.rng.names), sex, born, civ, settlement, mother, father, children: [], partner: -1,
       genome, p: pheno, skills: new Float32Array(NSKILL), job: Job.None, home: -1,
@@ -496,6 +520,15 @@ export class Sim {
     if (this.isAdult(p)) {
       const rc = c.reproduction;
       p.urge = Math.min(1, p.urge + (rc.urgeBasePerDay + rc.urgeDrivePerDay * this.tr(p, tDrive)) * (0.3 + 0.7 * p.fed));
+      // affairs: restless, disloyal people with a partner sometimes stray
+      if (p.partner >= 0 && p.urge > rc.urgeThreshold && st.members.length > 3) {
+        const partner = this.byId.get(p.partner);
+        const unhappy = 1.5 - p.happiness;
+        const away = partner && partner.settlement !== p.settlement ? 2 : 1;
+        const pr = rc.affairPerDay * (0.3 + 1.4 * this.tr(p, tDrive)) * Math.pow(1.6 - 1.2 * this.tr(p, tLoy), 2)
+          * (1.2 - 0.5 * this.tr(p, tSpi)) * unhappy * away;
+        if (r.chance(pr)) this.haveAffair(p, st);
+      }
     }
     // skills fade without memory
     for (let s = 0; s < NSKILL; s++) p.skills[s] = Math.max(0, p.skills[s] - c.skills.decayPerDay * (1.4 - this.tr(p, tMem)));
@@ -560,6 +593,72 @@ export class Sim {
     if (pa.some(x => pb.includes(x))) return true;                 // (half-)siblings
     if (pa.some(x => gb.includes(x)) || pb.some(x => ga.includes(x))) return true; // aunt/uncle and niece/nephew
     return false;
+  }
+
+  /** First cousins: share a grandparent (but are not closer kin). */
+  cousins(a: Person, b: Person): boolean {
+    const par = (id: number) => { const q: any = this.byId.get(id) ?? this.dead.get(id); return q ? [q.mother, q.father].filter((x: number) => x >= 0) : []; };
+    const ga = par(a.id).flatMap(par), gb = par(b.id).flatMap(par);
+    return ga.some(x => gb.includes(x));
+  }
+
+  /** How attractive o is as a partner for p, before personal chemistry. Large age gaps and mismatched fertility count against. */
+  matchScore(p: Person, o: Person, smallVillage: boolean): number {
+    const rc = this.cfg.reproduction;
+    if (this.related(p, o)) return -Infinity;
+    let pen = 0;
+    if (this.cousins(p, o)) { if (!smallVillage) return -Infinity; pen += rc.cousinPenalty; }
+    const man = p.sex === 1 ? p : o, woman = p.sex === 1 ? o : p;
+    const gap = Math.abs(this.ageYears(man) - this.ageYears(woman) - rc.preferredAgeGap);
+    pen += Math.max(0, gap - rc.ageGapFreeYears) * rc.ageGapPenaltyPerYear;
+    // people who can still have children prefer partners who can too
+    const pFert = this.ageYears(p) <= this.fertileYears(p), oFert = this.ageYears(o) <= this.fertileYears(o);
+    if (pFert && !oFert) pen += rc.infertilePartnerPenalty;
+    return o.urge + this.tr(o, tSoc) * 0.3 + (p.friends.includes(o.id) ? 0.5 : 0) - pen;
+  }
+
+  /** p strays with someone else in the settlement. Children are the lover's; the partner may find out. */
+  haveAffair(p: Person, st: Settlement) {
+    const r = this.rng.behavior, rc = this.cfg.reproduction;
+    const small = st.members.length < rc.cousinsAllowedBelow;
+    let best: Person | null = null, bs = -Infinity;
+    for (let k = 0; k < 8 && st.members.length; k++) {
+      const o = this.byId.get(st.members[r.int(st.members.length)]);
+      if (!o || o === p || o.sex === p.sex || o.id === p.partner || o.health <= 0 || !this.isAdult(o)) continue;
+      const s = this.matchScore(p, o, small) + (1 - this.tr(o, tLoy)) * 0.4 + r.next() * 0.3;
+      if (s > bs) { bs = s; best = o; }
+    }
+    if (!best || bs === -Infinity) return;
+    // the lover has to be willing: more likely if unattached, restless or not very loyal
+    const willing = (best.partner < 0 ? 0.5 : 0.15) + 0.4 * best.urge + 0.3 * (1 - this.tr(best, tLoy));
+    if (!r.chance(Math.min(0.9, willing))) return;
+    this.lifeEvent(p, 'affair', best.id); this.lifeEvent(best, 'affair', p.id);
+    this.tryConceive(p, best);
+    p.urge = 0; best.urge = Math.max(0, best.urge - 0.5);
+    // betrayed partners may find out
+    for (const [cheat, other] of [[p, best], [best, p]] as [Person, Person][]) {
+      const wronged = this.byId.get(cheat.partner);
+      if (!wronged || wronged === other) continue;
+      if (!r.chance(rc.affairDiscoverChance * (0.6 + 0.8 * this.tr(wronged, TI.intelligence)))) continue;
+      this.lifeEvent(wronged, 'betrayed', cheat.id);
+      wronged.happiness = Math.max(0, wronged.happiness - 0.3);
+      const forgive = 0.2 + 0.4 * this.tr(wronged, tEmp) + 0.2 * this.tr(wronged, tPat) + 0.2 * this.tr(wronged, tLoy);
+      if (r.chance(forgive)) continue;
+      this.separate(cheat, wronged);
+      this.logEvent(cheat.civ, 'affair', `${wronged.name} left ${cheat.name} after discovering an affair with ${other.name}.`, false, wronged.id);
+    }
+  }
+
+  /** End a partnership. The one who caused it moves out if there is a free home. */
+  separate(leaver: Person, other: Person) {
+    leaver.partner = -1; other.partner = -1;
+    this.lifeEvent(leaver, 'separated', other.id); this.lifeEvent(other, 'separated', leaver.id);
+    leaver.happiness = Math.max(0, leaver.happiness - 0.15);
+    if (leaver.home >= 0 && leaver.home === other.home) {
+      const st = this.settlements[leaver.settlement];
+      const free = st.buildings.map(id => this.buildings[id]).find(b => b.complete && isHome(b) && b.residents.length === 0);
+      if (free) this.moveHome(leaver, free.id);
+    }
   }
 
   fertileYears(p: Person) {
@@ -1768,14 +1867,13 @@ export class Sim {
     const pool: Person[] = [];
     for (const id of st.members) { const o = this.byId.get(id); if (o && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o)) pool.push(o); }
     let best: Person | null = null, bs = -Infinity;
+    const small = st.members.length < this.cfg.reproduction.cousinsAllowedBelow;
     for (let k = 0; k < tries && pool.length; k++) {
       const o = pool[r.int(pool.length)];
-      if (Math.abs(this.ageYears(o) - this.ageYears(p)) > 15) continue;
-      if (this.related(p, o)) continue;
-      const s = o.urge + this.tr(o, tSoc) * 0.3 + (p.friends.includes(o.id) ? 0.5 : 0) + r.next() * 0.3;
+      const s = this.matchScore(p, o, small) + r.next() * 0.3;
       if (s > bs) { bs = s; best = o; }
     }
-    if (best && (best.urge > 0.25 || r.chance(0.3 + 0.4 * this.tr(best, tSoc)))) {
+    if (best && bs > -0.5 && (best.urge > 0.25 || r.chance(0.3 + 0.4 * this.tr(best, tSoc)))) {
       p.partner = best.id; best.partner = p.id;
       this.lifeEvent(p, 'partner', best.id); this.lifeEvent(best, 'partner', p.id);
       if (p.home >= 0 && best.home < 0) this.moveHome(best, p.home); else if (best.home >= 0 && p.home < 0) this.moveHome(p, best.home);
@@ -1842,6 +1940,7 @@ export class Sim {
     }
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };
+    if (this.options.simple) rivalGods(this);
     // genomes of the dead are only needed for a pending birth; drop older ones to bound memory
     const cutoff = this.tick - 400 * this.cfg.ticksPerDay;
     for (const d of this.dead.values()) if (d.genome && d.died < cutoff) d.genome = undefined;

@@ -57,7 +57,7 @@ export function needBar(label: string, v: number, color = '#6fcf5a') {
 
 const LIFE: Record<string, (o: string) => string> = {
   founder: () => 'Arrived as a founder', born: () => 'Born', partner: o => `Formed a family with ${o}`, child: o => `Welcomed a child, ${o}`,
-  expecting: o => `Expecting a child with ${o}`, widowed: o => `Lost their partner ${o}`, sick: () => 'Fell ill', injured: () => 'Was injured in an accident',
+  expecting: o => `Expecting a child with ${o}`, widowed: o => `Lost their partner ${o}`, affair: o => `Had an affair with ${o}`, betrayed: o => `Found out ${o} had been unfaithful`, separated: o => `Separated from ${o}`, sick: () => 'Fell ill', injured: () => 'Was injured in an accident',
   poisoned: () => 'Ate something poisonous', quarrel: o => `Quarrelled with ${o}`,
   twin: () => 'Born a twin', battle: o => `Fought ${o} in battle`, migrated: () => 'Left to help found a new village', emigrated: () => 'Moved to live among another people', conquered: () => 'Their village was conquered', gift: () => 'Touched by a god', settler: () => 'Arrived as a gift of the gods',
 };

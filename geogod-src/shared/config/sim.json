@@ -47,7 +47,16 @@
   "maleFertileEnd": 62,
   "kinDepth": 2,
   "dependentPenalty": 0.18,
-  "birthFoodCost": 3
+  "birthFoodCost": 3,
+  "_partnerDoc": "Partner choice: no hard age limit; each year of gap beyond ageGapFreeYears (measured from the man being preferredAgeGap years older) costs score. First cousins only pair in settlements smaller than cousinsAllowedBelow. Widowed and separated people look for a new partner like anyone single.",
+  "preferredAgeGap": 2,
+  "ageGapFreeYears": 6,
+  "ageGapPenaltyPerYear": 0.06,
+  "infertilePartnerPenalty": 0.4,
+  "cousinsAllowedBelow": 40,
+  "cousinPenalty": 0.25,
+  "affairPerDay": 0.0004,
+  "affairDiscoverChance": 0.4
  },
  "disease": {
   "dailyBase": 0.0002,

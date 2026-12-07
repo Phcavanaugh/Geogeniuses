@@ -3,6 +3,7 @@ import { icon, flagURL, CIV_COLORS, powerIcon, POWER_COLORS } from './art';
 import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
+import { openSimpleDesigner, openGodChoice, GOD_NAMES } from './simple';
 import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
@@ -108,13 +109,13 @@ const SIZES: [number, string][] = [[64, 'Small (fast, best on phones)'], [96, 'M
 function randomSeed() { const w = ['amber', 'basil', 'cobalt', 'dune', 'ember', 'fjord', 'grove', 'harbor', 'iris', 'jade', 'kelp', 'lumen', 'moss', 'nova', 'opal', 'pine', 'quartz', 'reed', 'sage', 'tide']; return w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(Math.random() * 9000 + 1000); }
 function defaultCiv(i: number): CivSetup {
   const names = ['Emberfolk', 'Tidewalkers', 'Sunhollow', 'Mossborn'];
-  return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20 };
+  return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20, god: i === 0 ? 'player' : 'none' };
 }
 
-function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string }) {
+function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean }) {
   clear(ui);
   const st: any = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)], unlimited: false, disasters: true };
-  st.unlimited ??= false; st.disasters ??= true; st.scenario ??= 'standard'; st.difficulty ??= 'normal';
+  st.unlimited ??= false; st.disasters ??= true; st.simple ??= prefs.get('simpleMode', true); st.scenario ??= 'standard'; st.difficulty ??= 'normal';
   const seed = h('input', { type: 'text', value: st.seed, oninput: () => { st.seed = seed.value.trim() || 'seed'; preview(); } });
   const size = h('select', { onchange: () => { st.size = +size.value; preview(); } }, ...SIZES.map(([v, l]) => h('option', { value: v, selected: v === st.size }, `${v}×${v} · ${l}`)));
   const prevImg = h('img', { class: 'px', style: { width: '100%', maxWidth: '320px', aspectRatio: '1', border: '3px solid #0b0e1c', display: 'block', margin: '0 auto', imageRendering: 'pixelated' } });
@@ -132,7 +133,8 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
     clear(civBox);
     st.civs.forEach((c: CivSetup, i: number) => civBox.appendChild(h('div', { class: 'panel save-item' }, img(flagURL(c.flag, c.color), 'flag'),
       h('div', { class: 'meta' }, h('b', {}, c.name), h('span', { class: 'mute' }, `${c.founders} founders`)),
-      h('button', { class: 'btn small', onclick: async () => { const r = await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: st.civs.map((x: CivSetup) => x.color) }); if (r) st.civs[i] = r; showNewWorld(st); } }, 'Design genes'),
+      st.simple ? h('button', { class: 'btn small dark', title: 'Who guides this civilization each year', onclick: () => { const order = ['player', 'rival', 'none'] as const; c.god = order[(order.indexOf(c.god ?? 'player') + 1) % 3]; drawCivs(); } }, GOD_NAMES[c.god ?? 'player']) : null,
+      h('button', { class: 'btn small', onclick: async () => { const used = st.civs.map((x: CivSetup) => x.color); const r = st.simple ? await openSimpleDesigner(ui, c, used) : await openDesigner(ui, c, { budget: false, title: 'Design ' + c.name, usedColors: used }); if (r) st.civs[i] = r; showNewWorld(st); } }, st.simple ? 'Choose gifts' : 'Design genes'),
       st.civs.length > 1 ? h('button', { class: 'btn small red', onclick: () => { st.civs.splice(i, 1); drawCivs(); } }, 'Remove') : null)));
     if (st.civs.length < 4) civBox.appendChild(h('button', { class: 'btn dark', onclick: () => { st.civs.push(defaultCiv(st.civs.length)); drawCivs(); } }, '+ Add another civilization'));
   };
@@ -143,6 +145,13 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
       h('label', { class: 'mute' }, 'World seed — the same seed always makes the same world'),
       h('div', { class: 'row' }, h('div', { class: 'grow' }, seed), h('button', { class: 'btn dark', onclick: () => { st.seed = randomSeed(); seed.value = st.seed; preview(); } }, 'Random')),
       h('label', { class: 'mute' }, 'Size'), size, prevImg),
+    h('div', { class: 'panel card col' }, h('b', {}, 'How to play'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small ' + (st.simple ? 'on' : 'dark'), onclick: () => { st.simple = true; prefs.set('simpleMode', true); showNewWorld(st); } }, 'Simple'),
+        h('button', { class: 'btn small ' + (!st.simple ? 'on' : 'dark'), onclick: () => { st.simple = false; prefs.set('simpleMode', false); showNewWorld(st); } }, 'Detailed')),
+      h('p', { class: 'mute', style: { margin: 0 } }, st.simple
+        ? 'Seven gifts (Brawn, Health, Mind, Work ethic, Heart, Family, Hardiness). Time stops at the end of each year so you can nudge one gift — then watch how your people respond.'
+        : 'All 46 traits, set one by one. Time runs freely; use divine powers whenever you like.')),
     h('div', { class: 'panel card col' }, h('b', {}, 'Scenario'),
       (() => { const desc = h('p', { class: 'mute', style: { margin: 0 } });
         const sel = h('select', { onchange: () => { st.scenario = sel.value; desc.textContent = scen().desc; preview(); } }, ...(scenarioCfg as any).scenarios.map((x: any) => h('option', { value: x.key, selected: x.key === st.scenario }, x.name)));
@@ -156,7 +165,7 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
     h('div', { class: 'panel card col' }, h('b', {}, 'Rules'),
       toggleRow('Unlimited divine powers (no mana)', () => st.unlimited, v => st.unlimited = v),
       toggleRow('Natural wildfires', () => st.disasters, v => st.disasters = v)),
-    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
+    h('div', { class: 'panel card col' }, h('b', {}, 'Civilizations'), h('p', { class: 'mute', style: { margin: 0 } }, st.simple ? 'Each one starts in a different spot. Tap the god button to choose who guides it: you, a rival computer god, or no god at all (evolution only).' : 'Each one starts in a different spot. Tap "Design genes" to shape its founders.'), civBox),
     h('button', { class: 'btn', style: { fontSize: '20px', padding: '14px' }, onclick: () => startNew(st) }, 'Create world'))));
   preview();
 }
@@ -168,9 +177,9 @@ function toggleRow(label: string, get: () => boolean, set: (v: boolean) => void)
   return h('div', { class: 'row' }, h('span', { class: 'grow' }, label), b);
 }
 
-async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string }) {
+async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean }) {
   current = { saveId: newId(), setup: JSON.parse(JSON.stringify(st)) };
-  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty });
+  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty, simple: st.simple });
 }
 async function loadSave(id: string) {
   const s = await saves.get(id);
@@ -214,7 +223,9 @@ async function enterGame(startMsg: any) {
     else if (m.type === 'tiles') scene?.applyTiles(m);
     else if (m.type === 'field') scene?.showField(m.field, m.data);
     else if (m.type === 'error') { console.error(m.stack); toast('Simulation error: ' + m.message, 6000); }
+    else if (m.type === 'yearReport') void showGodChoice(m.reports, true);
   });
+  worker!.postMessage({ type: 'blessEvery', years: prefs.get('blessEvery', 1) });
   clear(ui);
   scene = await createGame(gameEl, bridge, world);
   // Phones (iPhone Safari especially) can drop the graphics context under memory pressure, which
@@ -274,7 +285,7 @@ function showSkipSummary(m: any, prevSpeed: number, setSpeed: (s: number) => voi
     ...civRows,
     h('h3', {}, 'What happened'), evs,
     h('div', { class: 'row wrap', style: { gap: '8px' } },
-      h('button', { class: 'btn', onclick: () => { close(); if (prevSpeed > 0) setSpeed(prevSpeed); } }, prevSpeed > 0 ? 'Keep playing' : 'Close'),
+      h('button', { class: 'btn', onclick: async () => { close(); if (frame?.simple && m.civs.some((c: any) => c.alive)) { const r = await req({ type: 'report' }); await showGodChoice(r.reports, true, false); } if (prevSpeed > 0) setSpeed(prevSpeed); } }, prevSpeed > 0 ? 'Keep playing' : 'Close'),
       h('button', { class: 'btn dark', onclick: () => { close(); openSkip(prevSpeed, setSpeed); } }, 'Skip more')),
   ));
 }
@@ -328,7 +339,9 @@ function buildHud(world: any, bridge: Bridge) {
   const powerBtn = h('button', { class: 'btn toolbtn', title: 'Divine powers', onclick: () => togglePowers() }, img(icon('bolt', 3)));
   const manaBox = h('div', { class: 'panel mana', onclick: () => togglePowers() }, img(icon('mana')), h('div', { class: 'bar', style: { width: '90px' } }, manaFill), manaTxt);
   top.appendChild(manaBox);
+  const giftBtn = h('button', { class: 'btn toolbtn', title: 'Gifts: your people\'s seven traits', onclick: async () => { const r = await req({ type: 'report' }); void showGodChoice(r.reports, false); } }, '✨');
   const right = h('div', { class: 'hud-right' },
+    world.simple ? giftBtn : null,
     powerBtn,
     tool('chart', 'People & charts', () => side.show('overview')),
     tool('dna', 'Genetics', () => side.show('genetics')),
@@ -424,6 +437,27 @@ function buildHud(world: any, bridge: Bridge) {
 }
 let autosave: any = null;
 let homeIdx = -1;
+
+// ---------------- simple mode: the god's yearly choice ----------------
+let choiceOpen = false;
+/** yearEnd: time was stopped by the year ending; resume at the player's speed afterwards. */
+async function showGodChoice(reports: any[], yearEnd: boolean, resume = yearEnd) {
+  if (choiceOpen) return;
+  if (!reports.length) { if (yearEnd) worker?.postMessage({ type: 'blessDone' }); return; }
+  choiceOpen = true;
+  const resumeSpeed = userSpeed;
+  try {
+    await openGodChoice(reports, {
+      yearEnd,
+      bless: async (civ, bucket, action) => (await req({ type: 'bless', civ, bucket, action })).reports,
+      setEvery: yearEnd ? (n) => worker?.postMessage({ type: 'blessEvery', years: n }) : undefined,
+    });
+  } finally {
+    choiceOpen = false;
+    if (yearEnd) { worker?.postMessage({ type: 'blessDone' }); if (resume) { applySpeed(); void resumeSpeed; } }
+    void saveNow(false);
+  }
+}
 // ---------------- watch mode: the closer you look, the slower time goes ----------------
 const WATCH_ZOOM = 3;
 const WATCH_SPEEDS = [1, 2, 4, 8];   // game hours per real second

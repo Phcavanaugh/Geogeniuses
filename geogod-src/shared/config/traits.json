@@ -260,7 +260,7 @@
    "defaultMean": 50,
    "defaultMin": 35,
    "defaultMax": 65,
-   "benefit": "Stays home and works for the settlement; low loyalty means people leave to found new villages.",
+   "benefit": "Stays home and works for the settlement, and stays faithful to their partner; low loyalty means people leave to found new villages and are more likely to have affairs.",
    "tradeoff": "Stays even when the village is crowded or hungry, instead of leaving to found a new one.",
    "costWeight": 1.0
   },
