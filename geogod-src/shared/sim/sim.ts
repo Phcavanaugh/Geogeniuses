@@ -36,6 +36,7 @@ const ADD_EFFECTS = new Set(['fireWarmth', 'coldComfort', 'quarry', 'farmDrought
 export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 
 // trait indices (hot path)
+const DEV_FERTILITY = [1, 1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.38];
 const tStr = TI.strength, tAgi = TI.agility, tSpd = TI.speed, tEnd = TI.endurance, tDex = TI.dexterity, tCon = TI.constitution,
   tMaxH = TI.maxHealth, tHeal = TI.healingRate, tSize = TI.bodySize, tLong = TI.longevity, tDis = TI.diseaseResistance,
   tInt = TI.intelligence, tLearn = TI.learning, tCre = TI.creativity, tCur = TI.curiosity, tMem = TI.memory, tAdapt = TI.adaptability,
@@ -416,7 +417,9 @@ export class Sim {
     // stores spoil
     for (const st of this.settlements) {
       const granary = st.buildings.some(id => this.buildings[id].type === 'granary' && this.buildings[id].complete);
-      const sp = st.store.food * fc.spoilPerDay * this.sEff(st.id).spoil * (granary ? BUILDINGS.granary.spoil : 1);
+      // stores beyond about half a year's food rot, get eaten by pests or go to waste faster
+      const days = st.store.food / Math.max(1, st.members.length);
+      const sp = Math.min(st.store.food, st.store.food * fc.spoilPerDay * this.sEff(st.id).spoil * (granary ? BUILDINGS.granary.spoil : 1) * (1 + Math.max(0, days - 180) / 90));
       st.store.food -= sp; this.ledger.foodSpoiled += sp;
     }
   }
@@ -681,7 +684,9 @@ export class Sim {
     const depF = Math.max(0.2, 1 - rc.dependentPenalty * deps * (1.2 - 0.6 * this.tr(f, tDrive)));
     const blessed = (this.civs[f.civ].buffs.fertility ?? 0) > this.tick ? 1.6 : 1;
     const full = this.people.length >= this.cfg.population.hardCapPerWorld ? 0 : 1; // performance cap per world
-    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full;
+    // demographic transition: families get smaller as a civilization develops
+    const devF = DEV_FERTILITY[Math.min(DEV_FERTILITY.length - 1, this.era(this.civs[f.civ]))];
+    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF;
     if (r.chance(pr)) {
       f.expecting = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
       f.expectingWith = m.id;
@@ -743,6 +748,7 @@ export class Sim {
     st.radius = Math.min(c.maxRadius + 6, 6 + Math.floor(Math.sqrt(members.length)));
     if ((d + st.id) % c.planEveryDays === 0) { this.planBuildings(st, members); this.updateOwnership(st); }
     if ((d + st.id) % c.jobsEveryDays === 0) this.assignJobs(st, members);
+    if (st.craftBoost) st.craftBoost *= 0.5;
     // population milestones
     const pop = this.people.filter(p => p.civ === st.civ).length;
     for (const m of [50, 100, 200, 500, 1000, 2000]) {
@@ -1188,23 +1194,49 @@ export class Sim {
     this.terrainDirty.clear();
   }
 
+  /** Where specialists work, by job: the first building type found in the settlement wins. */
+  static WORKPLACE: Record<number, string[]> = { [Job.Scholar]: ['library', 'school'], [Job.Crafter]: ['factory', 'windmill'], [Job.Healer]: ['hospital'], [Job.Merchant]: ['market'] };
+  workplace(st: Settlement, job: Job, from: number): number {
+    const types = Sim.WORKPLACE[job]; if (!types) return -1;
+    let best = -1, bd = Infinity;
+    for (const id of st.buildings) { const b = this.buildings[id]; if (!b.complete || (b as any).destroyed || !types.includes(b.type)) continue; const d = this.dist(b.tile, from); if (d < bd) { bd = d; best = b.tile; } }
+    return best;
+  }
+  /** Jobs follow need: food work shrinks when the stores are full, builders appear when there's building
+   *  to do, and specialist jobs open up as the settlement gets schools, workshops, hospitals and markets. */
   assignJobs(st: Settlement, members: Person[]) {
     const adults = members.filter(p => this.canWork(p));
     for (const p of members) if (!this.canWork(p)) p.job = Job.Child;
     if (!adults.length) return;
     const sites = st.buildings.map(id => this.buildings[id]).filter(b => (!b.complete || b.upgrade) && b.type !== 'farm');
     const woodNeed = st.buildings.map(id => this.buildings[id]).filter(b => !b.complete || b.upgrade).reduce((a, b) => a + Math.max(0, (BUILDINGS[this.workType(b)].cost.wood || 0) - (b.delivered.wood || 0)), 0);
-    const n = adults.length;
-    const builders = sites.length ? Math.max(1, Math.round(n * 0.12)) : 0;
+    const n = adults.length, civ = this.civs[st.civ];
+    const foodDays = st.store.food / Math.max(1, members.length);
+    const foodShare = foodDays < 20 ? 0.6 : foodDays < 60 ? 0.45 : foodDays < 150 ? 0.32 : foodDays < 300 ? 0.2 : 0.1;
+    const builders = sites.length ? Math.max(1, Math.round(n * Math.min(0.2, 0.06 + 0.03 * sites.length))) : 0;
     const wood = (woodNeed > st.store.wood || st.store.wood < 10 || (this.eff(st.civ).quarry && this.stoneNeed(st) > 0)) ? Math.max(1, Math.round(n * 0.12)) : 0;
-    const farmers = this.knows(this.civs[st.civ], 'agriculture') && members.length >= this.cfg.settlement.farmMinPopulation ? Math.round(n * (st.store.food / Math.max(1, members.length) > 300 ? 0.15 : 0.3)) : 0;
+    const farming = this.knows(civ, 'agriculture') && members.length >= this.cfg.settlement.farmMinPopulation;
+    const food = Math.max(1, Math.round(n * foodShare));
+    const farmers = farming ? Math.round(food * 0.75) : 0;
+    const has = (t: string) => st.buildings.some(id => this.buildings[id].type === t && this.buildings[id].complete);
+    const spec: [Job, number][] = [];
+    if (has('school') || has('library')) spec.push([Job.Scholar, has('library') ? 0.12 : 0.07]);
+    if (has('factory') || has('windmill')) spec.push([Job.Crafter, has('factory') ? 0.14 : 0.06]);
+    if (has('hospital')) spec.push([Job.Healer, 0.05]); else if (this.knows(civ, 'herbalism') && members.length >= 30) spec.push([Job.Healer, 0.02]);
+    if (has('market')) spec.push([Job.Merchant, 0.06]);
     const apt = {
       [Job.Builder]: (p: Person) => this.tr(p, tStr) + this.tr(p, tDex) + this.tr(p, tInd) + p.skills[3] * 2,
       [Job.Woodcutter]: (p: Person) => this.tr(p, tStr) * 1.5 + this.tr(p, tEnd) + p.skills[2] * 2,
       [Job.Farmer]: (p: Person) => this.tr(p, tPat) + this.tr(p, tDex) + this.tr(p, tInt) * 0.5 + this.tr(p, tPlan) * 0.5 + p.skills[1] * 2,
+      [Job.Gatherer]: (p: Person) => this.tr(p, tAgi) + this.tr(p, tEnd) + this.tr(p, tCur) * 0.5 + p.skills[0] * 2,
+      [Job.Scholar]: (p: Person) => this.tr(p, tInt) * 1.5 + this.tr(p, tLearn) + this.tr(p, tCur) * 0.5 + this.tr(p, tCre) * 0.5,
+      [Job.Crafter]: (p: Person) => this.tr(p, tDex) * 1.5 + this.tr(p, tCre) + this.tr(p, tPat) * 0.5 + p.skills[3],
+      [Job.Healer]: (p: Person) => this.tr(p, tEmp) * 1.2 + this.tr(p, tInt) + this.tr(p, tPat) * 0.5,
+      [Job.Merchant]: (p: Person) => this.tr(p, tSoc) * 1.2 + this.tr(p, tInt) * 0.6 + this.tr(p, tRisk) * 0.4 + this.tr(p, tAmb) * 0.5,
     } as Record<number, (p: Person) => number>;
     const pool = new Set(adults);
     const take = (job: Job, k: number) => {
+      if (k <= 0) return;
       const ranked = [...pool].sort((a, b) => apt[job](b) - apt[job](a) || a.id - b.id);
       for (const p of ranked.slice(0, k)) { p.job = job; pool.delete(p); }
     };
@@ -1215,9 +1247,17 @@ export class Sim {
       const ranked = [...pool].sort((a, b) => combatPower(this, b) - combatPower(this, a) || a.id - b.id);
       for (const p of ranked.slice(0, k)) { p.job = Job.Warrior; pool.delete(p); }
     }
-    take(Job.Builder, builders); take(Job.Woodcutter, wood); take(Job.Farmer, farmers);
-    for (const p of pool) p.job = Job.Gatherer;
+    take(Job.Builder, builders); take(Job.Woodcutter, wood); take(Job.Farmer, farmers); take(Job.Gatherer, food - farmers);
+    for (const [j, share] of spec) take(j, Math.max(1, Math.round(n * share)));
+    // anyone left over: more scholars and crafters if there's somewhere for them, otherwise living off the land
+    const extra = spec.filter(([j]) => j === Job.Scholar || j === Job.Crafter || j === Job.Merchant);
+    let room = extra.length ? Math.max(0, Math.round(n * 0.5) - adults.filter(p => p.job >= Job.Scholar && !pool.has(p)).length) : 0, k = 0;
+    for (const p of [...pool]) {
+      if (room > 0) { p.job = extra[k++ % extra.length][0]; room--; } else p.job = farming && foodDays < 150 ? Job.Farmer : Job.Gatherer;
+      pool.delete(p);
+    }
   }
+
 
   // ---------- per-tick behaviour ----------
   tickPerson(p: Person) {
@@ -1298,9 +1338,12 @@ export class Sim {
       if (job === Job.Farmer && !this.farmWork(p, st, true)) job = Job.Gatherer;
       if (job === Job.Builder && !this.buildWork(st)) job = Job.Woodcutter;
       if (job === Job.Woodcutter && st.store.wood > 60) job = Job.Gatherer;
-      const workAct = job === Job.Farmer ? Act.Farm : job === Job.Builder ? Act.Build : job === Job.Woodcutter ? Act.Chop : Act.Forage;
+      if (job === Job.Healer && !this.patient(p, st)) job = this.workplace(st, Job.Scholar, this.tileOf(p)) >= 0 ? Job.Scholar : Job.Gatherer;
+      if ((job === Job.Scholar || job === Job.Crafter || job === Job.Merchant) && this.workplace(st, job, this.tileOf(p)) < 0) job = Job.Gatherer;
+      const workAct = job === Job.Farmer ? Act.Farm : job === Job.Builder ? Act.Build : job === Job.Woodcutter ? Act.Chop
+        : job === Job.Scholar ? Act.Study : job === Job.Crafter ? Act.Craft : job === Job.Healer ? Act.Heal : job === Job.Merchant ? Act.Trade : Act.Forage;
       // a full granary means less urgency to gather (industrious people keep at it anyway)
-      const glut = workAct === Act.Forage ? (foodDays > 240 ? 0.35 : foodDays > 140 ? 0.65 : 1) : 1;
+      const glut = workAct === Act.Forage ? (foodDays > 240 ? 0.2 : foodDays > 140 ? 0.5 : 1) : 1;
       options.push([workAct, ind * 0.7 * (glut + (1 - glut) * this.tr(p, tInd) * 0.6) + planBoost + (workAct === Act.Forage ? shortage : shortage * 0.3) - nightPen]);
       if (workAct !== Act.Forage) options.push([Act.Forage, shortage + planBoost * 0.5 - nightPen]);
       if ((job === Job.Gatherer || shortage > 0) && this.civs[p.civ].techs.includes('stone_tools') && findGame(this, p, 14))
@@ -1387,6 +1430,17 @@ export class Sim {
         if (!b) { p.act = Act.Rest; p.actTicks = 1; break; }
         p.workSite = b.id; p.stand = b.tile; p.actTicks = 8; break;
       }
+      case Act.Study: case Act.Craft: case Act.Trade: {
+        const job = a === Act.Study ? Job.Scholar : a === Act.Craft ? Job.Crafter : Job.Merchant;
+        const t = this.workplace(st, job, this.tileOf(p));
+        if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.stand = this.randomNear(t, 1); p.actTicks = 8; break;
+      }
+      case Act.Heal: {
+        const q = this.patient(p, st);
+        if (!q) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.target = q.id; p.stand = this.tileOf(q); p.actTicks = 6; break;
+      }
       case Act.CareChild: {
         const kid = this.needyChild(p) ?? this.needyOrphan(p, st);
         if (!kid) { p.act = Act.Rest; p.actTicks = 1; break; }
@@ -1419,6 +1473,19 @@ export class Sim {
       }
       case Act.Pray: case Act.Rest: default: p.actTicks = 1; break;
     }
+  }
+
+  /** Someone in this settlement who needs a healer: the sickest or most hurt within reach. */
+  patient(p: Person, st: Settlement): Person | null {
+    let best: Person | null = null, bs = 0; const me = this.tileOf(p);
+    for (const id of st.members) {
+      const q = this.byId.get(id); if (!q || q === p || q.health <= 0) continue;
+      const need = (q.sick > 0 ? 0.5 : 0) + (1 - q.health / q.maxHealth);
+      if (need < 0.25) continue;
+      const sc = need - this.dist(this.tileOf(q), me) * 0.01;
+      if (sc > bs) { bs = sc; best = q; }
+    }
+    return best;
   }
 
   /** Where to drop off a load: the nearest finished granary, otherwise a spot around the fire (not on it). */
@@ -1525,11 +1592,12 @@ export class Sim {
     for (const b of plots) if (b.complete && b.stage === 2) return b;
     const sowSeason = (tile: number) => this.effTemp(tile) >= 7 && (doy < 200 || this.world.temperature[tile] > 20);
     for (const b of plots) if (!b.complete) return b;
-    for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
+    const foodDays = st.store.food / Math.max(1, st.members.length);
+    // with the stores full, fields are left fallow rather than sown
+    if (foodDays < 240) for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
     // make a new plot if under target
     const perPlot = this.cfg.farm.yield * this.sEff(st.id).farmYield * 0.75;
-    const foodDays = st.store.food / Math.max(1, st.members.length);
-    const target = foodDays > 400 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
+    const target = foodDays > 150 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
     if (plots.length < target && sowSeason(st.center) && this.knows(this.civs[st.civ], 'agriculture') && st.members.length >= this.cfg.settlement.farmMinPopulation) {
       if (check) return {} as Building;
       const site = this.findSite(st, 'farm');
@@ -1644,7 +1712,7 @@ export class Sim {
           if (take < need) short = true;
         }
         if (short) { p.actTicks = 0; break; }
-        b.progress += (0.6 + 0.3 * this.tr(p, tStr) + 0.3 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[3]) * this.workMul(p) * this.pEff(p, 'build');
+        b.progress += (0.6 + 0.3 * this.tr(p, tStr) + 0.3 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[3]) * this.workMul(p) * this.pEff(p, 'build') * (1 + Math.min(0.8, st.craftBoost ?? 0));
         this.learn(p, 3);
         if (b.progress >= def.work) this.completeBuilding(b);
         break;
@@ -1711,6 +1779,29 @@ export class Sim {
         p.actTicks = 0; break;
       }
       case Act.Pray: p.happiness = Math.min(1, p.happiness + 0.015 * (0.5 + this.tr(p, tSpi))); break;
+      case Act.Study: {
+        // a scholar adds several ordinary adults' worth of ideas
+        const c = this.civs[p.civ];
+        c.knowledge += 0.004 * (0.5 + 0.8 * this.tr(p, tInt) + 0.4 * this.tr(p, tLearn) + 0.3 * this.tr(p, tCre)) * this.sEff(p.settlement).knowledge * this.workMul(p);
+        break;
+      }
+      case Act.Craft: st.craftBoost = Math.min(1.2, (st.craftBoost ?? 0) + 0.035 * (0.5 + 0.8 * this.tr(p, tDex) + 0.3 * this.tr(p, tCre)) * this.workMul(p)); break;
+      case Act.Heal: {
+        const q = this.byId.get(p.target);
+        if (!q || q.health <= 0) { p.actTicks = 0; break; }
+        const skill = 0.6 + 0.6 * this.tr(p, tInt) + 0.4 * this.tr(p, tEmp);
+        q.health = Math.min(q.maxHealth, q.health + 1.2 * skill * (this.sEff(p.settlement).illness < 1 ? 1.5 : 1));
+        if (q.sick > 0 && this.rng.behavior.chance(0.15 * skill)) q.sick--;
+        break;
+      }
+      case Act.Trade: {
+        // merchants sell surplus food abroad and bring back news and ideas
+        const days = st.store.food / Math.max(1, st.members.length);
+        if (days > 120) { const sold = Math.min(st.store.food - 120 * st.members.length, 4 + 6 * this.tr(p, tSoc)); st.store.food -= sold; this.ledger.foodLost += sold; } // sold abroad: leaves the economy
+        this.civs[p.civ].knowledge += 0.004 * (0.5 + this.tr(p, tInt));
+        p.happiness = Math.min(1, p.happiness + 0.005);
+        break;
+      }
       case Act.Fight: {
         const e = this.byId.get(p.target);
         if (e && e.health > 0 && this.dist(this.tileOf(e), this.tileOf(p)) <= 2) this.duel(p, e);

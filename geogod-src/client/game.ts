@@ -147,7 +147,8 @@ export class WorldScene extends Phaser.Scene {
     this.peopleCanvas = buildPeopleSheet(this.peopleSrc[0], colors, this.civBlock.map(b => this.peopleSrc[Math.min(b, this.peopleSrc.length - 1)]));
     this.textures.addSpriteSheet('people', this.peopleCanvas as any, { frameWidth: TILE, frameHeight: TILE });
     if (this.textures.exists('acticons')) this.textures.remove('acticons');
-    this.textures.addSpriteSheet('acticons', (repl.acticons ?? makeActIconSheet()) as any, { frameWidth: 8, frameHeight: 8 });
+    const icons = makeActIconSheet(); if (repl.acticons) icons.getContext('2d')!.drawImage(repl.acticons, 0, 0); // a shorter replacement keeps the newer code-drawn icons
+    this.textures.addSpriteSheet('acticons', icons as any, { frameWidth: 8, frameHeight: 8 });
     if (this.textures.exists('animals')) this.textures.remove('animals');
     this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', roofed as any, { frameWidth: TILE, frameHeight: TILE });
@@ -534,7 +535,7 @@ export class WorldScene extends Phaser.Scene {
       let f: number;
       if (act === Act.Sleep && !moving) f = PF.sleep;
       else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
-      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid) f = PF.work + walk2;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft) f = PF.work + walk2;
       else if (sick) f = PF.sick;
       else f = PF.idleA + idlePhase;
       s.setFrame(peopleFrame(Math.min(this.civSlots - 1, ps.civ), ps.id, body, f));
@@ -710,6 +711,7 @@ const ICON_OF: Record<number, string> = {
   [Act.Eat]: 'food', [Act.Drink]: 'water', [Act.Sleep]: 'zzz', [Act.Forage]: 'berries', [Act.Chop]: 'axe', [Act.Build]: 'hammer', [Act.Farm]: 'wheat',
   [Act.Socialize]: 'chat', [Act.SeekPartner]: 'heart', [Act.Family]: 'heart', [Act.CareChild]: 'heart', [Act.Pray]: 'pray', [Act.Explore]: 'compass',
   [Act.Fight]: 'swords', [Act.Raid]: 'swords', [Act.Flee]: 'alert', [Act.Hunt]: 'bow', [Act.Quarry]: 'pick', [Act.Deposit]: 'box', [Act.Play]: 'play',
+  [Act.Study]: 'book', [Act.Craft]: 'gear', [Act.Heal]: 'heal', [Act.Trade]: 'coin',
 };
 function iconFor(act: number, sick: number): number {
   if (sick && act !== Act.Sleep) return ICONS.indexOf('sick');

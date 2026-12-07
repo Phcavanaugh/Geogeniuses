@@ -242,6 +242,10 @@ export function describe(sim: Sim, id: number): string {
     case Act.Fight: return `${n} is fighting ${other(p.target)}!`;
     case Act.Flee: return `${n} is running for safety!`;
     case Act.Hunt: return `${n} is hunting a deer.`;
+    case Act.Study: return `${n} is studying, adding to what ${sim.civs[p.civ].name} knows.`;
+    case Act.Craft: return `${n} is crafting tools and parts that speed up building.`;
+    case Act.Heal: return `${n} is tending to ${other(p.target)}.`;
+    case Act.Trade: return `${n} is trading at the market.`;
     case Act.Wander: return `${n} is wandering, looking for something to do.`;
     default: return `${n} is resting${p.sick ? ' (ill)' : ''}.`;
   }

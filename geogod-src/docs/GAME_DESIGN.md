@@ -122,3 +122,7 @@ later a child. Combat is a short "quarrel" with an injury number. No graphic con
 ## Fictional genetics
 Traits are invented game mechanics. Nothing in the game connects trait values to real ethnic groups,
 races or nations; skin tones on sprites are assigned by ID, never by genes or civilization.
+
+## Jobs (needs-based)
+Jobs are reassigned every 15 days per settlement. Food work (farmers + gatherers) is sized by how many days of food the store holds: 60% of adults when under 20 days, falling to 10% above 300 days. Builders scale with open building sites; woodcutters appear when wood is short. Specialist jobs open with buildings: **Scholar** (school/library: studies, adding knowledge), **Crafter** (windmill/factory: makes parts that speed construction up to +80%), **Healer** (herbalism in towns of 30+, more with a hospital: tends the sick and hurt), **Merchant** (market: sells food surplus beyond 120 days and brings back ideas). Leftover adults become scholars, crafters or merchants (up to half of adults), otherwise gatherers who mostly rest when the stores are full.
+Fields go fallow above 240 days of stored food and no new fields are planted above 150; stores above ~180 days spoil progressively faster. Conception chance falls with era (demographic transition): ×1 early, down to ×0.38 in the Futuristic era.

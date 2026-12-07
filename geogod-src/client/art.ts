@@ -482,7 +482,7 @@ function drawAnimal(g: CanvasRenderingContext2D, ox: number, oy: number, kind: n
 }
 
 // ---------------- activity icons (8×8, shown over heads in watch mode) ----------------
-export const ICONS = ['food', 'water', 'zzz', 'berries', 'axe', 'hammer', 'wheat', 'chat', 'heart', 'pray', 'compass', 'swords', 'alert', 'bow', 'pick', 'box', 'sick', 'play'];
+export const ICONS = ['food', 'water', 'zzz', 'berries', 'axe', 'hammer', 'wheat', 'chat', 'heart', 'pray', 'compass', 'swords', 'alert', 'bow', 'pick', 'box', 'sick', 'play', 'book', 'gear', 'heal', 'coin'];
 export function makeActIconSheet(): HTMLCanvasElement {
   const { c, g } = canvas(ICONS.length * 8, 8);
   ICONS.forEach((k, i) => {
@@ -507,6 +507,10 @@ export function makeActIconSheet(): HTMLCanvasElement {
       case 'pick': R(2, 1, 4, 1, '#8a8f9f'); P(1, 2, '#8a8f9f'); P(6, 2, '#8a8f9f'); R(4, 2, 1, 5, '#a07040'); break;
       case 'box': R(1, 2, 6, 5, '#c08a40'); R(1, 2, 6, 1, '#e0b060'); R(4, 2, 1, 5, '#8a5a2a'); break;
       case 'sick': R(2, 2, 4, 4, '#9acf5a'); P(3, 3, '#14182b'); P(5, 3, '#14182b'); R(3, 5, 2, 1, '#14182b'); break;
+      case 'book': R(1, 2, 6, 4, '#f0ead8'); R(4, 2, 1, 4, '#8a5a2a'); R(1, 6, 6, 1, '#8a5a2a'); P(2, 3, '#8a8f9f'); P(5, 3, '#8a8f9f'); P(2, 4, '#8a8f9f'); P(5, 4, '#8a8f9f'); break;
+      case 'gear': R(2, 2, 4, 4, '#c8ccd4'); P(4, 1, '#c8ccd4'); P(3, 1, '#c8ccd4'); P(1, 3, '#c8ccd4'); P(1, 4, '#c8ccd4'); P(6, 3, '#c8ccd4'); P(6, 4, '#c8ccd4'); P(3, 6, '#c8ccd4'); P(4, 6, '#c8ccd4'); R(3, 3, 2, 2, '#14182b'); break;
+      case 'heal': R(3, 1, 2, 6, '#5fd17f'); R(1, 3, 6, 2, '#5fd17f'); break;
+      case 'coin': R(2, 1, 4, 6, '#f2c14e'); R(1, 2, 6, 4, '#f2c14e'); R(3, 2, 2, 4, '#c99a2e'); P(3, 3, '#ffe08a'); break;
       case 'play': P(4, 1, '#f2c14e'); R(3, 2, 3, 3, '#f2c14e'); R(1, 3, 7, 1, '#f2c14e'); P(2, 5, '#f2c14e'); P(6, 5, '#f2c14e'); break;
     }
   });
