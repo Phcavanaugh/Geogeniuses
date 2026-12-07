@@ -1258,9 +1258,9 @@ export class Sim {
     const st = this.settlements[p.settlement], w = this.world;
     p.act = a; p.stuck = 0; p.stand = -1; p.target = -1; p.workSite = -1;
     switch (a) {
-      case Act.Drink: { const d = w.drinkAt[this.tileOf(p)]; p.stand = d >= 0 ? d : st.center; p.actTicks = 6; break; }
-      case Act.Eat: p.stand = p.invFood > 0.2 ? -1 : st.center; p.actTicks = 6; break;
-      case Act.Sleep: { const bed = p.home >= 0 ? this.buildings[p.home].tile : st.center; p.stand = this.dist(bed, this.tileOf(p)) > 8 ? -1 : bed; } p.actTicks = 2 + Math.round(this.tr(p, tSleep) * 1.5); break;
+      case Act.Drink: { const d = w.drinkAt[this.tileOf(p)]; p.stand = d >= 0 ? d : this.randomNear(st.center, 3); p.actTicks = 6; break; }
+      case Act.Eat: p.stand = p.invFood > 0.2 ? -1 : this.mealSpot(p, st); p.actTicks = 6; break;
+      case Act.Sleep: { const bed = p.home >= 0 ? this.buildings[p.home].tile : this.randomNear(st.center, 3); p.stand = this.dist(bed, this.tileOf(p)) > 8 ? -1 : bed; } p.actTicks = 2 + Math.round(this.tr(p, tSleep) * 1.5); break;
       case Act.Forage: {
         const t = this.findResource(p, 'food');
         if (t < 0) { p.act = Act.Wander; p.stand = this.randomNear(st.center, 12); p.actTicks = 3; break; }
@@ -1275,7 +1275,7 @@ export class Sim {
         if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
         p.target = t; p.stand = t; p.actTicks = 14; break;
       }
-      case Act.Deposit: p.stand = st.center; p.actTicks = 10; break;
+      case Act.Deposit: p.stand = this.storeSpot(p, st); p.actTicks = 10; break;
       case Act.Build: {
         const b = this.buildWork(st);
         if (!b) { p.act = Act.Rest; p.actTicks = 1; break; }
@@ -1289,14 +1289,14 @@ export class Sim {
       case Act.CareChild: {
         const kid = this.needyChild(p) ?? this.needyOrphan(p, st);
         if (!kid) { p.act = Act.Rest; p.actTicks = 1; break; }
-        p.target = kid.id; p.stand = (p.invFood > 0.3) ? this.tileOf(kid) : st.center; p.actTicks = 8; break;
+        p.target = kid.id; p.stand = (p.invFood > 0.3) ? this.tileOf(kid) : this.mealSpot(p, st); p.actTicks = 8; break;
       }
-      case Act.Family: p.stand = p.home >= 0 ? this.buildings[p.home].tile : st.center; p.actTicks = 4; break;
-      case Act.SeekPartner: p.stand = st.center; p.actTicks = 4; break;
+      case Act.Family: p.stand = p.home >= 0 ? this.buildings[p.home].tile : this.randomNear(st.center, 4); p.actTicks = 4; break;
+      case Act.SeekPartner: p.stand = this.randomNear(st.center, 6); p.actTicks = 4; break;
       case Act.Socialize: {
         const fid = p.friends.length && this.rng.behavior.chance(0.6) ? p.friends[this.rng.behavior.int(p.friends.length)] : st.members[this.rng.behavior.int(st.members.length)];
         const f = this.byId.get(fid);
-        p.target = f && f !== p ? f.id : -1; p.stand = f ? this.tileOf(f) : st.center; p.actTicks = 3; break;
+        p.target = f && f !== p ? f.id : -1; p.stand = f ? this.tileOf(f) : this.randomNear(st.center, 5); p.actTicks = 3; break;
       }
       case Act.Explore: p.stand = this.randomNear(this.tileOf(p), 18 + Math.round(this.tr(p, tCur) * 14)); p.actTicks = 6; break;
       case Act.Play: p.stand = this.randomNear(p.home >= 0 ? this.buildings[p.home].tile : st.center, 4); p.actTicks = 2; break;
@@ -1318,6 +1318,18 @@ export class Sim {
       }
       case Act.Pray: case Act.Rest: default: p.actTicks = 1; break;
     }
+  }
+
+  /** Where to drop off a load: the nearest finished granary, otherwise a spot around the fire (not on it). */
+  storeSpot(p: Person, st: Settlement): number {
+    const me = this.tileOf(p); let best = -1, bd = Infinity;
+    for (const id of st.buildings) { const b = this.buildings[id]; if (b.type !== 'granary' || !b.complete) continue; const d = this.dist(b.tile, me); if (d < bd) { bd = d; best = b.tile; } }
+    return best >= 0 ? best : this.randomNear(st.center, 2);
+  }
+  /** Where to eat from the stores: at home if it's not far, otherwise by the stores. */
+  mealSpot(p: Person, st: Settlement): number {
+    if (p.home >= 0) { const h = this.buildings[p.home].tile; if (this.dist(h, this.tileOf(p)) <= 14) return h; }
+    return this.storeSpot(p, st);
   }
 
   randomNear(c: number, r: number): number {
