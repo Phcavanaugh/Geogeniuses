@@ -98,7 +98,8 @@
         0.5,
         0.5
       ],
-      "note": "The sheet is 256x128 (8 rows). A shorter replacement file covers only its own rows; the rest come from code."
+      "note": "The sheet is 256x128 (8 rows). A shorter replacement file covers only its own rows; the rest come from code.",
+      "layout": " Building roofs (frames 57-58, 66-70, 72, 96-106, 108-115) use roof key colours #ff00ff/#cc00cc/#990099, recoloured per civilization at load."
     },
     {
       "key": "people",
@@ -178,6 +179,19 @@
       "frameHeight": 8,
       "columns": 18,
       "layout": "144x8: 18 activity icons shown over heads in watch mode, in this order: 0 food (eating), 1 water (drinking), 2 zzz (sleeping), 3 berries (gathering), 4 axe (chopping), 5 hammer (building), 6 wheat (farming), 7 chat (socialising), 8 heart (partner/family/childcare), 9 pray, 10 compass (exploring), 11 swords (fighting/raiding), 12 alert (fleeing), 13 bow (hunting), 14 pick (quarrying), 15 box (storing goods), 16 sick, 17 play. Each icon sits on its own dark rounded badge.",
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "key": "peopleEras",
+      "file": "people-eras.png",
+      "replaceable": true,
+      "useFile": true,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "layout": "192x384: six copies of the people template stacked (each 192x64, same rows/columns and key colours as people.png), one per era outfit: 0 Stone age (Primitive, Tribal), 1 Ancient, 2 Medieval (Medieval, Renaissance), 3 Industrial, 4 Modern, 5 Futuristic. A civilization's people switch block when it enters a new era.",
       "anchor": [
         0.5,
         1

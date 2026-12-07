@@ -99,13 +99,14 @@ function drawFrame(g: CanvasRenderingContext2D, ox: number, oy: number, body: nu
 
 // ---------------- recolouring ----------------
 /** Builds the final sheet: one 12×4-frame block per (civ, skin, hair) combo, 8 blocks per row. */
-export function buildPeopleSheet(template: HTMLCanvasElement, civColors: number[]) {
+export function buildPeopleSheet(template: HTMLCanvasElement, civColors: number[], perCiv?: HTMLCanvasElement[]) {
   const tw = P_COLS * TILE, th = P_ROWS * TILE;
   const combos = civColors.length * N_SKIN * N_HAIR;
   const per = 8, rows = Math.ceil(combos / per);
   const out = document.createElement('canvas'); out.width = tw * per; out.height = th * rows;
   const og = out.getContext('2d')!;
-  const src = template.getContext('2d')!.getImageData(0, 0, tw, th);
+  const srcs = new Map<HTMLCanvasElement, ImageData>();
+  const srcFor = (ci: number) => { const t = perCiv?.[ci] ?? template; let d = srcs.get(t); if (!d) { d = t.getContext('2d')!.getImageData(0, 0, tw, th); srcs.set(t, d); } return d; };
   const keyMap = (ci: number, si: number, hi: number, elderRow: boolean) => {
     const shirt = hx('#' + civColors[ci].toString(16).padStart(6, '0'));
     const skin = hx(SKIN_TONES[si]); const hair = hx(elderRow ? GREY_HAIR : HAIR[hi]);
@@ -118,7 +119,7 @@ export function buildPeopleSheet(template: HTMLCanvasElement, civColors: number[
     const combo = (ci * N_SKIN + si) * N_HAIR + hi;
     const bx = (combo % per) * tw, by = Math.floor(combo / per) * th;
     const img = og.createImageData(tw, th);
-    const normal = keyMap(ci, si, hi, false), old = keyMap(ci, si, hi, true);
+    const normal = keyMap(ci, si, hi, false), old = keyMap(ci, si, hi, true), src = srcFor(ci);
     for (let i = 0; i < src.data.length; i += 4) {
       const a = src.data[i + 3];
       if (!a) continue;
