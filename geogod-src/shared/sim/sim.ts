@@ -7,7 +7,7 @@ const POWER_CFG = powerCfg as any;
 const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChancePerAllele * 10, rareMutationChancePerAllele: GEN.rareMutationChancePerAllele * 10 };
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
-import { lineClear, findPath } from '../world/path';
+import { lineClear, findPath, setGateRule, passable } from '../world/path';
 import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
 import { rivalGods } from './simple';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
@@ -749,6 +749,7 @@ export class Sim {
     if ((d + st.id) % c.planEveryDays === 0) { this.planBuildings(st, members); this.updateOwnership(st); }
     if ((d + st.id) % c.jobsEveryDays === 0) this.assignJobs(st, members);
     if (st.craftBoost) st.craftBoost *= 0.5;
+    this.wallDaily(st);
     // population milestones
     const pop = this.people.filter(p => p.civ === st.civ).length;
     for (const m of [50, 100, 200, 500, 1000, 2000]) {
@@ -800,7 +801,7 @@ export class Sim {
       const x = cx + dx, y = cy + dy;
       if (x < 1 || y < 1 || x >= w.w - 1 || y >= w.h - 1) continue;
       const i = y * w.w + x, t = w.terrain[i];
-      if (!isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || w.building[i] >= 0) continue;
+      if (!isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || w.building[i] >= 0 || w.wall[i]) continue;
       if (w.landmass[i] !== w.landmass[st.center]) continue;
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d < 1.5) continue;
@@ -1076,6 +1077,21 @@ export class Sim {
   raidArrive(p: Person) {
     const st = this.settlements[p.target];
     if (!st || !atWar(this, p.civ, st.civ)) { p.actTicks = 0; return; }
+    if (p.siege !== undefined && st.wall && st.wall.gates[p.siege] !== undefined) {
+      st.alarmUntil = Math.max(st.alarmUntil ?? 0, this.tick + 16); this.civs[st.civ].lastAttacked = this.tick;
+      const foe = this.nearestEnemy(p, 2.5);
+      if (foe) { this.duel(p, foe); p.actTicks = Math.max(p.actTicks, 4); return; }
+      const g = p.siege, hp = st.wall.gates[g];
+      if (hp > 0) {
+        st.wall.gates[g] = hp - (2 + 6 * combatPower(this, p));
+        if (st.wall.gates[g] <= 0) {
+          st.wall.gates[g] = 0; this.world.wall[g] = 3;
+          this.logEvent(p.civ, 'breach', `Raiders of ${this.civs[p.civ].name} break down the gate of ${st.name}!`, true, p.id);
+        } else { p.actTicks = Math.max(p.actTicks, 3); return; } // keep battering
+      }
+      // through the gate: on into the village
+      p.siege = undefined; p.stand = this.randomNear(st.center, 2); p.pathFor = -1; p.actTicks = 30; return;
+    }
     st.alarmUntil = Math.max(st.alarmUntil ?? 0, this.tick + 16); this.civs[st.civ].lastAttacked = this.tick;
     const fr = this.civs[p.civ].forcedRaid;
     if (fr && fr.target === st.id && !fr.announced) { fr.announced = true; this.logEvent(p.civ, 'battle', `Warriors of ${this.civs[p.civ].name} storm ${st.name}!`, true, p.id); }
@@ -1197,6 +1213,7 @@ export class Sim {
 
   destroyBuilding(b: Building, why: string) {
     const w = this.world;
+    if ((b.type === 'palisade' && this.settlements[b.settlement].wall?.level === 1) || b.type === 'walls') this.clearWall(this.settlements[b.settlement]);
     if (w.building[b.tile] === b.id) w.building[b.tile] = -1;
     for (const id of b.residents) { const q = this.byId.get(id); if (q && q.home === b.id) q.home = -1; }
     b.residents = [];
@@ -1206,6 +1223,7 @@ export class Sim {
     this.dirty.add(b.tile);
     if (b.type !== 'farm') this.logEvent(b.civ, 'destroyed', `A ${BUILDINGS[b.type].name.toLowerCase()} in ${st.name} ${why}.`, false);
     if (b.type === 'well') this.terrainDirty.add(b.tile);
+    if (b.type === 'palisade' || b.type === 'walls') this.buildWall(this.settlements[b.settlement], b.type === 'walls' ? 2 : 1);
   }
 
   naturalDisasters() {
@@ -1333,7 +1351,8 @@ export class Sim {
     // emergencies interrupt anything (a starving farmer stops farming)
     if (p.act !== Act.Eat && p.act !== Act.Drink) {
       const far = this.world.drinkDist[this.tileOf(p)] / 25;
-      if (p.hydration < 0.22 + far || (p.reserve <= 0 && p.act !== Act.Forage && p.act !== Act.CareChild)) p.actTicks = 0;
+      // on a raid or siege only real distress turns them back
+      if (p.act === Act.Raid ? (p.hydration < 0.08 || p.health < p.maxHealth * 0.3) : (p.hydration < 0.22 + far || (p.reserve <= 0 && p.act !== Act.Forage && p.act !== Act.CareChild))) p.actTicks = 0;
     }
     if (p.actTicks <= 0 || p.act === Act.Idle) {
       // a finished gathering trip always brings its load home
@@ -1519,7 +1538,10 @@ export class Sim {
       case Act.Raid: {
         const t = this.raidTarget(p);
         if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
-        p.target = t; p.stand = this.randomNear(this.settlements[t].center, 2); p.actTicks = 30;
+        p.target = t; p.stand = this.randomNear(this.settlements[t].center, 2); p.actTicks = 30; p.siege = undefined;
+        // a walled village with its gates shut: march to the nearest gate and break it down first
+        const sp = this.siegePoint(p, this.settlements[t]);
+        if (sp) { p.siege = sp[0]; p.stand = sp[1]; p.actTicks = 60; }
         // lookouts in a watchtower see raiders coming
         const tgt = this.settlements[t];
         if (tgt.buildings.some(id => this.buildings[id].type === 'watchtower' && this.buildings[id].complete)) tgt.alarmUntil = Math.max(tgt.alarmUntil ?? 0, this.tick + 24);
@@ -1538,6 +1560,75 @@ export class Sim {
       }
       case Act.Pray: case Act.Rest: default: p.actTicks = 1; break;
     }
+  }
+
+  // ---------- walls and sieges ----------
+  static GATE_HP = [0, 60, 160];
+  /** Raise a ring of wall around the village with gates at roads, buildings and the four compass points. */
+  buildWall(st: Settlement, level: 1 | 2) {
+    this.clearWall(st);
+    const w = this.world, cx = this.tx(st.center), cy = this.ty(st.center);
+    const R = Math.max(5, Math.min(12, Math.round(3 + Math.sqrt(st.members.length) * 0.7)));
+    const tiles: number[] = [], gates: Record<number, number> = {};
+    for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+      if (x < 1 || y < 1 || x >= w.w - 1 || y >= w.h - 1) continue;
+      if (Math.abs(Math.hypot(x - cx, y - cy) - R) > 0.5) continue;
+      const i = y * w.w + x;
+      if (!isWalkable(w, i) || w.wall[i]) continue; // water and cliffs need no wall; don't cross another village's
+      tiles.push(i);
+      if (w.building[i] >= 0 || this.road[i]) gates[i] = Sim.GATE_HP[level];
+    }
+    // fill diagonal steps so the wall is solid edge to edge (pieces touch side by side, not just at corners)
+    const inRing = new Set(tiles);
+    for (const i of [...tiles]) for (const [dx, dy] of [[1, -1], [1, 1]]) {
+      const j = i + dy * w.w + dx; if (!inRing.has(j)) continue;
+      const a = i + dx, b = i + dy * w.w; if (inRing.has(a) || inRing.has(b)) continue;
+      const da = Math.abs(Math.hypot(this.tx(a) - cx, this.ty(a) - cy) - R), db = Math.abs(Math.hypot(this.tx(b) - cx, this.ty(b) - cy) - R);
+      for (const f of da <= db ? [a, b] : [b, a]) if (isWalkable(w, f) && !w.wall[f]) { tiles.push(f); inRing.add(f); if (w.building[f] >= 0 || this.road[f]) gates[f] = Sim.GATE_HP[level]; break; }
+    }
+    // make sure there's a way in and out on every side
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      let best = -1, bd = Infinity;
+      for (const i of tiles) { const d = Math.hypot(this.tx(i) - (cx + dx * R), this.ty(i) - (cy + dy * R)); if (d < bd) { bd = d; best = i; } }
+      if (best >= 0 && bd < 2 && gates[best] === undefined) gates[best] = Sim.GATE_HP[level];
+    }
+    for (const i of tiles) { w.wall[i] = gates[i] !== undefined ? 2 : 1; w.wallCiv[i] = st.civ; }
+    st.wall = { level, tiles, gates };
+  }
+  clearWall(st: Settlement) {
+    if (!st.wall) return;
+    for (const i of st.wall.tiles) if (this.world.wallCiv[i] === st.civ || this.world.wallCiv[i] < 0) { this.world.wall[i] = 0; this.world.wallCiv[i] = -1; }
+    st.wall = undefined;
+  }
+  /** Is this settlement's wall closed all the way round (no broken gate)? */
+  wallIntact(st: Settlement): boolean { return !!st.wall && Object.values(st.wall.gates).every(hp => hp > 0); }
+  /** Daily: broken and battered gates are mended when no raiders are about; conquered walls change hands. */
+  wallDaily(st: Settlement) {
+    const wl = st.wall; if (!wl) return;
+    const max = Sim.GATE_HP[wl.level];
+    if ((st.alarmUntil ?? 0) > this.tick) return;
+    for (const k of Object.keys(wl.gates)) {
+      const i = +k, hp = wl.gates[i];
+      if (hp >= max) continue;
+      wl.gates[i] = Math.min(max, hp + max * 0.06);
+      if (hp <= 0 && wl.gates[i] >= max * 0.5) { this.world.wall[i] = 2; this.logEvent(st.civ, 'gate_mended', `The broken gate of ${st.name} is rebuilt.`, false); }
+    }
+    for (const i of wl.tiles) this.world.wallCiv[i] = st.civ;
+  }
+  /** The nearest gate of a walled enemy settlement still standing, and a tile just outside it to attack from. */
+  siegePoint(p: Person, st: Settlement): [number, number] | null {
+    const wl = st.wall; if (!wl || this.wallIntact(st) === false) return null;
+    const me = this.tileOf(p), cx = this.tx(st.center), cy = this.ty(st.center), w = this.world;
+    if (Math.hypot(this.tx(me) - cx, this.ty(me) - cy) < Math.hypot(this.tx(wl.tiles[0]) - cx, this.ty(wl.tiles[0]) - cy) - 0.5) return null; // already inside
+    let best: [number, number] | null = null, bd = Infinity;
+    for (const k of Object.keys(wl.gates)) {
+      const g = +k, gx = this.tx(g), gy = this.ty(g);
+      const len = Math.hypot(gx - cx, gy - cy) || 1;
+      const ox = Math.round(gx + (gx - cx) / len * 1.5), oy = Math.round(gy + (gy - cy) / len * 1.5), o = oy * w.w + ox;
+      if (ox < 0 || oy < 0 || ox >= w.w || oy >= w.h || !isWalkable(w, o) || w.wall[o]) continue;
+      const d = this.dist(o, me); if (d < bd) { bd = d; best = [g, o]; }
+    }
+    return best;
   }
 
   /** Share of a settlement's adults kept as full-time soldiers in peacetime: none for small or peaceful
@@ -1712,6 +1803,8 @@ export class Sim {
   moveToward(p: Person): boolean {
     if (p.stand < 0) return true;
     const w = this.world;
+    // gates open for their own people and anyone not at war with them
+    setGateRule(wc => wc === p.civ || !atWar(this, p.civ, wc));
     if (p.pathFor !== p.stand) {
       const here = this.tileOf(p);
       p.pathFor = p.stand;

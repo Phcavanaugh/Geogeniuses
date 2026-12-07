@@ -360,27 +360,18 @@ export class WorldScene extends Phaser.Scene {
   /** A ring of palisade stakes or stone wall around villages that have built one; gaps where roads and buildings are. */
   drawWalls() {
     const civs = this.latest?.civs; if (!civs || !this.ov) return;
-    const rings: [number, number, number][] = [];
-    for (const c of civs) for (const st of c.settlements ?? []) if (st.walls) rings.push([st.center, st.walls, Math.max(5, Math.min(12, Math.round(3 + Math.sqrt(st.pop) * 0.7)))]);
-    const key = rings.map(r => r.join(':')).join('|'); if (key === this.wallsKey) return; this.wallsKey = key;
+    // the game's own wall: 1 wall, 2 gate, 3 broken gate (tile, code pairs per walled village)
+    const tiles = new Map<number, [number, number, number]>(); // tile -> [level, code, civ]
+    civs.forEach((c: any, ci: number) => { for (const st of c.settlements ?? []) if (st.wall) for (let k = 0; k < st.wall.length; k += 2) tiles.set(st.wall[k], [st.walls, st.wall[k + 1], ci]); });
+    const key = [...tiles].map(([i, v]) => i + ':' + v.join('.')).join('|'); if (key === this.wallsKey) return; this.wallsKey = key;
     for (const im of this.wallImgs) im.destroy(); this.wallImgs = [];
-    // collect each village's ring of wall tiles, then join neighbours into a continuous wall
-    const tiles = new Map<number, number>(); // tile -> level
-    for (const [center, level, R] of rings) {
-      const cx = center % this.W, cy = Math.floor(center / this.W);
-      for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
-        if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue;
-        const d = Math.hypot(x - cx, y - cy); if (Math.abs(d - R) > 0.55) continue;
-        const i = y * this.W + x, oc = this.ov[i];
-        if (WATER.has(this.terrain[i]) || oc >= 30) continue; // gates at roads and buildings, none in water
-        tiles.set(i, level);
-      }
-    }
-    for (const [i, level] of tiles) {
-      const x = i % this.W, y = Math.floor(i / this.W);
-      const m = (tiles.has(i - this.W) ? 1 : 0) | (x < this.W - 1 && tiles.has(i + 1) ? 2 : 0) | (tiles.has(i + this.W) ? 4 : 0) | (x > 0 && tiles.has(i - 1) ? 8 : 0)
-        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i - this.W - 1)) || tiles.has(i - this.W + 1)) ? 1 : 0)
-        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i + this.W - 1)) || tiles.has(i + this.W + 1)) ? 4 : 0);
+    for (const [i, [level, code, ci]] of tiles) {
+      const x = i % this.W, y = Math.floor(i / this.W), oc = this.ov[i];
+      if (code === 3) { this.wallImgs.push(this.add.image(x * TILE, y * TILE, 'walls', (level - 1) * 16).setOrigin(0).setDepth(2.5).setAlpha(0.45).setTint(0x8a7a6a)); continue; } // rubble of a broken gate
+      if (code === 2 && ((oc >= 30 && oc < 60) || (oc >= 80 && oc < 100))) continue; // a building stands in the gap
+      if (code === 2) { this.wallImgs.push(this.add.image(x * TILE, y * TILE, 'ovsheet', TX.MIL + (level === 2 ? 1 : 0) + OV_FRAMES * Math.min(this.civSlots, ci + 1)).setOrigin(0).setDepth(2.6)); continue; }
+      const has = (j: number) => tiles.has(j);
+      const m = (has(i - this.W) ? 1 : 0) | (x < this.W - 1 && has(i + 1) ? 2 : 0) | (has(i + this.W) ? 4 : 0) | (x > 0 && has(i - 1) ? 8 : 0);
       this.wallImgs.push(this.add.image(x * TILE, y * TILE, 'walls', (level - 1) * 16 + m).setOrigin(0).setDepth(2.5));
     }
   }

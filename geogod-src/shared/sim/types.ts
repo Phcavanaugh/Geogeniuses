@@ -50,6 +50,8 @@ export interface Person {
   raidCd?: number;                 // tick before which this warrior won't raid again
   /** Military training, 0..1 (soldiers drill and patrol; fighting teaches too). */
   combat?: number;
+  /** Gate tile this raider is battering. */
+  siege?: number;
   /** A sea crossing in progress: walk to `launch`, sail to `land`, then walk on to `to`. */
   voyage?: { launch: number; land: number; phase: 0 | 1 | 2; to: number };
   mutBoost: number;                // tick until which this person's children mutate ten times as often
@@ -80,7 +82,9 @@ export interface Settlement {
   members: number[];    // rebuilt daily
   radius: number;
   alarmUntil?: number;  // tick until which raiders have been seen here
-  craftBoost?: number;  // crafters' parts and tools: speeds up construction, fades daily
+  craftBoost?: number;
+  /** The village wall: ring tiles and each gate's strength (hp; 0 = broken). */
+  wall?: { level: 1 | 2; tiles: number[]; gates: Record<number, number> };  // crafters' parts and tools: speeds up construction, fades daily
   protectedUntil?: number; // recently conquered: can't change hands again yet
 }
 
