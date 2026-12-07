@@ -1,6 +1,6 @@
 {
  "_doc": "Terrain definitions and world-generation parameters. Edit freely; ids must stay 0..12 in this order.",
- "seaLevelPercentile": 0.42,
+ "seaLevelPercentile": 0.5,
  "mountainPercentile": 0.9,
  "riverSpringsPer1000Tiles": 0.9,
  "minTempC": -3,
