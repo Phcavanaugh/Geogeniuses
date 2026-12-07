@@ -16,7 +16,7 @@ export function lineChart(series: { values: number[]; color: string; label: stri
     const lo = opts.min ?? Math.min(0, ...all), hi = opts.max ?? Math.max(1, ...all) * 1.08;
     const n = Math.max(2, ...series.map(s => s.values.length));
     const X = (i: number) => 34 + (i / (n - 1)) * (W - 44), Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 28);
-    g.strokeStyle = '#2c3458'; g.lineWidth = 1; g.fillStyle = '#a9b0cf'; g.font = '11px Pixelify Sans, sans-serif';
+    g.strokeStyle = '#2c3458'; g.lineWidth = 1; g.fillStyle = '#a9b0cf'; g.font = '12px system-ui, -apple-system, sans-serif';
     for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3, y = Y(v); g.beginPath(); g.moveTo(34, y); g.lineTo(W - 8, y); g.stroke(); g.fillText(fmt(v), 2, y + 4); }
     if (opts.xLabels?.length) { g.fillText('yr ' + opts.xLabels[0], 34, H - 4); g.fillText('yr ' + opts.xLabels[opts.xLabels.length - 1], W - 50, H - 4); }
     if (opts.band) {
@@ -43,7 +43,7 @@ function barChart(bins: number[], color: string, marker?: number) {
     const mx = Math.max(1, ...bins), bw = (W - 20) / bins.length;
     g.fillStyle = color;
     bins.forEach((b, i) => { const bh = (b / mx) * (H - 26); g.fillRect(10 + i * bw + 1, H - 16 - bh, bw - 2, bh); });
-    g.fillStyle = '#a9b0cf'; g.font = '11px Pixelify Sans, sans-serif';
+    g.fillStyle = '#a9b0cf'; g.font = '12px system-ui, -apple-system, sans-serif';
     g.fillText('0', 8, H - 3); g.fillText('50', W / 2 - 6, H - 3); g.fillText('100', W - 26, H - 3);
     if (marker != null) { g.fillStyle = '#f2c14e'; g.fillRect(10 + (marker / 100) * (W - 20) - 1, 4, 2, H - 20); }
   });

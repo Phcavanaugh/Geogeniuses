@@ -244,8 +244,8 @@ export function describe(sim: Sim, id: number): string {
     case Act.Build: { const b = sim.buildings[p.workSite]; return `${n} is building ${b ? 'a ' + (BUILDINGS[b.upgrade ?? b.type]?.name ?? 'something').toLowerCase() : 'something'}.`; }
     case Act.Farm: { const b = sim.buildings[p.workSite]; return `${n} is ${b?.stage === 2 ? 'harvesting a ripe field' : b?.stage === 0 && b?.complete ? 'sowing a field' : 'preparing a new field'}.`; }
     case Act.Socialize: return `${n} is spending time with ${other(p.target)}.`;
-    case Act.SeekPartner: return `${n} is looking for a partner.`;
-    case Act.Family: return `${n} is spending family time with ${other(p.partner)}.`;
+    case Act.SeekPartner: return `${n} is looking for a mate.`;
+    case Act.Family: return `${n} is mating with ${other(p.partner)}, trying for a baby.`;
     case Act.CareChild: return `${n} is bringing food to ${other(p.target)}.`;
     case Act.Pray: return `${n} is praying.`;
     case Act.Explore: return `${n} is exploring the wilds out of curiosity.`;

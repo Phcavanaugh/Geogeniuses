@@ -6,7 +6,7 @@ export const enum Act {
   Study, Craft, Heal, Trade,
 }
 export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
-  'Building', 'Farming', 'Socializing', 'Looking for a partner', 'Family time', 'Caring for a child', 'Praying',
+  'Building', 'Farming', 'Socializing', 'Looking for a mate', 'Mating', 'Caring for a child', 'Praying',
   'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone', 'Raiding', 'Fleeing', 'Hunting',
   'Studying', 'Crafting', 'Healing the sick', 'Trading'];
 
