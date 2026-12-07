@@ -3,13 +3,15 @@ import type { Genome, FounderSpec } from '../genetics/genetics';
 export const enum Act {
   Idle = 0, Eat, Drink, Sleep, Forage, Deposit, Chop, Build, Farm, Socialize, SeekPartner,
   Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander, Quarry, Raid, Flee, Hunt,
+  Study, Craft, Heal, Trade,
 }
 export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
   'Building', 'Farming', 'Socializing', 'Looking for a partner', 'Family time', 'Caring for a child', 'Praying',
-  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone', 'Raiding', 'Fleeing', 'Hunting'];
+  'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone', 'Raiding', 'Fleeing', 'Hunting',
+  'Studying', 'Crafting', 'Healing the sick', 'Trading'];
 
-export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child, Warrior }
-export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child', 'Warrior'];
+export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child, Warrior, Scholar, Crafter, Healer, Merchant }
+export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child', 'Warrior', 'Scholar', 'Crafter', 'Healer', 'Merchant'];
 
 export const SKILLS = ['foraging', 'farming', 'woodcutting', 'building'] as const;
 export const NSKILL = SKILLS.length;
@@ -74,6 +76,7 @@ export interface Settlement {
   members: number[];    // rebuilt daily
   radius: number;
   alarmUntil?: number;  // tick until which raiders have been seen here
+  craftBoost?: number;  // crafters' parts and tools: speeds up construction, fades daily
   protectedUntil?: number; // recently conquered: can't change hands again yet
 }
 

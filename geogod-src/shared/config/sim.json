@@ -38,7 +38,7 @@
   "urgeBasePerDay": 0.008,
   "urgeDrivePerDay": 0.04,
   "urgeThreshold": 0.55,
-  "conceptionBase": 0.4,
+  "conceptionBase": 0.3,
   "gestationDays": 270,
   "minSpacingDays": 120,
   "spacingFertilityDays": 300,
