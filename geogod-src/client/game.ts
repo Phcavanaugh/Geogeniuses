@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE, SEASONS, VARIANTS, OV, TX, makeTechTileSheet, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES, makeActIconSheet, ICONS } from './art';
+import { TILE, SEASONS, VARIANTS, OV, TX, BOAT, makeBoatSheet, makeWallSheet, makeTechTileSheet, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES, makeActIconSheet, ICONS } from './art';
 import { makePeopleTemplate, buildPeopleSheet, peopleFrame, BODY, PF } from './people';
 import { Act } from '../shared/sim/types';
 import { loadReplacementArt } from './assets';
@@ -8,7 +8,7 @@ const WATER = new Set([0, 1, 2]);
 const SEASON_IDX: Record<string, number> = { spring: 0, summer: 1, autumn: 2, winter: 3 };
 let OV_FRAMES = 192;
 // building frames whose roofs are drawn in the key colours (see assets/overlay.png)
-const ROOF_FRAMES = new Set([57, 58, 66, 67, 68, 69, 70, 72, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115]);
+const ROOF_FRAMES = new Set([57, 58, 66, 67, 68, 69, 70, 72, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115, 192, 193, 194, 195, 196, 197]);
 const ROOF_KEY: Record<string, number> = { 'ff00ff': 0.22, 'cc00cc': 0, '990099': -0.32 };
 const NEUTRAL_ROOF = 0x9c4a3a;
 // era name -> outfit block in people-eras.png
@@ -40,6 +40,14 @@ function splitEras(src: HTMLCanvasElement): HTMLCanvasElement[] {
   const bh = 4 * TILE, out: HTMLCanvasElement[] = [];
   for (let y = 0; y + bh <= src.height; y += bh) { const c = document.createElement('canvas'); c.width = src.width; c.height = bh; c.getContext('2d')!.drawImage(src, 0, y, src.width, bh, 0, 0, src.width, bh); out.push(c); }
   return out;
+}
+/** Which boat a people sails: the newest they can build (war canoes for raiders before steam). */
+function boatKind(t: string[], raiding = false): number {
+  if (t.includes('smart_materials')) return BOAT.HOVER;
+  if (t.includes('modern_transport')) return BOAT.MOTOR;
+  if (t.includes('steam_power')) return BOAT.STEAM;
+  if (raiding) return BOAT.CANOE;
+  return t.includes('navigation') ? BOAT.SAIL : BOAT.RAFT;
 }
 function depthTint(d: number) {
   const k = Math.min(1, Math.max(0, (d - 4) / 55));
@@ -90,7 +98,7 @@ export interface Bridge {
   watch: { on: boolean; tickMs: number };
 }
 
-interface PSprite { boat?: Phaser.GameObjects.Sprite; trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+interface PSprite { boat?: Phaser.GameObjects.Sprite; hull?: Phaser.GameObjects.Sprite; wake?: Phaser.GameObjects.Sprite; trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
 
 export class WorldScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -114,7 +122,8 @@ export class WorldScene extends Phaser.Scene {
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
   coast!: Phaser.GameObjects.Graphics;
-  boats = new Map<string, { s: Phaser.GameObjects.Sprite; x: number; y: number; tx: number; ty: number; home: number; base: number; seed: number }>();
+  wallsG!: Phaser.GameObjects.Graphics; wallsKey = ''; wallImgs: Phaser.GameObjects.Image[] = [];
+  boats = new Map<string, { s: Phaser.GameObjects.Sprite; h?: Phaser.GameObjects.Sprite; x: number; y: number; tx: number; ty: number; home: number; base: number; seed: number }>();
   lastBoatCheck = 0; civTechs: string[][] = [];
   civColors: number[] = []; peopleSrc: HTMLCanvasElement[] = []; civBlock: number[] = []; peopleCanvas: HTMLCanvasElement | null = null;
   clouds: { g: Phaser.GameObjects.Image; x: number; y: number; v: number }[] = [];
@@ -143,6 +152,7 @@ export class WorldScene extends Phaser.Scene {
     // technology tiles (roads, rails, pastures, machine fields, boats) sit under the overlay frames
     const tech = makeTechTileSheet();
     if (repl.techtiles) { const tg = tech.getContext('2d')!; tg.clearRect(0, 0, repl.techtiles.width, repl.techtiles.height); tg.drawImage(repl.techtiles, 0, 0); }
+    if (repl.military) { const tg = tech.getContext('2d')!; const y = (TX.MIL - 128) / 16 * TILE; tg.clearRect(0, y, repl.military.width, repl.military.height); tg.drawImage(repl.military, 0, y); }
     const full = document.createElement('canvas'); full.width = overlayCanvas.width; full.height = overlayCanvas.height + tech.height;
     full.getContext('2d')!.drawImage(overlayCanvas as HTMLCanvasElement, 0, 0); full.getContext('2d')!.drawImage(tech, 0, overlayCanvas.height);
     OV_FRAMES = (full.width / TILE) * (full.height / TILE);
@@ -160,6 +170,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.textures.exists('animals')) this.textures.remove('animals');
     this.textures.addSpriteSheet('animals', (repl.animals ?? makeAnimalSheet()) as any, { frameWidth: TILE, frameHeight: TILE });
     this.textures.addSpriteSheet('ovsheet', roofed as any, { frameWidth: TILE, frameHeight: TILE });
+    const boats = makeBoatSheet(); if (repl.boats) { const bg = boats.getContext('2d')!; bg.clearRect(0, 0, repl.boats.width, repl.boats.height); bg.drawImage(repl.boats, 0, 0); }
+    if (this.textures.exists('boats')) this.textures.remove('boats');
+    this.textures.addSpriteSheet('boats', boats as any, { frameWidth: BOAT.W, frameHeight: BOAT.H });
+    const walls = makeWallSheet(); if (repl.walls) { const wg = walls.getContext('2d')!; wg.clearRect(0, 0, repl.walls.width, repl.walls.height); wg.drawImage(repl.walls, 0, 0); }
+    if (this.textures.exists('walls')) this.textures.remove('walls');
+    this.textures.addSpriteSheet('walls', walls as any, { frameWidth: TILE, frameHeight: TILE });
 
     this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: this.W, height: this.H });
     const tsG = this.map.addTilesetImage('terrain', 'terrain', TILE, TILE, 0, 0)!;
@@ -172,6 +188,7 @@ export class WorldScene extends Phaser.Scene {
     this.paintGround();
     this.makeOceanBorder(terrainCanvas as HTMLCanvasElement);
     this.coast = this.add.graphics().setDepth(1);
+    this.wallsG = this.add.graphics().setDepth(2.5);
     this.drawCoast();
     this.makeClouds();
 
@@ -282,14 +299,14 @@ export class WorldScene extends Phaser.Scene {
       this.latest.civs.forEach((c: any, ci: number) => {
         const t: string[] = c.techs ?? [];
         if (!t.includes('fishing')) return;
-        const base = t.includes('steam_power') ? TX.SHIP : t.includes('navigation') ? TX.SAIL : TX.RAFT;
+        const base = boatKind(t) * BOAT.COLS;
         const per = 1 + (t.includes('navigation') ? 1 : 0) + (t.includes('steam_power') ? 1 : 0);
         for (const st of c.settlements ?? []) {
           if (this.waterCount(st.center, 10) < 25) continue; // ponds and streams get no boats
           for (let k = 0; k < per; k++) want.set(`${ci}:${st.center}:${k}`, { home: st.center, base });
         }
       });
-      for (const [key, b] of this.boats) if (!want.has(key)) { b.s.destroy(); this.boats.delete(key); }
+      for (const [key, b] of this.boats) if (!want.has(key)) { b.s.destroy(); b.h?.destroy(); this.boats.delete(key); }
       for (const [key, w] of want) {
         const b = this.boats.get(key);
         if (b) { b.base = w.base; b.home = w.home; continue; }
@@ -297,7 +314,7 @@ export class WorldScene extends Phaser.Scene {
         for (let k = 0; k < 30; k++) { const t = this.waterNear(w.home, 10, true); if (t < 0) continue; const n = this.waterCount(t, 3); if (n > best) { best = n; start = t; } }
         if (start < 0 || best < 12) continue;
         const x = (start % this.W + 0.5) * TILE, y = (Math.floor(start / this.W) + 0.5) * TILE;
-        const s = this.add.sprite(x, y, 'ovsheet', w.base).setDepth(6);
+        const s = this.add.sprite(x, y, 'boats', w.base).setDepth(6).setOrigin(0.5, 13 / 16);
         this.boats.set(key, { s, x, y, tx: x, ty: y, home: w.home, base: w.base, seed: this.boats.size * 7 + 1 });
       }
     }
@@ -312,7 +329,10 @@ export class WorldScene extends Phaser.Scene {
         }
       }
       else { const step = Math.min(d, TILE * 0.9 * dtMs / 1000); b.x += dx / d * step; b.y += dy / d * step; if (Math.abs(dx) > 1) b.s.setFlipX(dx < 0); }
-      b.s.setPosition(b.x, b.y).setFrame(b.base + ((Math.floor(time / 600) + b.seed) & 1));
+      const bob = (Math.floor(time / 600) + b.seed) & 1;
+      b.s.setPosition(b.x, b.y).setFrame(b.base + bob);
+      if (!b.h) b.h = this.add.sprite(b.x, b.y, 'boats', b.base + 2).setDepth(6.01).setOrigin(0.5, 13 / 16);
+      b.h.setPosition(b.x, b.y).setFrame(b.base + 2 + bob).setFlipX(b.s.flipX);
     }
   }
   waterCount(c: number, r: number) {
@@ -335,6 +355,34 @@ export class WorldScene extends Phaser.Scene {
       if (WATER.has(this.terrain[i])) return i;
     }
     return -1;
+  }
+
+  /** A ring of palisade stakes or stone wall around villages that have built one; gaps where roads and buildings are. */
+  drawWalls() {
+    const civs = this.latest?.civs; if (!civs || !this.ov) return;
+    const rings: [number, number, number][] = [];
+    for (const c of civs) for (const st of c.settlements ?? []) if (st.walls) rings.push([st.center, st.walls, Math.max(5, Math.min(12, Math.round(3 + Math.sqrt(st.pop) * 0.7)))]);
+    const key = rings.map(r => r.join(':')).join('|'); if (key === this.wallsKey) return; this.wallsKey = key;
+    for (const im of this.wallImgs) im.destroy(); this.wallImgs = [];
+    // collect each village's ring of wall tiles, then join neighbours into a continuous wall
+    const tiles = new Map<number, number>(); // tile -> level
+    for (const [center, level, R] of rings) {
+      const cx = center % this.W, cy = Math.floor(center / this.W);
+      for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+        if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue;
+        const d = Math.hypot(x - cx, y - cy); if (Math.abs(d - R) > 0.55) continue;
+        const i = y * this.W + x, oc = this.ov[i];
+        if (WATER.has(this.terrain[i]) || oc >= 30) continue; // gates at roads and buildings, none in water
+        tiles.set(i, level);
+      }
+    }
+    for (const [i, level] of tiles) {
+      const x = i % this.W, y = Math.floor(i / this.W);
+      const m = (tiles.has(i - this.W) ? 1 : 0) | (x < this.W - 1 && tiles.has(i + 1) ? 2 : 0) | (tiles.has(i + this.W) ? 4 : 0) | (x > 0 && tiles.has(i - 1) ? 8 : 0)
+        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i - this.W - 1)) || tiles.has(i - this.W + 1)) ? 1 : 0)
+        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i + this.W - 1)) || tiles.has(i + this.W + 1)) ? 4 : 0);
+      this.wallImgs.push(this.add.image(x * TILE, y * TILE, 'walls', (level - 1) * 16 + m).setOrigin(0).setDepth(2.5));
+    }
   }
 
   makeClouds() {
@@ -409,6 +457,7 @@ export class WorldScene extends Phaser.Scene {
     if (code === 80) return sn ? OV.TOWNHOUSE_SNOW : OV.TOWNHOUSE;
     const later: Record<number, number> = { 81: OV.APARTMENT, 82: OV.TOWER, 83: OV.SKYSCRAPER, 84: OV.MARKET, 85: OV.KEEP, 86: OV.LIBRARY, 87: OV.HOSPITAL, 88: OV.POWER_PLANT, 89: OV.SPACEPORT };
     if (later[code] != null) return later[code];
+    if (code >= 92 && code <= 97) return TX.MIL + (code - 92);
     if (code === 26) return TX.PASTURE + (((this.fireFrame >> 1) + i) & 1);
     if (code >= 100 && code <= 104) return TX.MFARM + (this.season === 3 && code === 100 ? 4 : code - 100);
     if (code >= 140 && code < 156) return TX.COBBLE + (code - 140);
@@ -532,7 +581,7 @@ export class WorldScene extends Phaser.Scene {
       }
       ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
     }
-    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); ps.boat?.destroy(); this.sprites.delete(id); }
+    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); ps.boat?.destroy(); ps.hull?.destroy(); ps.wake?.destroy(); this.sprites.delete(id); }
     const tr: Float32Array | null = f.trails;
     if (tr) {
       const now = performance.now();
@@ -565,6 +614,7 @@ export class WorldScene extends Phaser.Scene {
   update(time: number, dtMs: number) {
     if (this.clouds.length) this.moveClouds(dtMs);
     this.updateBoats(time, dtMs);
+    if (time - this.lastBoatCheck < dtMs + 1) this.drawWalls();
     if (!this.ready) return;
     const cam = this.cameras.main;
     // smooth zoom
@@ -590,7 +640,7 @@ export class WorldScene extends Phaser.Scene {
       const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
       const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
       s.setVisible(vis);
-      if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); ps.boat?.setVisible(false); continue; }
+      if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); ps.boat?.setVisible(false); ps.hull?.setVisible(false); ps.wake?.setVisible(false); continue; }
       let dx = tx - s.x, dy = ty - s.y, moving: boolean;
       if (ps.trail && ps.trailLen! > 0.05) {
         // walk the real route at an even pace
@@ -614,18 +664,20 @@ export class WorldScene extends Phaser.Scene {
       const sailing = (ps.flags >> 11) & 1;
       let f: number;
       if (sailing) {
-        // at sea: standing in a boat of their people's best kind, bobbing on the waves
-        const t = this.civTechs[ps.civ] ?? [];
-        const base = t.includes('steam_power') ? TX.SHIP : t.includes('navigation') ? TX.SAIL : TX.RAFT;
-        if (!ps.boat) ps.boat = this.add.sprite(0, 0, 'ovsheet', base).setOrigin(0.5, 0.75);
-        const bob = (Math.floor(performance.now() / 500) + ps.id) & 1;
-        ps.boat.setFrame(base + bob).setVisible(true).setPosition(s.x, s.y + 2).setDepth(s.depth - 0.5);
-        if (dx < -0.3) ps.boat.setFlipX(true); else if (dx > 0.3) ps.boat.setFlipX(false);
-      } else if (ps.boat?.visible) ps.boat.setVisible(false);
+        // at sea: sitting in a boat of their people's best kind (back layer, the person, then the hull in front)
+        const kind = boatKind(this.civTechs[ps.civ] ?? [], act === Act.Raid);
+        const bob = (Math.floor(performance.now() / 500) + ps.id) & 1, row = kind * BOAT.COLS;
+        if (!ps.boat) { ps.boat = this.add.sprite(0, 0, 'boats', 0).setOrigin(0.5, 13 / 16); ps.hull = this.add.sprite(0, 0, 'boats', 2).setOrigin(0.5, 13 / 16); ps.wake = this.add.sprite(0, 0, 'boats', 4).setOrigin(0.5, 13 / 16); }
+        const flip = dx < -0.3 ? true : dx > 0.3 ? false : ps.boat.flipX;
+        const bx = s.x, by = s.y + 1;
+        ps.boat.setFrame(row + bob).setVisible(true).setPosition(bx, by).setDepth(s.depth - 0.0005).setFlipX(flip);
+        ps.hull!.setFrame(row + 2 + bob).setVisible(true).setPosition(bx, by).setDepth(s.depth + 0.0005).setFlipX(flip);
+        ps.wake!.setFrame(row + 4 + (Math.floor(performance.now() / 160) % 3)).setVisible(moving).setPosition(bx + (flip ? 14 : -14), by).setDepth(s.depth - 0.001).setFlipX(flip);
+      } else if (ps.boat?.visible) { ps.boat.setVisible(false); ps.hull?.setVisible(false); ps.wake?.setVisible(false); }
       if (sailing) f = PF.idleA;
       else if (act === Act.Sleep && !moving) f = PF.sleep;
       else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
-      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft) f = PF.work + walk2;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft || act === Act.Train) f = PF.work + walk2;
       else if (sick) f = PF.sick;
       else f = PF.idleA + idlePhase;
       s.setFrame(peopleFrame(Math.min(this.civSlots - 1, ps.civ), ps.id, body, f));
@@ -803,7 +855,7 @@ const ICON_OF: Record<number, string> = {
   [Act.Eat]: 'food', [Act.Drink]: 'water', [Act.Sleep]: 'zzz', [Act.Forage]: 'berries', [Act.Chop]: 'axe', [Act.Build]: 'hammer', [Act.Farm]: 'wheat',
   [Act.Socialize]: 'chat', [Act.SeekPartner]: 'heart', [Act.Family]: 'heart', [Act.CareChild]: 'heart', [Act.Pray]: 'pray', [Act.Explore]: 'compass',
   [Act.Fight]: 'swords', [Act.Raid]: 'swords', [Act.Flee]: 'alert', [Act.Hunt]: 'bow', [Act.Quarry]: 'pick', [Act.Deposit]: 'box', [Act.Play]: 'play',
-  [Act.Study]: 'book', [Act.Craft]: 'gear', [Act.Heal]: 'heal', [Act.Trade]: 'coin',
+  [Act.Study]: 'book', [Act.Craft]: 'gear', [Act.Heal]: 'heal', [Act.Trade]: 'coin', [Act.Patrol]: 'shield', [Act.Train]: 'swords',
 };
 function iconFor(act: number, sick: number): number {
   if (sick && act !== Act.Sleep) return ICONS.indexOf('sick');

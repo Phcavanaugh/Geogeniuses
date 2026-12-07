@@ -137,6 +137,7 @@ export async function renderOverview(body: HTMLElement, req: Req, frame: any, ci
     h('dt', {}, c.settlements?.length > 1 ? 'Villages' : 'Settlement'), h('dd', {}, c.settlements?.length ? c.settlements.map((x: any, i: number) => [i ? ', ' : '', h('span', { class: 'link', onclick: () => (window as any).__centerOn?.(x.center) }, `${x.name} (${x.pop})`)]) : '—'),
     h('dt', {}, 'Food store'), h('dd', {}, `${fmt(c.food)} (about ${c.pop ? Math.round(c.food / c.pop) : 0} days)`),
     h('dt', {}, 'Wood'), h('dd', {}, fmt(c.wood)),
+    (c.soldiers || c.defenses?.length) ? [h('dt', {}, 'Military'), h('dd', {}, `${c.soldiers ?? 0} soldier${c.soldiers === 1 ? '' : 's'}` + (c.defenses?.length ? ' · ' + c.defenses.join(', ') : ''))] : null,
     c.atWar?.length ? [h('dt', {}, 'At war with'), h('dd', { style: { color: '#ff9a8a' } }, c.atWar.map((e: number) => frame.civs[e]?.name).join(', ') + ` (${c.warriors} warriors)`)] : null,
     h('dt', {}, 'World'), h('dd', {}, `${frame.scenario ?? 'Standard world'} · ${frame.difficulty ?? 'normal'}`),
     h('dt', {}, 'Era'), h('dd', {}, c.era),

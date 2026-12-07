@@ -222,6 +222,45 @@
         0.5,
         0.5
       ]
+    },
+    {
+      "key": "boats",
+      "file": "boats.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 32,
+      "frameHeight": 16,
+      "layout": "256x96: 32x16 frames, 8 per row, one row per boat: 0 raft, 1 war canoe, 2 sailboat, 3 steamship, 4 motorboat, 5 hover-boat. Columns 0-1 back layer (bob A/B, drawn behind the rower), 2-3 front hull layer (bob A/B, drawn in front, hides the rower's legs), 4-6 wake (3 frames, trailing behind), 7 spare. Facing right; the rower is centred at x 16 with feet at y 13.",
+      "anchor": [
+        0.5,
+        0.8125
+      ]
+    },
+    {
+      "key": "military",
+      "file": "military.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "layout": "96x16: 0 palisade gate, 1 stone gatehouse, 2 watchtower, 3 barracks, 4 armory, 5 fort. Flags/banners in roof key colours #ff00ff/#cc00cc/#990099 (civ colour).",
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "key": "walls",
+      "file": "walls.png",
+      "replaceable": true,
+      "useFile": false,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "layout": "256x32: row 0 palisade, row 1 stone wall; column = connection mask 1 N + 2 E + 4 S + 8 W (autotiles drawn in a ring around walled villages).",
+      "anchor": [
+        0,
+        0
+      ]
     }
   ]
 }

@@ -130,6 +130,51 @@ export const OV = {
   COUNT: 128,
 };
 
+/** Boats: 32x16 frames, 8 per row, one row per boat type. Columns: 0-1 back layer (bob A/B, drawn behind
+ *  the person), 2-3 front layer (hull in front, hides the legs), 4-6 wake behind a moving boat, 7 spare.
+ *  All face right; the person stands centred at x 16 with feet on y 13. */
+export const BOAT = { W: 32, H: 16, COLS: 8, RAFT: 0, CANOE: 1, SAIL: 2, STEAM: 3, MOTOR: 4, HOVER: 5, ROWS: 6 };
+export function makeBoatSheet(): HTMLCanvasElement {
+  const { c, g } = canvas(BOAT.W * BOAT.COLS, BOAT.H * BOAT.ROWS);
+  const R = (x: number, y: number, w: number, h: number, col: string) => rect(g, x, y, w, h, hex(col));
+  for (let row = 0; row < BOAT.ROWS; row++) for (let b = 0; b < 2; b++) {
+    const y0 = row * BOAT.H, bk = (BOAT.COLS * 0 + b) * BOAT.W, fr = (2 + b) * BOAT.W, o = b; // bob 1px
+    const back = (x: number, y: number, w: number, h: number, col: string) => R(bk + x, y0 + y + o, w, h, col);
+    const front = (x: number, y: number, w: number, h: number, col: string) => R(fr + x, y0 + y + o, w, h, col);
+    switch (row) {
+      case BOAT.RAFT: back(6, 10, 20, 2, '#8a5a2a'); front(6, 12, 20, 2, '#a07040'); for (let k = 7; k < 26; k += 3) front(k, 12, 1, 2, '#6b4422'); front(25, 6, 1, 6, '#6b4a2e'); break;
+      case BOAT.CANOE: back(5, 10, 22, 1, '#5a3a1a'); front(4, 11, 24, 3, '#7a4a22'); front(2, 10, 3, 2, '#7a4a22'); front(27, 9, 3, 3, '#7a4a22'); front(8, 12, 16, 1, '#c84a3a'); break;
+      case BOAT.SAIL: back(20, 1, 1, 10, '#5a3a1a'); for (let k = 0; k < 8; k++) back(21, 2 + k, 1 + Math.floor(k * 0.8), 1, '#f0ece2'); back(4, 10, 24, 2, '#6b4422'); front(3, 11, 26, 3, '#8a5a2a'); front(5, 14, 22, 1, '#5a3a1a'); break;
+      case BOAT.STEAM: back(22, 2, 3, 6, '#b04040'); back(22, 2, 3, 1, '#2a2e36'); back(2, 9, 28, 2, '#e8e8ea'); front(1, 11, 30, 3, '#3a3f4a'); front(1, 13, 30, 1, '#b04040'); front(28, 9, 3, 2, '#3a3f4a'); break;
+      case BOAT.MOTOR: back(6, 10, 18, 1, '#d8dde4'); front(4, 11, 24, 3, '#e8ecf0'); front(4, 13, 24, 1, '#3a7ac8'); front(26, 9, 3, 2, '#e8ecf0'); front(2, 11, 2, 2, '#2a2e36'); break;
+      case BOAT.HOVER: back(4, 9, 24, 2, '#2ab0b0'); front(3, 11, 26, 2, '#d8f4f4'); front(3, 13, 26, 1, '#a0f0ff'); front(6, 14, 20, 1, '#2a6a8a'); break;
+    }
+    // wake: frothy lines trailing to the left
+    for (let k = 0; k < 3; k++) { const wx = (4 + k) * BOAT.W, wy = y0 + 12; R(wx + 2 + k * 2, wy, 6 - k, 1, '#ffffff'); R(wx + 6 + k, wy + 2, 4, 1, '#d8ecff'); R(wx + 1 + k, wy - 2, 3, 1, '#d8ecff'); }
+  }
+  return c;
+}
+
+/** Wall autotiles: 16x16, row 0 palisade, row 1 stone wall; column = mask of connected sides (1 N, 2 E, 4 S, 8 W). */
+export function makeWallSheet(): HTMLCanvasElement {
+  const { c, g } = canvas(16 * TILE, 2 * TILE);
+  for (let row = 0; row < 2; row++) for (let m = 0; m < 16; m++) {
+    const x = m * TILE, y = row * TILE;
+    const seg = (sx: number, sy: number, w: number, h: number) => {
+      if (row === 0) { // stakes
+        if (w >= h) for (let k = sx; k < sx + w; k += 3) { rect(g, x + k, y + sy - 3, 2, h + 3, hex('#8a5a2a')); px(g, x + k, y + sy - 4, hex('#5a3a1a')); }
+        else for (let k = sy; k < sy + h; k += 3) { rect(g, x + sx, y + k - 2, w, 2, hex('#8a5a2a')); rect(g, x + sx, y + k, w, 1, hex('#5a3a1a')); }
+      } else { // stone
+        rect(g, x + sx, y + sy - 2, w, h + 2, hex('#8f8a82')); rect(g, x + sx, y + sy - 3, w, 1, hex('#b3ada4')); rect(g, x + sx, y + sy + h - 1, w, 1, hex('#6e6962'));
+      }
+    };
+    seg(5, 6, 6, 6);
+    if (m & 1) seg(5, 0, 6, 7); if (m & 4) seg(5, 10, 6, 6);
+    if (m & 2) seg(10, 6, 6, 6); if (m & 8) seg(0, 6, 6, 6);
+  }
+  return c;
+}
+
 /** Map tiles that appear with technology, stacked under the overlay sheet (frame numbers start at 128). */
 export const TX = {
   COBBLE: 128,   // 16 road autotiles (stone roads)
@@ -139,7 +184,8 @@ export const TX = {
   MFARM: 178,    // 5 frames: machine-farmed field stages 0 tilled, 1 sprouts, 2 growing, 3 ripe, 4 frozen (mechanized farming)
   RAFT: 184, SAIL: 186, SHIP: 188, // 2 frames each, facing right (fishing / navigation / steam power)
   LAMP: 190,     // street lamp (electricity)
-  COUNT: 64,
+  MIL: 192,      // military: 192 palisade gate, 193 stone gatehouse, 194 watchtower, 195 barracks, 196 armory, 197 fort
+  COUNT: 80,
 };
 export function makeTechTileSheet(): HTMLCanvasElement {
   const cols = 16, { c, g } = canvas(cols * TILE, (TX.COUNT / cols) * TILE);
@@ -196,6 +242,23 @@ export function makeTechTileSheet(): HTMLCanvasElement {
     for (let k = 0; k < 7; k++) rect(g, x + 3 + Math.floor(k / 1.5), y + 3 + k + b, 5 - Math.floor(k / 1.5), 1, hex('#f0ece2'));
     [x, y] = at(TX.SHIP + f);
     rect(g, x + 1, y + 9 + b, 14, 4, hex('#3a3f4a')); rect(g, x + 1, y + 12 + b, 14, 1, hex('#b04040')); rect(g, x + 4, y + 6 + b, 7, 3, hex('#e8e8ea')); rect(g, x + 9, y + 3 + b, 2, 3, hex('#b04040')); px(g, x + 10, y + 1 + b, hex('#c8ccd4'));
+  }
+  // military buildings (flags and banners in the roof key colours, so they take the civ's colour)
+  { const K = hex('#ff00ff'), K2 = hex('#cc00cc'), wood = hex('#8a5a2a'), dark = hex('#5a3a1a'), stone = hex('#a8a29a'), stone2 = hex('#7a756e'), black = hex('#2a2e36');
+    let [x, y] = at(TX.MIL); // palisade gate
+    for (let k = 1; k < 16; k += 3) { rect(g, x + k, y + 4, 2, 11, wood); px(g, x + k, y + 3, dark); }
+    rect(g, x + 5, y + 8, 6, 7, dark); rect(g, x + 7, y + 1, 1, 4, dark); rect(g, x + 8, y + 1, 3, 2, K);
+    [x, y] = at(TX.MIL + 1); // stone gatehouse
+    rect(g, x + 1, y + 4, 14, 11, stone); for (let k = 1; k < 15; k += 3) rect(g, x + k, y + 2, 2, 2, stone); rect(g, x + 5, y + 8, 6, 7, dark); rect(g, x + 1, y + 9, 14, 1, stone2); rect(g, x + 7, y + 0, 1, 3, black); rect(g, x + 8, y + 0, 3, 2, K);
+    [x, y] = at(TX.MIL + 2); // watchtower
+    rect(g, x + 4, y + 6, 1, 9, wood); rect(g, x + 11, y + 6, 1, 9, wood); for (let k = 7; k < 15; k += 3) rect(g, x + 4, y + k, 8, 1, dark);
+    rect(g, x + 3, y + 3, 10, 3, wood); rect(g, x + 2, y + 1, 12, 2, K2); rect(g, x + 4, y + 0, 8, 1, K);
+    [x, y] = at(TX.MIL + 3); // barracks
+    rect(g, x + 1, y + 7, 14, 8, wood); rect(g, x + 0, y + 4, 16, 3, K2); rect(g, x + 1, y + 3, 14, 1, K); for (let k = 3; k < 14; k += 4) rect(g, x + k, y + 9, 2, 2, black); rect(g, x + 7, y + 11, 2, 4, dark);
+    [x, y] = at(TX.MIL + 4); // armory
+    rect(g, x + 1, y + 6, 14, 9, stone2); rect(g, x + 0, y + 4, 16, 2, K2); rect(g, x + 3, y + 8, 1, 6, hex('#c8ccd4')); rect(g, x + 6, y + 8, 1, 6, hex('#c8ccd4')); px(g, x + 3, y + 7, hex('#e8e8ea')); px(g, x + 6, y + 7, hex('#e8e8ea')); rect(g, x + 10, y + 9, 4, 4, hex('#ffb040')); rect(g, x + 11, y + 2, 2, 4, black);
+    [x, y] = at(TX.MIL + 5); // fort
+    rect(g, x + 0, y + 5, 16, 10, stone); for (let k = 0; k < 16; k += 3) rect(g, x + k, y + 3, 2, 2, stone); rect(g, x + 6, y + 9, 4, 6, dark); rect(g, x + 1, y + 7, 3, 1, black); rect(g, x + 12, y + 7, 3, 1, black); rect(g, x + 8, y + 0, 1, 4, black); rect(g, x + 9, y + 0, 4, 2, K);
   }
   // street lamp
   { const [x, y] = at(TX.LAMP); rect(g, x + 7, y + 4, 2, 11, hex('#3a3f4a')); rect(g, x + 6, y + 3, 4, 2, hex('#ffe08a')); rect(g, x + 6, y + 15, 4, 1, hex('#2a2e36')); }
@@ -554,7 +617,7 @@ function drawAnimal(g: CanvasRenderingContext2D, ox: number, oy: number, kind: n
 }
 
 // ---------------- activity icons (8×8, shown over heads in watch mode) ----------------
-export const ICONS = ['food', 'water', 'zzz', 'berries', 'axe', 'hammer', 'wheat', 'chat', 'heart', 'pray', 'compass', 'swords', 'alert', 'bow', 'pick', 'box', 'sick', 'play', 'book', 'gear', 'heal', 'coin'];
+export const ICONS = ['food', 'water', 'zzz', 'berries', 'axe', 'hammer', 'wheat', 'chat', 'heart', 'pray', 'compass', 'swords', 'alert', 'bow', 'pick', 'box', 'sick', 'play', 'book', 'gear', 'heal', 'coin', 'shield'];
 export function makeActIconSheet(): HTMLCanvasElement {
   const { c, g } = canvas(ICONS.length * 8, 8);
   ICONS.forEach((k, i) => {
@@ -579,6 +642,7 @@ export function makeActIconSheet(): HTMLCanvasElement {
       case 'pick': R(2, 1, 4, 1, '#8a8f9f'); P(1, 2, '#8a8f9f'); P(6, 2, '#8a8f9f'); R(4, 2, 1, 5, '#a07040'); break;
       case 'box': R(1, 2, 6, 5, '#c08a40'); R(1, 2, 6, 1, '#e0b060'); R(4, 2, 1, 5, '#8a5a2a'); break;
       case 'sick': R(2, 2, 4, 4, '#9acf5a'); P(3, 3, '#14182b'); P(5, 3, '#14182b'); R(3, 5, 2, 1, '#14182b'); break;
+      case 'shield': R(2, 1, 4, 5, '#c8ccd4'); R(3, 6, 2, 1, '#c8ccd4'); R(3, 2, 2, 3, '#b04040'); P(3, 1, '#e8e8ea'); break;
       case 'book': R(1, 2, 6, 4, '#f0ead8'); R(4, 2, 1, 4, '#8a5a2a'); R(1, 6, 6, 1, '#8a5a2a'); P(2, 3, '#8a8f9f'); P(5, 3, '#8a8f9f'); P(2, 4, '#8a8f9f'); P(5, 4, '#8a8f9f'); break;
       case 'gear': R(2, 2, 4, 4, '#c8ccd4'); P(4, 1, '#c8ccd4'); P(3, 1, '#c8ccd4'); P(1, 3, '#c8ccd4'); P(1, 4, '#c8ccd4'); P(6, 3, '#c8ccd4'); P(6, 4, '#c8ccd4'); P(3, 6, '#c8ccd4'); P(4, 6, '#c8ccd4'); R(3, 3, 2, 2, '#14182b'); break;
       case 'heal': R(3, 1, 2, 6, '#5fd17f'); R(1, 3, 6, 2, '#5fd17f'); break;

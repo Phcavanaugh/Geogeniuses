@@ -3,15 +3,15 @@ import type { Genome, FounderSpec } from '../genetics/genetics';
 export const enum Act {
   Idle = 0, Eat, Drink, Sleep, Forage, Deposit, Chop, Build, Farm, Socialize, SeekPartner,
   Family, CareChild, Pray, Explore, Rest, Play, Fight, Wander, Quarry, Raid, Flee, Hunt,
-  Study, Craft, Heal, Trade,
+  Study, Craft, Heal, Trade, Patrol, Train,
 }
 export const ACT_NAMES = ['Idle', 'Eating', 'Drinking', 'Sleeping', 'Gathering food', 'Storing goods', 'Chopping wood',
   'Building', 'Farming', 'Socializing', 'Looking for a mate', 'Mating', 'Caring for a child', 'Praying',
   'Exploring', 'Resting', 'Playing', 'Quarrelling', 'Wandering', 'Quarrying stone', 'Raiding', 'Fleeing', 'Hunting',
-  'Studying', 'Crafting', 'Healing the sick', 'Trading'];
+  'Studying', 'Crafting', 'Healing the sick', 'Trading', 'Patrolling', 'Training'];
 
-export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child, Warrior, Scholar, Crafter, Healer, Merchant }
-export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child', 'Warrior', 'Scholar', 'Crafter', 'Healer', 'Merchant'];
+export const enum Job { None = 0, Gatherer, Farmer, Woodcutter, Builder, Child, Warrior, Scholar, Crafter, Healer, Merchant, Soldier }
+export const JOB_NAMES = ['Unassigned', 'Gatherer', 'Farmer', 'Woodcutter', 'Builder', 'Child', 'Warrior', 'Scholar', 'Crafter', 'Healer', 'Merchant', 'Soldier'];
 
 export const SKILLS = ['foraging', 'farming', 'woodcutting', 'building'] as const;
 export const NSKILL = SKILLS.length;
@@ -48,6 +48,8 @@ export interface Person {
   mut: Uint8Array; mx: number;     // rare-mutation alleles and expressed mask
   trail?: number[];                // transient: points walked this tick (watch mode only)
   raidCd?: number;                 // tick before which this warrior won't raid again
+  /** Military training, 0..1 (soldiers drill and patrol; fighting teaches too). */
+  combat?: number;
   /** A sea crossing in progress: walk to `launch`, sail to `land`, then walk on to `to`. */
   voyage?: { launch: number; land: number; phase: 0 | 1 | 2; to: number };
   mutBoost: number;                // tick until which this person's children mutate ten times as often
@@ -93,6 +95,8 @@ export interface Civ {
   god?: CivGod;
   /** A war party sent by a god: raid this settlement even if it's far away (until the tick). */
   forcedRaid?: { target: number; until: number; announced?: boolean };
+  /** Tick when one of this people's settlements was last raided (keeps them arming for a while). */
+  lastAttacked?: number;
   /** Landmasses this civilization's people have set foot on. */
   discovered?: number[];
 }
