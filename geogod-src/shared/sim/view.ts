@@ -13,7 +13,8 @@ export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, 
 /** Traffic above which a road in a civilization with railways becomes a rail line. */
 const RAIL_TRAFFIC = 140;
 const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE,
-  townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91 };
+  townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91,
+  palisade: 92, walls: 93, watchtower: 94, barracks: 95, armory: 96, fort: 97 };
 export const TREE_KIND = { temperate: 0, jungle: 1, pine: 2, acacia: 3, reeds: 4 };
 
 // Forests are drawn as clumps with grass between them (purely visual: the wood is still there).
@@ -169,10 +170,11 @@ export function civSummary(sim: Sim) {
       researchCost: c.research ? TECH_BY[c.research].cost : 0,
       buffs: Object.fromEntries(Object.entries(c.buffs).filter(([, v]) => v > sim.tick).map(([k, v]) => [k, Math.ceil((v - sim.tick) / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear) * 10) / 10])),
       mutants: pop.filter(p => p.mx).length,
-      atWar: enemiesOf(sim, c.id), warriors: pop.filter(p => p.job === 6).length,
+      atWar: enemiesOf(sim, c.id), warriors: pop.filter(p => p.job === 6).length, soldiers: pop.filter(p => p.job === 11).length,
+      defenses: [...new Set(sim.buildings.filter(b => b.civ === c.id && b.complete && (BUILDINGS[b.type] as any)?.military && sim.settlements[b.settlement]?.members.length).map(b => BUILDINGS[b.type].name))],
       farms: sim.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
       center: sts[0]?.center ?? 0, settlement: sts[0]?.name,
-      settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
+      settlements: sts.map(x => ({ name: x.name, pop: x.members.length, center: x.center, walls: x.buildings.some(id => sim.buildings[id].type === 'walls' && sim.buildings[id].complete) ? 2 : x.buildings.some(id => sim.buildings[id].type === 'palisade' && sim.buildings[id].complete) ? 1 : 0, founded: Math.floor(x.founded / (sim.cfg.ticksPerDay * sim.cfg.daysPerYear)) })).filter(x => x.pop > 0),
       fed: pop.length ? pop.reduce((a, p) => a + p.fed, 0) / pop.length : 0,
       happiness: pop.length ? pop.reduce((a, p) => a + p.happiness, 0) / pop.length : 0,
       health: pop.length ? pop.reduce((a, p) => a + p.health / p.maxHealth, 0) / pop.length : 0,
@@ -259,6 +261,8 @@ export function describe(sim: Sim, id: number): string {
     case Act.Fight: return `${n} is fighting ${other(p.target)}!`;
     case Act.Flee: return `${n} is running for safety!`;
     case Act.Hunt: return `${n} is hunting a deer.`;
+    case Act.Patrol: return `${n} is a soldier of ${sim.civs[p.civ].name}, patrolling the edge of ${st?.name ?? 'their land'}.`;
+    case Act.Train: return `${n} is drilling with the other soldiers (training ${Math.round(100 * (p.combat ?? 0))}%).`;
     case Act.Study: return `${n} is studying, adding to what ${sim.civs[p.civ].name} knows.`;
     case Act.Craft: return `${n} is crafting tools and parts that speed up building.`;
     case Act.Heal: return `${n} is tending to ${other(p.target)}.`;

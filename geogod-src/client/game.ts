@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE, SEASONS, VARIANTS, OV, TX, BOAT, makeBoatSheet, makeTechTileSheet, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES, makeActIconSheet, ICONS } from './art';
+import { TILE, SEASONS, VARIANTS, OV, TX, BOAT, makeBoatSheet, makeWallSheet, makeTechTileSheet, makeTerrainSheet, makeOverlaySheet, CIV_COLORS, makeAnimalSheet, A_FRAMES, makeActIconSheet, ICONS } from './art';
 import { makePeopleTemplate, buildPeopleSheet, peopleFrame, BODY, PF } from './people';
 import { Act } from '../shared/sim/types';
 import { loadReplacementArt } from './assets';
@@ -8,7 +8,7 @@ const WATER = new Set([0, 1, 2]);
 const SEASON_IDX: Record<string, number> = { spring: 0, summer: 1, autumn: 2, winter: 3 };
 let OV_FRAMES = 192;
 // building frames whose roofs are drawn in the key colours (see assets/overlay.png)
-const ROOF_FRAMES = new Set([57, 58, 66, 67, 68, 69, 70, 72, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115]);
+const ROOF_FRAMES = new Set([57, 58, 66, 67, 68, 69, 70, 72, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115, 192, 193, 194, 195, 196, 197]);
 const ROOF_KEY: Record<string, number> = { 'ff00ff': 0.22, 'cc00cc': 0, '990099': -0.32 };
 const NEUTRAL_ROOF = 0x9c4a3a;
 // era name -> outfit block in people-eras.png
@@ -122,6 +122,7 @@ export class WorldScene extends Phaser.Scene {
   fieldImg: Phaser.GameObjects.Image | null = null;
   weatherDrops: Phaser.GameObjects.Rectangle[] = [];
   coast!: Phaser.GameObjects.Graphics;
+  wallsG!: Phaser.GameObjects.Graphics; wallsKey = ''; wallImgs: Phaser.GameObjects.Image[] = [];
   boats = new Map<string, { s: Phaser.GameObjects.Sprite; h?: Phaser.GameObjects.Sprite; x: number; y: number; tx: number; ty: number; home: number; base: number; seed: number }>();
   lastBoatCheck = 0; civTechs: string[][] = [];
   civColors: number[] = []; peopleSrc: HTMLCanvasElement[] = []; civBlock: number[] = []; peopleCanvas: HTMLCanvasElement | null = null;
@@ -151,6 +152,7 @@ export class WorldScene extends Phaser.Scene {
     // technology tiles (roads, rails, pastures, machine fields, boats) sit under the overlay frames
     const tech = makeTechTileSheet();
     if (repl.techtiles) { const tg = tech.getContext('2d')!; tg.clearRect(0, 0, repl.techtiles.width, repl.techtiles.height); tg.drawImage(repl.techtiles, 0, 0); }
+    if (repl.military) { const tg = tech.getContext('2d')!; const y = (TX.MIL - 128) / 16 * TILE; tg.clearRect(0, y, repl.military.width, repl.military.height); tg.drawImage(repl.military, 0, y); }
     const full = document.createElement('canvas'); full.width = overlayCanvas.width; full.height = overlayCanvas.height + tech.height;
     full.getContext('2d')!.drawImage(overlayCanvas as HTMLCanvasElement, 0, 0); full.getContext('2d')!.drawImage(tech, 0, overlayCanvas.height);
     OV_FRAMES = (full.width / TILE) * (full.height / TILE);
@@ -171,6 +173,9 @@ export class WorldScene extends Phaser.Scene {
     const boats = makeBoatSheet(); if (repl.boats) { const bg = boats.getContext('2d')!; bg.clearRect(0, 0, repl.boats.width, repl.boats.height); bg.drawImage(repl.boats, 0, 0); }
     if (this.textures.exists('boats')) this.textures.remove('boats');
     this.textures.addSpriteSheet('boats', boats as any, { frameWidth: BOAT.W, frameHeight: BOAT.H });
+    const walls = makeWallSheet(); if (repl.walls) { const wg = walls.getContext('2d')!; wg.clearRect(0, 0, repl.walls.width, repl.walls.height); wg.drawImage(repl.walls, 0, 0); }
+    if (this.textures.exists('walls')) this.textures.remove('walls');
+    this.textures.addSpriteSheet('walls', walls as any, { frameWidth: TILE, frameHeight: TILE });
 
     this.map = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: this.W, height: this.H });
     const tsG = this.map.addTilesetImage('terrain', 'terrain', TILE, TILE, 0, 0)!;
@@ -183,6 +188,7 @@ export class WorldScene extends Phaser.Scene {
     this.paintGround();
     this.makeOceanBorder(terrainCanvas as HTMLCanvasElement);
     this.coast = this.add.graphics().setDepth(1);
+    this.wallsG = this.add.graphics().setDepth(2.5);
     this.drawCoast();
     this.makeClouds();
 
@@ -351,6 +357,34 @@ export class WorldScene extends Phaser.Scene {
     return -1;
   }
 
+  /** A ring of palisade stakes or stone wall around villages that have built one; gaps where roads and buildings are. */
+  drawWalls() {
+    const civs = this.latest?.civs; if (!civs || !this.ov) return;
+    const rings: [number, number, number][] = [];
+    for (const c of civs) for (const st of c.settlements ?? []) if (st.walls) rings.push([st.center, st.walls, Math.max(5, Math.min(12, Math.round(3 + Math.sqrt(st.pop) * 0.7)))]);
+    const key = rings.map(r => r.join(':')).join('|'); if (key === this.wallsKey) return; this.wallsKey = key;
+    for (const im of this.wallImgs) im.destroy(); this.wallImgs = [];
+    // collect each village's ring of wall tiles, then join neighbours into a continuous wall
+    const tiles = new Map<number, number>(); // tile -> level
+    for (const [center, level, R] of rings) {
+      const cx = center % this.W, cy = Math.floor(center / this.W);
+      for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+        if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue;
+        const d = Math.hypot(x - cx, y - cy); if (Math.abs(d - R) > 0.55) continue;
+        const i = y * this.W + x, oc = this.ov[i];
+        if (WATER.has(this.terrain[i]) || oc >= 30) continue; // gates at roads and buildings, none in water
+        tiles.set(i, level);
+      }
+    }
+    for (const [i, level] of tiles) {
+      const x = i % this.W, y = Math.floor(i / this.W);
+      const m = (tiles.has(i - this.W) ? 1 : 0) | (x < this.W - 1 && tiles.has(i + 1) ? 2 : 0) | (tiles.has(i + this.W) ? 4 : 0) | (x > 0 && tiles.has(i - 1) ? 8 : 0)
+        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i - this.W - 1)) || tiles.has(i - this.W + 1)) ? 1 : 0)
+        | (!tiles.has(i - this.W) && !tiles.has(i + this.W) && ((x > 0 && tiles.has(i + this.W - 1)) || tiles.has(i + this.W + 1)) ? 4 : 0);
+      this.wallImgs.push(this.add.image(x * TILE, y * TILE, 'walls', (level - 1) * 16 + m).setOrigin(0).setDepth(2.5));
+    }
+  }
+
   makeClouds() {
     // soft, blocky cloud shadows drifting slowly across the land (real time, not game time).
     // Each is drawn ONCE into a tiny canvas (1 px per 4x4 block) and shown as a scaled image,
@@ -423,6 +457,7 @@ export class WorldScene extends Phaser.Scene {
     if (code === 80) return sn ? OV.TOWNHOUSE_SNOW : OV.TOWNHOUSE;
     const later: Record<number, number> = { 81: OV.APARTMENT, 82: OV.TOWER, 83: OV.SKYSCRAPER, 84: OV.MARKET, 85: OV.KEEP, 86: OV.LIBRARY, 87: OV.HOSPITAL, 88: OV.POWER_PLANT, 89: OV.SPACEPORT };
     if (later[code] != null) return later[code];
+    if (code >= 92 && code <= 97) return TX.MIL + (code - 92);
     if (code === 26) return TX.PASTURE + (((this.fireFrame >> 1) + i) & 1);
     if (code >= 100 && code <= 104) return TX.MFARM + (this.season === 3 && code === 100 ? 4 : code - 100);
     if (code >= 140 && code < 156) return TX.COBBLE + (code - 140);
@@ -579,6 +614,7 @@ export class WorldScene extends Phaser.Scene {
   update(time: number, dtMs: number) {
     if (this.clouds.length) this.moveClouds(dtMs);
     this.updateBoats(time, dtMs);
+    if (time - this.lastBoatCheck < dtMs + 1) this.drawWalls();
     if (!this.ready) return;
     const cam = this.cameras.main;
     // smooth zoom
@@ -641,7 +677,7 @@ export class WorldScene extends Phaser.Scene {
       if (sailing) f = PF.idleA;
       else if (act === Act.Sleep && !moving) f = PF.sleep;
       else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
-      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft) f = PF.work + walk2;
+      else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft || act === Act.Train) f = PF.work + walk2;
       else if (sick) f = PF.sick;
       else f = PF.idleA + idlePhase;
       s.setFrame(peopleFrame(Math.min(this.civSlots - 1, ps.civ), ps.id, body, f));
@@ -819,7 +855,7 @@ const ICON_OF: Record<number, string> = {
   [Act.Eat]: 'food', [Act.Drink]: 'water', [Act.Sleep]: 'zzz', [Act.Forage]: 'berries', [Act.Chop]: 'axe', [Act.Build]: 'hammer', [Act.Farm]: 'wheat',
   [Act.Socialize]: 'chat', [Act.SeekPartner]: 'heart', [Act.Family]: 'heart', [Act.CareChild]: 'heart', [Act.Pray]: 'pray', [Act.Explore]: 'compass',
   [Act.Fight]: 'swords', [Act.Raid]: 'swords', [Act.Flee]: 'alert', [Act.Hunt]: 'bow', [Act.Quarry]: 'pick', [Act.Deposit]: 'box', [Act.Play]: 'play',
-  [Act.Study]: 'book', [Act.Craft]: 'gear', [Act.Heal]: 'heal', [Act.Trade]: 'coin',
+  [Act.Study]: 'book', [Act.Craft]: 'gear', [Act.Heal]: 'heal', [Act.Trade]: 'coin', [Act.Patrol]: 'shield', [Act.Train]: 'swords',
 };
 function iconFor(act: number, sick: number): number {
   if (sick && act !== Act.Sleep) return ICONS.indexOf('sick');

@@ -288,6 +288,114 @@
    },
    "happy": 0.1,
    "sprite": "spaceport"
+  },
+  {
+   "key": "palisade",
+   "name": "Palisade",
+   "cost": {
+    "wood": 40
+   },
+   "work": 30,
+   "tech": "carpentry",
+   "civic": true,
+   "military": true,
+   "minPop": 20,
+   "effects": {
+    "defense": 1.25
+   },
+   "burn": 0.6,
+   "sprite": "palisade",
+   "desc": "A ring of sharpened stakes. Defenders fight better at home and fewer houses burn."
+  },
+  {
+   "key": "walls",
+   "name": "Stone walls",
+   "cost": {
+    "wood": 10,
+    "stone": 90
+   },
+   "work": 70,
+   "tech": "masonry",
+   "civic": true,
+   "military": true,
+   "minPop": 35,
+   "effects": {
+    "defense": 1.5
+   },
+   "burn": 0.3,
+   "sprite": "walls",
+   "desc": "Stone walls with a gatehouse. Raiders struggle to get in."
+  },
+  {
+   "key": "watchtower",
+   "name": "Watchtower",
+   "cost": {
+    "wood": 25
+   },
+   "work": 20,
+   "tech": "carpentry",
+   "civic": true,
+   "military": true,
+   "minPop": 25,
+   "effects": {},
+   "warning": true,
+   "sprite": "watchtower",
+   "desc": "Lookouts spot raiders on the way, so soldiers are ready and villagers flee in time."
+  },
+  {
+   "key": "barracks",
+   "name": "Barracks",
+   "cost": {
+    "wood": 45,
+    "stone": 15
+   },
+   "work": 40,
+   "tech": "bronze",
+   "civic": true,
+   "military": true,
+   "minPop": 35,
+   "effects": {
+    "train": 2
+   },
+   "sprite": "barracks",
+   "desc": "Soldiers drill here and get better twice as fast."
+  },
+  {
+   "key": "armory",
+   "name": "Armory",
+   "cost": {
+    "wood": 30,
+    "stone": 30
+   },
+   "work": 40,
+   "tech": "ironworking",
+   "civic": true,
+   "military": true,
+   "minPop": 45,
+   "effects": {
+    "weapons": 1.15
+   },
+   "sprite": "armory",
+   "desc": "Forges and racks of weapons: soldiers hit harder."
+  },
+  {
+   "key": "fort",
+   "name": "Fort",
+   "cost": {
+    "wood": 30,
+    "stone": 120
+   },
+   "work": 90,
+   "tech": "precision_tools",
+   "civic": true,
+   "military": true,
+   "minPop": 70,
+   "effects": {
+    "defense": 1.3,
+    "train": 1.25
+   },
+   "sprite": "fort",
+   "desc": "A strongpoint with cannons and a garrison: the town is far harder to take."
   }
  ]
 }

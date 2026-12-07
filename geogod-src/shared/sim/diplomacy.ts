@@ -34,10 +34,12 @@ export function weaponMul(sim: Sim, civ: number) {
 export function combatPower(sim: Sim, p: Person) {
   const t = (k: string) => p.p[TI[k]] / 100;
   return (0.4 * t('strength') + 0.2 * t('agility') + 0.15 * t('endurance') + 0.15 * t('bodySize') + 0.1 * t('dexterity'))
-    * (0.6 + 0.8 * t('courage')) * Math.max(0.2, p.health / p.maxHealth) * weaponMul(sim, p.civ) * (sim.isAdult(p) ? 1 : 0.3);
+    * (0.6 + 0.8 * t('courage')) * Math.max(0.2, p.health / p.maxHealth) * weaponMul(sim, p.civ) * (sim.isAdult(p) ? 1 : 0.3)
+    * (1 + 0.6 * (p.combat ?? 0)) * (sim.settlements[p.settlement] ? (sim.sEff(p.settlement).weapons ?? 1) : 1);
 }
 export function strength(sim: Sim, civ: number) {
-  let s = 0; for (const p of sim.people) if (p.civ === civ && sim.isAdult(p)) s += combatPower(sim, p); return s;
+  // trained, ready soldiers count for more: a standing army deters attackers
+  let s = 0; for (const p of sim.people) if (p.civ === civ && sim.isAdult(p)) s += combatPower(sim, p) * (p.job === Job.Soldier ? 1.8 : 1); return s;
 }
 
 const INCIDENTS = [

@@ -20,7 +20,7 @@ export const DIFFICULTY: Record<string, any> = (scenarioCfg as any).difficulty;
 import { NM, MUTS, emptyMutAlleles, expressedMask, inheritMuts, applyMutTraits, mutEffect } from '../genetics/mutations';
 import { computeDrinkField, computeLandmass } from '../world/world';
 import { animalsTick, animalsDaily, spawnInitialAnimals, findGame, huntAttempt, ANIMALS, Animal } from './animals';
-import { diplomacyMonthly, enemiesOf, atWar, combatPower, conquer, getRel } from './diplomacy';
+import { diplomacyMonthly, enemiesOf, atWar, combatPower, conquer, getRel, strength } from './diplomacy';
 import { makeName, makePlaceName } from './names';
 import {
   Act, Job, Person, DeadRecord, Building, Settlement, Civ, SimEvent, YearStat, Ledger, CivSetup, TraitStat, NSKILL, LifeEvent, Relation,
@@ -843,7 +843,12 @@ export class Sim {
       const site = this.findSite(st, 'hut');
       if (site >= 0) { this.placeBuilding(type, site, st.civ, st.id); this.logEvent(st.civ, 'build_' + type, `${civ.name} starts building a ${BUILDINGS[type].name.toLowerCase()} in ${st.name}.`, false); }
     };
-    for (const def of Object.values(BUILDINGS)) if (def.civic) want(def.key, members.length >= (def.minPop ?? 0) && (def.key !== 'well' || this.world.drinkDist[st.center] >= 2 || members.length >= 30));
+    const armed = this.militaryShare(st, members) > 0 || enemiesOf(this, st.civ).length > 0;
+    for (const def of Object.values(BUILDINGS) as any[]) if (def.civic) {
+      if (def.military && (!armed || st.store.wood < (def.cost.wood ?? 0) + 30 || st.store.stone < (def.cost.stone ?? 0) || st.buildings.some(id => !this.buildings[id].complete))) continue; // defenses only from spare materials
+      if (def.key === 'palisade' && (this.knows(civ, 'masonry') || has('walls'))) continue;
+      want(def.key, members.length >= (def.minPop ?? 0) && (def.key !== 'well' || this.world.drinkDist[st.center] >= 2 || members.length >= 30));
+    }
     // upgrade homes when materials allow (visible progress): follow each building's upgradeOf chain
     if (!huts.some(b => b.upgrade)) {
       for (const to of Object.values(BUILDINGS).filter((d: any) => d.upgradeOf)) {
@@ -1054,7 +1059,9 @@ export class Sim {
   duel(a: Person, b: Person) {
     const r = this.rng.behavior;
     // defenders fighting at home get an edge
-    const home = (q: Person) => this.dist(this.tileOf(q), this.settlements[q.settlement].center) < 6 ? 1.3 : 1;
+    // defenders fighting at home get an edge, much more behind palisades, walls and forts
+    const home = (q: Person) => this.dist(this.tileOf(q), this.settlements[q.settlement].center) < 8 ? 1.3 * (this.sEff(q.settlement).defense ?? 1) : 1;
+    for (const q of [a, b]) q.combat = Math.min(1, (q.combat ?? 0) + 0.02);
     const pa = combatPower(this, a) * home(a) * (0.6 + r.next() * 0.8), pb = combatPower(this, b) * home(b) * (0.6 + r.next() * 0.8);
     const [win, lose] = pa >= pb ? [a, b] : [b, a];
     this.hurt(lose, r.range(8, 30), 'battle'); this.hurt(win, r.range(0, 8), 'battle');
@@ -1069,7 +1076,7 @@ export class Sim {
   raidArrive(p: Person) {
     const st = this.settlements[p.target];
     if (!st || !atWar(this, p.civ, st.civ)) { p.actTicks = 0; return; }
-    st.alarmUntil = this.tick + 16;
+    st.alarmUntil = Math.max(st.alarmUntil ?? 0, this.tick + 16); this.civs[st.civ].lastAttacked = this.tick;
     const fr = this.civs[p.civ].forcedRaid;
     if (fr && fr.target === st.id && !fr.announced) { fr.announced = true; this.logEvent(p.civ, 'battle', `Warriors of ${this.civs[p.civ].name} storm ${st.name}!`, true, p.id); }
     const foe = this.nearestEnemy(p, 2.5);
@@ -1082,7 +1089,8 @@ export class Sim {
     const take = Math.min(st.store.food, cap - p.invFood);
     st.store.food -= take; p.invFood += take;
     p.raidCd = this.tick + 25 * this.cfg.ticksPerDay;
-    if (this.rng.behavior.chance(0.12 * this.tr(p, tAggr))) {
+    const burn = st.buildings.reduce((m, id) => { const b = this.buildings[id]; return b.complete && (BUILDINGS[b.type] as any).burn ? Math.min(m, (BUILDINGS[b.type] as any).burn) : m; }, 1);
+    if (this.rng.behavior.chance(0.12 * this.tr(p, tAggr) * burn)) {
       const homes = st.buildings.filter(id => isHome(this.buildings[id]) && this.buildings[id].complete);
       if (homes.length) this.ignite(this.buildings[homes[this.rng.behavior.int(homes.length)]].tile, true);
     }
@@ -1224,7 +1232,7 @@ export class Sim {
   }
 
   /** Where specialists work, by job: the first building type found in the settlement wins. */
-  static WORKPLACE: Record<number, string[]> = { [Job.Scholar]: ['library', 'school'], [Job.Crafter]: ['factory', 'windmill'], [Job.Healer]: ['hospital'], [Job.Merchant]: ['market'] };
+  static WORKPLACE: Record<number, string[]> = { [Job.Soldier]: ['fort', 'barracks'], [Job.Scholar]: ['library', 'school'], [Job.Crafter]: ['factory', 'windmill'], [Job.Healer]: ['hospital'], [Job.Merchant]: ['market'] };
   workplace(st: Settlement, job: Job, from: number): number {
     const types = Sim.WORKPLACE[job]; if (!types) return -1;
     let best = -1, bd = Infinity;
@@ -1275,6 +1283,12 @@ export class Sim {
       const k = Math.round(n * this.cfg.diplomacy.warriorShare * (0.6 + aggr));
       const ranked = [...pool].sort((a, b) => combatPower(this, b) - combatPower(this, a) || a.id - b.id);
       for (const p of ranked.slice(0, k)) { p.job = Job.Warrior; pool.delete(p); }
+    }
+    // the standing army: a few full-time soldiers, picked for fighting ability
+    const soldiers = Math.round(n * this.militaryShare(st, members));
+    if (soldiers > 0) {
+      const ranked = [...pool].sort((a, b) => combatPower(this, b) * (1 + (b.combat ?? 0)) - combatPower(this, a) * (1 + (a.combat ?? 0)) || a.id - b.id);
+      for (const p of ranked.slice(0, soldiers)) { p.job = Job.Soldier; pool.delete(p); }
     }
     take(Job.Builder, builders); take(Job.Woodcutter, wood); take(Job.Farmer, farmers); take(Job.Gatherer, food - farmers);
     for (const [j, share] of spec) take(j, Math.max(1, Math.round(n * share)));
@@ -1362,16 +1376,18 @@ export class Sim {
       const shortage = foodDays < 5 ? 0.5 : foodDays < 15 ? 0.25 : 0;
       const nightPen = night ? 0.6 - this.tr(p, tNight) * 0.4 : 0;
       let job = p.job;
-      if (job === Job.Warrior) {
+      if (job === Job.Warrior || job === Job.Soldier) {
         if ((p.raidCd ?? 0) < this.tick && p.health > p.maxHealth * 0.6 && this.raidTarget(p) >= 0) options.push([Act.Raid, 0.75 + 0.4 * this.tr(p, tAggr) - nightPen * 0.5]);
-        job = Job.Gatherer;
       }
+      if (job === Job.Warrior) job = Job.Gatherer;
       if (job === Job.Farmer && !this.farmWork(p, st, true)) job = Job.Gatherer;
       if (job === Job.Builder && !this.buildWork(st)) job = Job.Woodcutter;
       if (job === Job.Woodcutter && st.store.wood > 60) job = Job.Gatherer;
       if (job === Job.Healer && !this.patient(p, st)) job = this.workplace(st, Job.Scholar, this.tileOf(p)) >= 0 ? Job.Scholar : Job.Gatherer;
       if ((job === Job.Scholar || job === Job.Crafter || job === Job.Merchant) && this.workplace(st, job, this.tileOf(p)) < 0) job = Job.Gatherer;
-      const workAct = job === Job.Farmer ? Act.Farm : job === Job.Builder ? Act.Build : job === Job.Woodcutter ? Act.Chop
+      // soldiers drill at the barracks or fort if there is one, otherwise walk the borders
+      if (job === Job.Soldier) { const drill = this.workplace(st, Job.Soldier, this.tileOf(p)); job = drill >= 0 && this.rng.behavior.chance(0.5) ? Job.Soldier : (-1 as any); }
+      const workAct = job === (-1 as any) ? Act.Patrol : job === Job.Soldier ? Act.Train : job === Job.Farmer ? Act.Farm : job === Job.Builder ? Act.Build : job === Job.Woodcutter ? Act.Chop
         : job === Job.Scholar ? Act.Study : job === Job.Crafter ? Act.Craft : job === Job.Healer ? Act.Heal : job === Job.Merchant ? Act.Trade : Act.Forage;
       // a full granary means less urgency to gather (industrious people keep at it anyway)
       const glut = workAct === Act.Forage ? (foodDays > 240 ? 0.2 : foodDays > 140 ? 0.5 : 1) : 1;
@@ -1399,7 +1415,7 @@ export class Sim {
     }
     // raiders nearby: the brave defend, the rest run
     if ((st.alarmUntil ?? 0) > this.tick) {
-      if (adult && p.health > p.maxHealth * 0.4 && this.nearestEnemy(p, 10)) options.push([Act.Fight, 0.5 + 1.2 * this.tr(p, tCour) + 0.4 * this.tr(p, tAggr)]);
+      if (adult && p.health > p.maxHealth * 0.4 && this.nearestEnemy(p, p.job === Job.Soldier ? 16 : 10)) options.push([Act.Fight, 0.5 + 1.2 * this.tr(p, tCour) + 0.4 * this.tr(p, tAggr) + (p.job === Job.Soldier ? 1.5 : 0)]);
       options.push([Act.Flee, 0.4 + (1 - this.tr(p, tCour)) * 1.0 + (adult ? 0 : 0.6)]);
     }
     options.push([Act.Rest, 0.12 + (1 - this.tr(p, tInd)) * 0.15]);
@@ -1467,6 +1483,12 @@ export class Sim {
         if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
         p.stand = this.randomNear(t, 1); p.actTicks = 8; break;
       }
+      case Act.Patrol: p.stand = this.patrolSpot(p, st); p.actTicks = 6; break;
+      case Act.Train: {
+        const t = this.workplace(st, Job.Soldier, this.tileOf(p));
+        if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
+        p.stand = this.randomNear(t, 1); p.actTicks = 8; break;
+      }
       case Act.Heal: {
         const q = this.patient(p, st);
         if (!q) { p.act = Act.Rest; p.actTicks = 1; break; }
@@ -1497,7 +1519,11 @@ export class Sim {
       case Act.Raid: {
         const t = this.raidTarget(p);
         if (t < 0) { p.act = Act.Rest; p.actTicks = 1; break; }
-        p.target = t; p.stand = this.randomNear(this.settlements[t].center, 2); p.actTicks = 30; break;
+        p.target = t; p.stand = this.randomNear(this.settlements[t].center, 2); p.actTicks = 30;
+        // lookouts in a watchtower see raiders coming
+        const tgt = this.settlements[t];
+        if (tgt.buildings.some(id => this.buildings[id].type === 'watchtower' && this.buildings[id].complete)) tgt.alarmUntil = Math.max(tgt.alarmUntil ?? 0, this.tick + 24);
+        break;
       }
       case Act.Fight: {
         const e = this.nearestEnemy(p, 10);
@@ -1512,6 +1538,39 @@ export class Sim {
       }
       case Act.Pray: case Act.Rest: default: p.actTicks = 1; break;
     }
+  }
+
+  /** Share of a settlement's adults kept as full-time soldiers in peacetime: none for small or peaceful
+   *  peoples, more for aggressive ones, and more after being raided or with a strong, unfriendly neighbour. */
+  militaryShare(st: Settlement, members: Person[]): number {
+    if (members.length < 20) return 0;
+    const adults = members.filter(p => this.isAdult(p)); if (!adults.length) return 0;
+    const aggr = adults.reduce((a, p) => a + this.tr(p, tAggr), 0) / adults.length;
+    const civ = this.civs[st.civ];
+    let share = Math.max(0, aggr - 0.38) * 0.15;
+    const year = this.cfg.daysPerYear * this.cfg.ticksPerDay;
+    if (civ.lastAttacked !== undefined && this.tick - civ.lastAttacked < 3 * year) share += 0.05;
+    if (enemiesOf(this, st.civ).length) share += 0.04;
+    const mine = strength(this, st.civ);
+    for (const r of Object.values(this.relations) as any[]) {
+      if (!r.contact || r.state === 'ally' || (r.a !== st.civ && r.b !== st.civ)) continue;
+      const other = r.a === st.civ ? r.b : r.a;
+      if (this.civs[other]?.alive && strength(this, other) > mine * 1.3) { share += 0.03; break; }
+    }
+    return Math.min(0.15, share);
+  }
+  /** A spot on the edge of this settlement's land for a soldier to walk to. */
+  patrolSpot(p: Person, st: Settlement): number {
+    const w = this.world, cx = this.tx(st.center), cy = this.ty(st.center), r = this.rng.behavior;
+    const ang = r.next() * Math.PI * 2; let last = st.center;
+    for (let d = 2; d < 22; d++) {
+      const x = Math.round(cx + Math.cos(ang) * d), y = Math.round(cy + Math.sin(ang) * d);
+      if (x < 1 || y < 1 || x >= w.w - 1 || y >= w.h - 1) break;
+      const i = y * w.w + x;
+      if (w.owner[i] !== st.civ || !isWalkable(w, i)) break;
+      last = i;
+    }
+    return last;
   }
 
   /** Someone in this settlement who needs a healer: the sickest or most hurt within reach. */
@@ -1970,6 +2029,8 @@ export class Sim {
         c.knowledge += 0.004 * (0.5 + 0.8 * this.tr(p, tInt) + 0.4 * this.tr(p, tLearn) + 0.3 * this.tr(p, tCre)) * this.sEff(p.settlement).knowledge * this.workMul(p);
         break;
       }
+      case Act.Train: p.combat = Math.min(1, (p.combat ?? 0) + 0.004 * (this.sEff(p.settlement).train ?? 1) * (0.6 + 0.8 * this.tr(p, tLearn))); break;
+      case Act.Patrol: p.combat = Math.min(1, (p.combat ?? 0) + 0.0008); p.actTicks = 0; break;
       case Act.Craft: st.craftBoost = Math.min(1.2, (st.craftBoost ?? 0) + 0.035 * (0.5 + 0.8 * this.tr(p, tDex) + 0.3 * this.tr(p, tCre)) * this.workMul(p)); break;
       case Act.Heal: {
         const q = this.byId.get(p.target);
