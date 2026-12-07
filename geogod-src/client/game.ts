@@ -90,7 +90,7 @@ export interface Bridge {
   watch: { on: boolean; tickMs: number };
 }
 
-interface PSprite { trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+interface PSprite { boat?: Phaser.GameObjects.Sprite; trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
 
 export class WorldScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -532,7 +532,7 @@ export class WorldScene extends Phaser.Scene {
       }
       ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
     }
-    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); this.sprites.delete(id); }
+    for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); ps.boat?.destroy(); this.sprites.delete(id); }
     const tr: Float32Array | null = f.trails;
     if (tr) {
       const now = performance.now();
@@ -590,7 +590,7 @@ export class WorldScene extends Phaser.Scene {
       const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
       const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
       s.setVisible(vis);
-      if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); continue; }
+      if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); ps.boat?.setVisible(false); continue; }
       let dx = tx - s.x, dy = ty - s.y, moving: boolean;
       if (ps.trail && ps.trailLen! > 0.05) {
         // walk the real route at an even pace
@@ -611,8 +611,19 @@ export class WorldScene extends Phaser.Scene {
       }
       const act = ps.flags & 31, child = (ps.flags >> 6) & 1, carrying = (ps.flags >> 7) & 1, sick = (ps.flags >> 8) & 1, infant = (ps.flags >> 9) & 1, elder = (ps.flags >> 10) & 1, male = (ps.flags >> 5) & 1;
       const body = child ? BODY.child : elder ? BODY.elder : male ? BODY.male : BODY.female;
+      const sailing = (ps.flags >> 11) & 1;
       let f: number;
-      if (act === Act.Sleep && !moving) f = PF.sleep;
+      if (sailing) {
+        // at sea: standing in a boat of their people's best kind, bobbing on the waves
+        const t = this.civTechs[ps.civ] ?? [];
+        const base = t.includes('steam_power') ? TX.SHIP : t.includes('navigation') ? TX.SAIL : TX.RAFT;
+        if (!ps.boat) ps.boat = this.add.sprite(0, 0, 'ovsheet', base).setOrigin(0.5, 0.75);
+        const bob = (Math.floor(performance.now() / 500) + ps.id) & 1;
+        ps.boat.setFrame(base + bob).setVisible(true).setPosition(s.x, s.y + 2).setDepth(s.depth - 0.5);
+        if (dx < -0.3) ps.boat.setFlipX(true); else if (dx > 0.3) ps.boat.setFlipX(false);
+      } else if (ps.boat?.visible) ps.boat.setVisible(false);
+      if (sailing) f = PF.idleA;
+      else if (act === Act.Sleep && !moving) f = PF.sleep;
       else if (moving) f = carrying ? PF.carry + walk2 : PF.walk + walk4;
       else if (act === Act.Build || act === Act.Chop || act === Act.Farm || act === Act.Forage || act === Act.Quarry || act === Act.Fight || act === Act.Raid || act === Act.Craft) f = PF.work + walk2;
       else if (sick) f = PF.sick;

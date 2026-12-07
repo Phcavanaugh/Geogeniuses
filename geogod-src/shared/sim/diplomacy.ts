@@ -180,10 +180,11 @@ export function sendWarParty(sim: Sim, X: Civ, Y: Civ): string {
   const homes = sim.settlements.filter(s => s.civ === X.id && s.members.length);
   let best: [Settlement, Settlement] | null = null, bd = Infinity;
   for (const h of homes) for (const t of sim.settlements) {
-    if (t.civ !== Y.id || !t.members.length || sim.world.landmass[t.center] !== sim.world.landmass[h.center]) continue;
+    if (t.civ !== Y.id || !t.members.length) continue;
+    if (sim.world.landmass[t.center] !== sim.world.landmass[h.center] && !sim.canSail(X.id, h.center, t.center)) continue;
     const dd = sim.dist(h.center, t.center); if (dd < bd) { bd = dd; best = [h, t]; }
   }
-  if (!best) return `${X.name} declare war on ${Y.name}, but the sea keeps their armies apart.`;
+  if (!best) return `${X.name} declare war on ${Y.name}, but the sea keeps their armies apart: they need boats that can reach.`;
   const [from, target] = best;
   X.forcedRaid = { target: target.id, until: sim.tick + 40 * sim.cfg.ticksPerDay };
   const fighters = from.members.map(id => sim.byId.get(id)!).filter(p => p && p.health > p.maxHealth * 0.4 && sim.isAdult(p))

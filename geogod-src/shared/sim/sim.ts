@@ -961,9 +961,13 @@ export class Sim {
     const crowded = members.length > mc.crowdedPop + (loyalty - 0.5) * 2 * mc.crowdedPopLoyaltySpan;
     const fed = members.reduce((a, p) => a + p.fed, 0) / Math.max(1, members.length);
     const hungry = fed < mc.famineFed && adults.length >= mc.minGroup * 2;
-    if (!crowded && !hungry) return;
+    // curious, ambitious peoples who know of empty land across the sea sometimes set out to settle it
+    const civ = this.civs[st.civ], w = this.world, homeLm = w.landmass[st.center];
+    const overseas = (civ.discovered ?? []).filter(l => l !== homeLm && !this.settlements.some(o => o.members.length && w.landmass[o.center] === l));
+    const curious = adults.reduce((a, p) => a + this.tr(p, tCur) + this.tr(p, tAmb), 0) / Math.max(1, 2 * adults.length);
+    const colony = !crowded && !hungry && overseas.length > 0 && this.boatLevel(st.civ) > 0 && adults.length >= mc.minGroup * 3 && r.chance(0.15 + 0.5 * curious);
+    if (!crowded && !hungry && !colony) return;
     // find a site
-    const w = this.world;
     let best = -1, bs = 0;
     for (let k = 0; k < 300; k++) {
       const ang = r.next() * Math.PI * 2, d = mc.minDistance + r.next() * (mc.maxDistance - mc.minDistance);
@@ -976,7 +980,21 @@ export class Sim {
       const sc = this.siteScore(i);
       if (sc > bs) { bs = sc; best = i; }
     }
+    // land across the water this people has found: settle it if a boat can get there
+    if (this.boatLevel(st.civ) > 0) for (const lm of (civ.discovered ?? [])) {
+      if (lm === homeLm) continue;
+      const coast = this.coastOf(lm); if (coast.length < 6) continue;
+      for (let k = 0; k < 40; k++) {
+        const i = this.randomNear(coast[r.int(coast.length)], 4), t = w.terrain[i];
+        if (w.landmass[i] !== lm || !isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || t === T.Beach) continue;
+        if (w.drinkDist[i] > 3 || w.owner[i] >= 0 || w.building[i] >= 0) continue;
+        if (this.settlements.some(o => o.members.length > 0 && this.dist(o.center, i) < mc.spacing)) continue;
+        const sc = this.siteScore(i) * (colony ? 1.5 : 0.9);
+        if (sc > bs && this.canSail(st.civ, st.center, i)) { bs = sc; best = i; }
+      }
+    }
     if (best < 0) return;
+    const bySea = w.landmass[best] !== homeLm;
     // pick the restless: low loyalty, high ambition and curiosity; families move together
     const ranked = [...adults].sort((a, b) => (this.wander(b) - this.wander(a)) || a.id - b.id);
     const want = Math.min(mc.maxGroup, Math.max(mc.minGroup, Math.round(members.length * (hungry ? 0.35 : 0.3))));
@@ -1001,7 +1019,7 @@ export class Sim {
     ns.members = [...group].map(p => p.id);
     this.assignJobs(ns, [...group]);
     this.updateOwnership(ns);
-    this.logEvent(st.civ, 'migration', `${group.size} people leave ${st.name}${hungry ? ' in search of food' : ' to escape the crowds'} and found ${ns.name}.`, true);
+    this.logEvent(st.civ, 'migration', bySea ? `${group.size} settlers sail from ${st.name} across the sea and found ${ns.name}.` : `${group.size} people leave ${st.name}${hungry ? ' in search of food' : ' to escape the crowds'} and found ${ns.name}.`, true);
   }
   wander(p: Person) { return (1 - this.tr(p, tLoy)) + 0.5 * this.tr(p, tAmb) + 0.3 * this.tr(p, tCur) + 0.2 * this.tr(p, tRisk); }
 
@@ -1013,11 +1031,12 @@ export class Sim {
     const fr = this.civs[p.civ].forcedRaid;
     if (fr && fr.until > this.tick) {
       const t = this.settlements[fr.target];
-      if (t && t.members.length && enemies.includes(t.civ) && this.world.landmass[t.center] === this.world.landmass[this.tileOf(p)]) return t.id;
+      if (t && t.members.length && enemies.includes(t.civ) && (this.world.landmass[t.center] === this.world.landmass[this.tileOf(p)] || this.canSail(p.civ, this.tileOf(p), t.center))) return t.id;
     }
     let best = -1, bd = this.cfg.diplomacy.raidRange;
     for (const s of this.settlements) {
-      if (!enemies.includes(s.civ) || !s.members.length || this.world.landmass[s.center] !== this.world.landmass[home.center]) continue;
+      if (!enemies.includes(s.civ) || !s.members.length) continue;
+      if (this.world.landmass[s.center] !== this.world.landmass[home.center] && !this.canSail(p.civ, home.center, s.center)) continue;
       const d = this.dist(s.center, home.center);
       if (d < bd) { bd = d; best = s.id; }
     }
@@ -1196,6 +1215,7 @@ export class Sim {
 
   /** After terrain edits: rebuild landmasses, water access, shorelines. */
   refreshTerrain() {
+    this.coastCache.clear(); this.seaReach.clear();
     const wells = this.buildings.filter(b => b.type === 'well' && b.complete && !(b as any).destroyed).map(b => b.tile);
     computeLandmass(this.world); computeDrinkField(this.world, wells);
     this.initIndexes(); this.rebuildChunks();
@@ -1294,6 +1314,8 @@ export class Sim {
     if (!sleeping) p.energy = Math.max(0, p.energy - n.energyPerAwakeTick * (0.6 + 0.8 * this.tr(p, tSleep)) * (1.3 - 0.6 * this.tr(p, tEnd))
       * (p.act === Act.Forage || p.act === Act.Chop || p.act === Act.Quarry || p.act === Act.Build || p.act === Act.Farm ? 1 + 0.2 * this.tr(p, tInd) : 0.7));
 
+    // at sea nothing interrupts the crossing
+    if (p.voyage?.phase === 1) { this.perform(p); return; }
     // emergencies interrupt anything (a starving farmer stops farming)
     if (p.act !== Act.Eat && p.act !== Act.Drink) {
       const far = this.world.drinkDist[this.tileOf(p)] / 25;
@@ -1462,7 +1484,15 @@ export class Sim {
         const f = this.byId.get(fid);
         p.target = f && f !== p ? f.id : -1; p.stand = f ? this.tileOf(f) : this.randomNear(st.center, 5); p.actTicks = 3; break;
       }
-      case Act.Explore: p.stand = this.randomNear(this.tileOf(p), 18 + Math.round(this.tr(p, tCur) * 14)); p.actTicks = 6; break;
+      case Act.Explore: {
+        // the curious, once their people can build boats, may sail off to see what lies across the water
+        const lvl = this.boatLevel(p.civ);
+        if (lvl && this.isAdult(p) && this.rng.behavior.chance(0.08 + 0.35 * this.tr(p, tCur) * this.tr(p, tCur) + 0.1 * this.tr(p, tRisk))) {
+          const t = this.voyageTarget(p);
+          if (t >= 0) { p.stand = this.randomNear(t, 3); p.actTicks = 60; break; }
+        }
+        p.stand = this.randomNear(this.tileOf(p), 18 + Math.round(this.tr(p, tCur) * 14)); p.actTicks = 6; break;
+      }
       case Act.Play: p.stand = this.randomNear(p.home >= 0 ? this.buildings[p.home].tile : st.center, 4); p.actTicks = 2; break;
       case Act.Raid: {
         const t = this.raidTarget(p);
@@ -1626,13 +1656,31 @@ export class Sim {
     if (p.pathFor !== p.stand) {
       const here = this.tileOf(p);
       p.pathFor = p.stand;
-      if (here === p.stand || lineClear(w, here, p.stand)) p.path = [];
-      else {
-        const found = findPath(w, here, p.stand);
-        if (!found) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; } // unreachable
-        p.path = found;
+      if (p.voyage?.phase === 1) p.voyage.to = p.stand; // mid-sea: keep sailing, then head for the new goal
+      else if (w.landmass[here] < 0 && w.terrain[here] !== T.River && TERRAIN[w.terrain[here]].water) {
+        // somehow standing in the water: wade to the nearest shore and think again
+        let best = -1, bd = Infinity;
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const i = here + dy * w.w + dx; if (i >= 0 && i < w.landmass.length && w.landmass[i] >= 0 && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; } }
+        if (best >= 0) { p.x = this.tx(best) + 0.5; p.y = this.ty(best) + 0.5; }
+        p.pathFor = -1; p.voyage = undefined; return false;
+      } else {
+        p.voyage = undefined;
+        if (here === p.stand || lineClear(w, here, p.stand)) p.path = [];
+        else {
+          const found = findPath(w, here, p.stand);
+          if (found) p.path = found;
+          else {
+            // across the water? take a boat if this people can build one that reaches
+            const v = this.planVoyage(p.civ, here, p.stand);
+            if (!v) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; } // unreachable
+            p.voyage = { launch: v.launch, land: v.land, phase: 0, to: p.stand };
+            p.path = here === v.launch ? [] : (findPath(w, here, v.launch) ?? []);
+            p.actTicks = Math.max(p.actTicks, 40);
+          }
+        }
       }
     }
+    if (p.voyage) return this.moveVoyage(p);
     const child = !this.canWork(p);
     let budget = this.eff(p.civ).move * this.cfg.move.baseTilesPerTick * (0.6 + 0.8 * this.tr(p, tSpd)) * (0.9 + 0.2 * this.tr(p, tMet)) * (child ? 0.7 : 1) * (p.energy < 0.1 ? 0.6 : 1);
     for (let guard = 0; guard < 64 && budget > 0; guard++) {
@@ -1655,10 +1703,138 @@ export class Sim {
     return false;
   }
 
+  // ---------- seafaring ----------
+  /** 0 none, 1 rafts (fishing), 2 sailboats (navigation), 3 steamships (steam power). */
+  boatLevel(civ: number): number { const t = this.civs[civ].techs; return t.includes('steam_power') ? 3 : t.includes('navigation') ? 2 : t.includes('fishing') ? 1 : 0; }
+  static BOAT_RANGE = [0, 13, 48, 400];
+  static BOAT_SPEED = [0, 1.0, 1.6, 2.6];
+  coastCache = new Map<number, number[]>();
+  /** Land tiles of a landmass that touch water (where boats can be launched or beached). */
+  coastOf(lm: number): number[] {
+    let c = this.coastCache.get(lm); if (c) return c;
+    const w = this.world, W = w.w; c = [];
+    for (let i = 0; i < w.landmass.length; i++) if (w.landmass[i] === lm) {
+      for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < w.landmass.length && TERRAIN[w.terrain[n]].water && w.terrain[n] !== T.River) { c.push(i); break; }
+    }
+    this.coastCache.set(lm, c); return c;
+  }
+  /** Is the straight line between two coast tiles open water all the way (no other land in between)? */
+  seaLine(a: number, b: number): boolean {
+    const w = this.world, ax = this.tx(a) + 0.5, ay = this.ty(a) + 0.5, bx = this.tx(b) + 0.5, by = this.ty(b) + 0.5;
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
+    for (let k = 1; k < steps; k++) {
+      const i = Math.floor(ay + (by - ay) * k / steps) * w.w + Math.floor(ax + (bx - ax) * k / steps);
+      if (i === a || i === b) continue;
+      if (!TERRAIN[w.terrain[i]].water) return false;
+    }
+    return true;
+  }
+  seaReach = new Map<string, boolean>();
+  /** Can this people's boats get from one landmass to another at all? (cached; cheap enough for every decision) */
+  canSail(civ: number, from: number, to: number): boolean {
+    const w = this.world, la = w.landmass[from], lb = w.landmass[to], lvl = this.boatLevel(civ);
+    if (la < 0 || lb < 0 || la === lb || !lvl) return false;
+    const k = lvl + ':' + la + ':' + lb; let v = this.seaReach.get(k);
+    if (v === undefined) {
+      // any crossing at all between the two coastlines (never depends on who asked first)
+      const range = Sim.BOAT_RANGE[lvl];
+      let A = this.coastOf(la), B = this.coastOf(lb);
+      if (A.length > B.length) [A, B] = [B, A];
+      v = false;
+      const step = Math.max(1, Math.floor(A.length / 300)), stepB = Math.max(1, Math.floor(B.length / 600));
+      for (let i = 0; i < A.length && !v; i += step) for (let j = 0; j < B.length; j += stepB) {
+        if (this.dist(A[i], B[j]) <= range && this.seaLine(A[i], B[j])) { v = true; break; }
+      }
+      this.seaReach.set(k, v);
+    }
+    return v;
+  }
+  /** The best launch and landing points for crossing from one landmass to another, within boat range. */
+  planVoyage(civ: number, from: number, to: number): { launch: number; land: number } | null {
+    const w = this.world, la = w.landmass[from], lb = w.landmass[to];
+    if (la < 0 || lb < 0 || la === lb) return null;
+    const range = Sim.BOAT_RANGE[this.boatLevel(civ)]; if (!range) return null;
+    const A = [...this.coastOf(la)].sort((x, y) => this.dist(x, to) - this.dist(y, to) || x - y).slice(0, 24);
+    const Bc = this.coastOf(lb);
+    let best: { launch: number; land: number } | null = null, bs = Infinity;
+    for (const a of A) {
+      const B = [...Bc].sort((x, y) => this.dist(x, a) - this.dist(y, a) || x - y).slice(0, 8);
+      for (const b of B) {
+        const sea = this.dist(a, b); if (sea > range) continue;
+        const sc = this.dist(from, a) + sea * 1.5 + this.dist(b, to); if (sc >= bs) continue;
+        if (!this.seaLine(a, b)) continue;
+        bs = sc; best = { launch: a, land: b };
+      }
+    }
+    return best;
+  }
+  /** Walk to the launch point, sail straight across, then walk on. Returns true on reaching the goal. */
+  moveVoyage(p: Person): boolean {
+    const v = p.voyage!, w = this.world;
+    const lvl = Math.max(1, this.boatLevel(p.civ));
+    let budget = this.eff(p.civ).move * this.cfg.move.baseTilesPerTick * (0.6 + 0.8 * this.tr(p, tSpd));
+    for (let guard = 0; guard < 64 && budget > 0; guard++) {
+      const goal = v.phase === 1 ? v.land : p.path.length ? p.path[0] : v.phase === 0 ? v.launch : v.to;
+      const tx = this.tx(goal) + 0.5, ty = this.ty(goal) + 0.5;
+      const dx = tx - p.x, dy = ty - p.y, d = Math.sqrt(dx * dx + dy * dy);
+      const cost = v.phase === 1 ? 1 / Sim.BOAT_SPEED[lvl] : (this.road[this.tileOf(p)] ? 0.7 : Math.min(4, TERRAIN[w.terrain[this.tileOf(p)]].moveCost));
+      const reach = budget / cost;
+      if (d > reach) { p.x += dx / d * reach; p.y += dy / d * reach; if (p.trail) p.trail.push(p.x, p.y); return false; }
+      p.x = tx; p.y = ty; budget -= d * cost; if (p.trail) p.trail.push(p.x, p.y);
+      if (v.phase !== 1 && p.path.length) { p.path.shift(); continue; }
+      if (v.phase === 0) { v.phase = 1; p.path = []; continue; }
+      if (v.phase === 1) {
+        v.phase = 2; this.discover(p, w.landmass[v.land]);
+        p.path = v.land === v.to ? [] : (findPath(w, v.land, v.to) ?? []);
+        continue;
+      }
+      p.voyage = undefined; p.pathFor = p.stand; return true;
+    }
+    return false;
+  }
+  /** First footfall of a people on a landmass. */
+  discover(p: Person, lm: number) {
+    if (lm < 0) return;
+    const c = this.civs[p.civ];
+    if (!c.discovered) c.discovered = [...new Set(this.settlements.filter(s => s.civ === c.id).map(s => this.world.landmass[s.center]))];
+    if (c.discovered.includes(lm)) return;
+    c.discovered.push(lm);
+    const size = this.coastOf(lm).length;
+    if (size < 8) return; // a bare rock: noted, not celebrated
+    const owners = new Set(this.settlements.filter(s => s.members.length && this.world.landmass[s.center] === lm).map(s => s.civ));
+    owners.delete(c.id);
+    const who = owners.size ? ` It is home to ${[...owners].map(o => this.civs[o].name).join(' and ')}.` : size < 40 ? ' A small, empty island.' : ' Wide, empty land.';
+    c.knowledge += 15 + 25 * this.tr(p, tCur);
+    this.lifeEvent(p, 'discovered');
+    this.logEvent(c.id, 'discovery', `${p.name} of ${c.name} sails across the sea and discovers new land.${who}`, true, p.id);
+  }
+  /** A tile on another landmass for a curious explorer to sail to: undiscovered and near first. */
+  voyageTarget(p: Person): number {
+    const w = this.world, here = this.tileOf(p), lm = w.landmass[here], c = this.civs[p.civ];
+    const range = Sim.BOAT_RANGE[this.boatLevel(p.civ)]; if (!range || lm < 0) return -1;
+    const known = c.discovered ?? [];
+    const cands: [number, number][] = [];
+    for (const a of this.coastOf(lm)) if ((a * 7919 + this.tick) % 9 === 0) {
+      // look outward from a sample of our own coast
+      for (let k = 0; k < 12; k++) {
+        const ang = this.rng.behavior.next() * Math.PI * 2, d = 3 + this.rng.behavior.next() * range;
+        const x = Math.round(this.tx(a) + Math.cos(ang) * d), y = Math.round(this.ty(a) + Math.sin(ang) * d);
+        if (x < 1 || y < 1 || x >= w.w - 1 || y >= w.h - 1) continue;
+        const i = y * w.w + x, l2 = w.landmass[i];
+        if (l2 < 0 || l2 === lm || !isWalkable(w, i) || this.coastOf(l2).length < 8) continue;
+        cands.push([i, this.dist(here, i) - (known.includes(l2) ? 0 : 1000)]);
+      }
+      if (cands.length > 30) break;
+    }
+    if (!cands.length) return -1;
+    cands.sort((x, y) => x[1] - y[1] || x[0] - y[0]);
+    return cands[0][0];
+  }
+
   perform(p: Person) {
     const st = this.settlements[p.settlement], w = this.world, r = this.rng.behavior;
     const arrived = this.moveToward(p);
-    p.actTicks--;
+    if (!p.voyage) p.actTicks--;
     if (!arrived) return;
     switch (p.act) {
       case Act.Drink: p.hydration = 1; p.actTicks = 0; break;

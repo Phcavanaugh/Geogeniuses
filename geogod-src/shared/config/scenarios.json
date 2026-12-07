@@ -11,6 +11,7 @@
     { "key": "ice_age", "name": "Ice Age", "desc": "A frozen world with brutal winters. Cold tolerance and planning matter.", "world": { "tempOffset": -11 }, "sim": { "seasonAmp": 1.3 } },
     { "key": "endless_winter", "name": "Endless Winter", "desc": "Short summers and long winters: a tiny growing season.", "world": { "tempOffset": -5 }, "sim": { "seasonAmp": 1.7 } },
     { "key": "desert", "name": "Desert Kingdom", "desc": "Dry, hot land with scarce water and food. Drought tolerance and thrift pay off.", "world": { "tempOffset": 7, "moistureOffset": -35 }, "sim": { "rainMean": 0.7, "forageMul": 0.8 } },
+    { "key": "island_hopping", "name": "Island Hopping", "desc": "A home island and a scatter of others across the sea. Curious peoples will sail out to find them.", "world": { "seaLevelPercentile": 0.6, "isles": 14 }, "sim": { "fishMul": 1.2 } },
     { "key": "archipelago", "name": "Archipelago", "desc": "Scattered islands. Little land, lots of fish.", "world": { "seaLevelPercentile": 0.66, "islands": true }, "sim": { "fishMul": 1.5 } },
     { "key": "volcanic", "name": "Volcanic Islands", "desc": "Fertile islands under restless volcanoes that erupt every few years.", "world": { "seaLevelPercentile": 0.6, "islands": true, "volcanoShare": 0.6 }, "sim": { "fertilityMul": 1.3 }, "events": { "eruptionEveryYears": 6 } },
     { "key": "plague", "name": "Great Plague", "desc": "Recurring epidemics sweep the land. Disease resistance is everything.", "world": {}, "sim": { "illnessMul": 1.8 }, "events": { "plagueEveryYears": 12 } },
