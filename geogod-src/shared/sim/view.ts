@@ -8,7 +8,10 @@ import { TRAITS, NT } from '../genetics/genetics';
 
 /** Overlay codes (one byte per tile). */
 export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, FARM: 20 /* +stage 0..4 */, HUT_SITE: 30, HUT: 31, CAMPFIRE: 32,
-  HOUSE: 33, STONE_HOUSE: 34, GRANARY: 35, WELL: 36, SCHOOL: 37, SITE: 38, FIRE: 50, ROAD: 60 /* +mask 0..15 */ };
+  HOUSE: 33, STONE_HOUSE: 34, GRANARY: 35, WELL: 36, SCHOOL: 37, SITE: 38, FIRE: 50, ROAD: 60 /* +mask 0..15 */,
+  PASTURE: 26, MFARM: 100 /* +stage 0..4 */, ROAD_COBBLE: 140 /* +mask */, ROAD_PAVED: 160 /* +mask */, RAIL: 180 /* +mask */ };
+/** Traffic above which a road in a civilization with railways becomes a rail line. */
+const RAIL_TRAFFIC = 140;
 const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE,
   townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91 };
 export const TREE_KIND = { temperate: 0, jungle: 1, pine: 2, acacia: 3, reeds: 4 };
@@ -38,7 +41,13 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
     const b = w.building[i];
     if (b >= 0) {
       const bd = sim.buildings[b];
-      if (bd.type === 'farm') out[i] = bd.complete ? OC.FARM + (bd.stage === 2 ? 3 : bd.stage === 1 ? ((bd.growth ?? 0) > sim.cfg.farm.growDays * 0.45 ? 2 : 1) : 0) : OC.FARM;
+      if (bd.type === 'farm') {
+        const techs = sim.civs[bd.civ]?.techs ?? [];
+        const stage = bd.complete ? (bd.stage === 2 ? 3 : bd.stage === 1 ? ((bd.growth ?? 0) > sim.cfg.farm.growDays * 0.45 ? 2 : 1) : 0) : 0;
+        // domesticated animals graze some of the resting fields; machines farm neater, bigger fields
+        if (bd.complete && stage === 0 && techs.includes('domestication') && hash2(i % w.w, (i / w.w) | 0, 99) < 0.4) out[i] = OC.PASTURE;
+        else out[i] = (techs.includes('mechanized_farming') ? OC.MFARM : OC.FARM) + stage;
+      }
       else if (!bd.complete) out[i] = bd.type === 'hut' ? OC.HUT_SITE : OC.SITE;
       else out[i] = BCODE[bd.type] ?? OC.HUT;
       continue;
@@ -47,7 +56,10 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
       const W = w.w; let m = 0;
       const isR = (j: number) => sim.road[j] || (w.building[j] >= 0 && sim.buildings[w.building[j]].type !== 'farm');
       if (i >= W && isR(i - W)) m |= 1; if (i % W < W - 1 && isR(i + 1)) m |= 2; if (i < n - W && isR(i + W)) m |= 4; if (i % W > 0 && isR(i - 1)) m |= 8;
-      out[i] = OC.ROAD + m; continue;
+      const techs = w.owner[i] >= 0 ? sim.civs[w.owner[i]]?.techs ?? [] : [];
+      const base = techs.includes('railways') && sim.traffic[i] > RAIL_TRAFFIC ? OC.RAIL
+        : techs.includes('modern_transport') ? OC.ROAD_PAVED : techs.includes('stone_roads') ? OC.ROAD_COBBLE : OC.ROAD;
+      out[i] = base + m; continue;
     }
     const t = w.terrain[i], def = TERRAIN[t];
     if (def.water) { out[i] = 0; continue; }

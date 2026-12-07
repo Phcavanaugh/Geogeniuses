@@ -4,6 +4,8 @@ import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
 import { openSimpleDesigner, openGodChoice, GOD_NAMES } from './simple';
+import { techIconURLs } from './techicons';
+import techCfgJson from '../shared/config/techs.json';
 import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
@@ -219,7 +221,7 @@ async function enterGame(startMsg: any) {
   };
   (bridge as any).stopFollow = () => { if (followId >= 0) { followId = -1; worker?.postMessage({ type: 'follow', id: -1 }); applySpeed(); if (side.open && side.tab === 'person') side.refresh(); } };
   listeners.push((m) => {
-    if (m.type === 'frame') { frame = m; scene?.onFrame(m); hud.update(m); }
+    if (m.type === 'frame') { noteDiscoveries(m); frame = m; scene?.onFrame(m); hud.update(m); }
     else if (m.type === 'tiles') scene?.applyTiles(m);
     else if (m.type === 'field') scene?.showField(m.field, m.data);
     else if (m.type === 'error') { console.error(m.stack); toast('Simulation error: ' + m.message, 6000); }
@@ -240,6 +242,39 @@ async function enterGame(startMsg: any) {
   if (startMsg.type === 'new') { worker!.postMessage({ type: 'speed', speed: 1 }); hud.setSpeed(1); }
 }
 
+// ---------------- Discoveries ----------------
+// When a civilization learns a technology, a small card with its icon pops up (bundled if several arrive at once).
+const TECH_META = new Map<string, { name: string; desc: string }>(((techCfgJson as any).techs as any[]).map(t => [t.key, { name: t.name, desc: t.desc }]));
+let skipping = false;
+let knownTechs: string[][] | null = null, discQueue: { civ: string; color: number; key: string }[] = [], discTimer: any = 0;
+function noteDiscoveries(f: any) {
+  if (!f.civs) return;
+  const now = f.civs.map((c: any) => (c.techs ?? []) as string[]);
+  if (knownTechs && knownTechs.length === now.length && !skipping) {
+    f.civs.forEach((c: any, i: number) => { for (const k of now[i]) if (!knownTechs![i].includes(k)) discQueue.push({ civ: c.name, color: c.color, key: k }); });
+    if (discQueue.length && !discTimer) discTimer = setTimeout(showDiscoveries, 150);
+  }
+  knownTechs = now;
+}
+async function showDiscoveries() {
+  discTimer = 0;
+  const q = discQueue; discQueue = [];
+  if (!q.length) return;
+  const icons = await techIconURLs();
+  const first = q[0], meta = TECH_META.get(first.key);
+  document.querySelectorAll('.discovery').forEach(e => e.remove());
+  const card = h('div', { class: 'discovery panel row' },
+    img(icons.get(first.key) ?? '', 'px', 48),
+    h('div', { class: 'col' },
+      h('div', { class: 'mute', style: { fontSize: '12px' } }, h('span', { style: { color: '#' + first.color.toString(16).padStart(6, '0') } }, '■ '), first.civ + ' discovered'),
+      h('b', {}, meta?.name ?? first.key),
+      h('div', { style: { fontSize: '13px' } }, meta?.desc ?? ''),
+      q.length > 1 ? h('div', { class: 'mute', style: { fontSize: '12px' } }, `and ${q.length - 1} more: ${q.slice(1, 4).map(d => TECH_META.get(d.key)?.name ?? d.key).join(', ')}${q.length > 4 ? '…' : ''}`) : null));
+  card.onclick = () => card.remove();
+  document.body.appendChild(card);
+  setTimeout(() => card.remove(), q.length > 1 ? 6000 : 4500);
+}
+
 // ---------------- Skip ahead ----------------
 const SKIP_YEARS = [1, 5, 10, 25, 50];
 function openSkip(prevSpeed: number, setSpeed: (s: number) => void) {
@@ -253,7 +288,7 @@ function openSkip(prevSpeed: number, setSpeed: (s: number) => void) {
   ));
 }
 function runSkip(years: number, stopOnBig: boolean, prevSpeed: number, setSpeed: (s: number) => void) {
-  setSpeed(0);
+  setSpeed(0); skipping = true;
   const bar = h('div', { class: 'skip-fill' }), label = h('div', { class: 'muted' }, 'Starting…');
   let finished = false;
   const close = modal(h('div', { class: 'modal panel col skip-box' },
@@ -262,7 +297,7 @@ function runSkip(years: number, stopOnBig: boolean, prevSpeed: number, setSpeed:
   ), () => { if (!finished) worker?.postMessage({ type: 'skipCancel' }); });
   const onMsg = (m: any) => {
     if (m.type === 'skipProgress') { bar.style.width = Math.round(100 * m.done / Math.max(1, m.total)) + '%'; label.textContent = `Year ${m.year}`; }
-    else if (m.type === 'skipDone') { finished = true; listeners.splice(listeners.indexOf(onMsg), 1); close(); showSkipSummary(m, prevSpeed, setSpeed); }
+    else if (m.type === 'skipDone') { finished = true; setTimeout(() => { skipping = false; }, 300); listeners.splice(listeners.indexOf(onMsg), 1); close(); showSkipSummary(m, prevSpeed, setSpeed); }
   };
   listeners.push(onMsg);
   worker?.postMessage({ type: 'skip', years, stopOnBig });

@@ -1,6 +1,6 @@
 // Optional replacement art. If an artist drops a PNG at the path named in assets/manifest.json,
 // it is used instead of the generated sheet. Frame layout must match the manifest.
-export async function loadReplacementArt(): Promise<{ terrain?: HTMLCanvasElement; overlay?: HTMLCanvasElement; people?: HTMLCanvasElement; animals?: HTMLCanvasElement; acticons?: HTMLCanvasElement; peopleEras?: HTMLCanvasElement }> {
+export async function loadReplacementArt(): Promise<{ terrain?: HTMLCanvasElement; overlay?: HTMLCanvasElement; people?: HTMLCanvasElement; animals?: HTMLCanvasElement; acticons?: HTMLCanvasElement; peopleEras?: HTMLCanvasElement; techtiles?: HTMLCanvasElement; techicons?: HTMLCanvasElement }> {
   const out: any = {};
   try {
     const res = await fetch('assets/manifest.json', { cache: 'no-cache' });
