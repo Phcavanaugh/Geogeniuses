@@ -202,12 +202,14 @@ export function animalsFrame(sim: Sim): Float32Array {
 
 /** Watch mode: flat list per person [id, nPoints, x0, y0, x1, y1, ...] of the route walked during the last tick. */
 export function trailsFrame(sim: Sim): Float32Array {
+  // the route each person walked since the last call; collecting it clears it
   const out: number[] = [];
   for (const p of sim.people) {
-    if (p.health <= 0 || !p.trail || p.trail.length < 4) continue;
-    out.push(p.id, p.trail.length / 2, ...p.trail);
+    const tr = p.trail; p.trail = undefined;
+    if (p.health <= 0 || !tr || tr.length < 4) continue;
+    out.push(p.id, tr.length / 2, ...tr);
   }
-  return Float32Array.from(out);
+  return new Float32Array(out);
 }
 
 /** One plain sentence about what a person is doing and why (for the follow caption). */

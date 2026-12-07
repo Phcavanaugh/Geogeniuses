@@ -4,7 +4,6 @@ import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
 import { animalsFrame, trailsFrame, describe } from '../shared/sim/view';
 let followId = -1;
-let lastTrailTick = -1;
 import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
 import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
 import { TECHS, ERAS } from '../shared/sim/sim';
@@ -45,12 +44,14 @@ function sendTiles(force = false) {
   post({ type: 'tiles', overlay: ov, snow, owner, terrain, force }, [ov.buffer, snow.buffer, owner.buffer, terrain.buffer]);
 }
 
+// up to this speed people's real routes are sent and replayed smoothly; faster than this they move too far per frame to follow
+const TRAIL_MAX_SPEED = 16;
 function sendFrame() {
   if (!sim) return;
   const people = peopleFrame(sim);
   const animals = animalsFrame(sim);
   let trails: Float32Array | null = null;
-  if (sim.recordTrails && sim.tick !== lastTrailTick) { trails = trailsFrame(sim); lastTrailTick = sim.tick; }
+  if (sim.recordTrails) { trails = trailsFrame(sim); if (!trails.length) trails = null; }
   post({
     trails, caption: followId >= 0 ? describe(sim, followId) : '',
     type: 'frame', tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
@@ -132,7 +133,7 @@ self.onmessage = (e: MessageEvent) => {
         speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
       case 'load': { sim = loadSim(m.json); speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
-      case 'speed': speed = m.speed; carry = 0; if (sim) sim.recordTrails = speed > 0 && speed < 1; break;
+      case 'speed': speed = m.speed; carry = 0; if (sim) sim.recordTrails = speed > 0 && speed <= TRAIL_MAX_SPEED; break;
       case 'follow': followId = m.id; break;
       case 'stepDay': if (sim) { sim.step(sim.cfg.ticksPerDay); sendFrame(); sendTiles(); } break;
       case 'skip': if (sim) startSkip(m.years, !!m.stopOnBig); break;
