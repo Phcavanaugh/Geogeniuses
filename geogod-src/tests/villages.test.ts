@@ -36,7 +36,11 @@ describe('kinship', () => {
     expect(s.related(a, b)).toBe(true);
     expect(s.related(a, kidA)).toBe(true);
     expect(s.related(b, kidA)).toBe(true);   // aunt/uncle
-    expect(s.related(kidA, kidB)).toBe(false); // first cousins allowed
+    expect(s.related(kidA, kidB)).toBe(false); // first cousins are not close kin...
+    expect(s.cousins(kidA, kidB)).toBe(true);
+    const fem = { ...kidB, sex: 0 }, mal = { ...kidA, sex: 1 };
+    expect(s.matchScore(mal, fem, false)).toBe(-Infinity);          // ...but only pair up in small villages
+    expect(s.matchScore(mal, fem, true)).toBeGreaterThan(-Infinity);
     void c;
   });
 });
