@@ -130,6 +130,31 @@ export const OV = {
   COUNT: 128,
 };
 
+/** Boats: 32x16 frames, 8 per row, one row per boat type. Columns: 0-1 back layer (bob A/B, drawn behind
+ *  the person), 2-3 front layer (hull in front, hides the legs), 4-6 wake behind a moving boat, 7 spare.
+ *  All face right; the person stands centred at x 16 with feet on y 13. */
+export const BOAT = { W: 32, H: 16, COLS: 8, RAFT: 0, CANOE: 1, SAIL: 2, STEAM: 3, MOTOR: 4, HOVER: 5, ROWS: 6 };
+export function makeBoatSheet(): HTMLCanvasElement {
+  const { c, g } = canvas(BOAT.W * BOAT.COLS, BOAT.H * BOAT.ROWS);
+  const R = (x: number, y: number, w: number, h: number, col: string) => rect(g, x, y, w, h, hex(col));
+  for (let row = 0; row < BOAT.ROWS; row++) for (let b = 0; b < 2; b++) {
+    const y0 = row * BOAT.H, bk = (BOAT.COLS * 0 + b) * BOAT.W, fr = (2 + b) * BOAT.W, o = b; // bob 1px
+    const back = (x: number, y: number, w: number, h: number, col: string) => R(bk + x, y0 + y + o, w, h, col);
+    const front = (x: number, y: number, w: number, h: number, col: string) => R(fr + x, y0 + y + o, w, h, col);
+    switch (row) {
+      case BOAT.RAFT: back(6, 10, 20, 2, '#8a5a2a'); front(6, 12, 20, 2, '#a07040'); for (let k = 7; k < 26; k += 3) front(k, 12, 1, 2, '#6b4422'); front(25, 6, 1, 6, '#6b4a2e'); break;
+      case BOAT.CANOE: back(5, 10, 22, 1, '#5a3a1a'); front(4, 11, 24, 3, '#7a4a22'); front(2, 10, 3, 2, '#7a4a22'); front(27, 9, 3, 3, '#7a4a22'); front(8, 12, 16, 1, '#c84a3a'); break;
+      case BOAT.SAIL: back(20, 1, 1, 10, '#5a3a1a'); for (let k = 0; k < 8; k++) back(21, 2 + k, 1 + Math.floor(k * 0.8), 1, '#f0ece2'); back(4, 10, 24, 2, '#6b4422'); front(3, 11, 26, 3, '#8a5a2a'); front(5, 14, 22, 1, '#5a3a1a'); break;
+      case BOAT.STEAM: back(22, 2, 3, 6, '#b04040'); back(22, 2, 3, 1, '#2a2e36'); back(2, 9, 28, 2, '#e8e8ea'); front(1, 11, 30, 3, '#3a3f4a'); front(1, 13, 30, 1, '#b04040'); front(28, 9, 3, 2, '#3a3f4a'); break;
+      case BOAT.MOTOR: back(6, 10, 18, 1, '#d8dde4'); front(4, 11, 24, 3, '#e8ecf0'); front(4, 13, 24, 1, '#3a7ac8'); front(26, 9, 3, 2, '#e8ecf0'); front(2, 11, 2, 2, '#2a2e36'); break;
+      case BOAT.HOVER: back(4, 9, 24, 2, '#2ab0b0'); front(3, 11, 26, 2, '#d8f4f4'); front(3, 13, 26, 1, '#a0f0ff'); front(6, 14, 20, 1, '#2a6a8a'); break;
+    }
+    // wake: frothy lines trailing to the left
+    for (let k = 0; k < 3; k++) { const wx = (4 + k) * BOAT.W, wy = y0 + 12; R(wx + 2 + k * 2, wy, 6 - k, 1, '#ffffff'); R(wx + 6 + k, wy + 2, 4, 1, '#d8ecff'); R(wx + 1 + k, wy - 2, 3, 1, '#d8ecff'); }
+  }
+  return c;
+}
+
 /** Map tiles that appear with technology, stacked under the overlay sheet (frame numbers start at 128). */
 export const TX = {
   COBBLE: 128,   // 16 road autotiles (stone roads)

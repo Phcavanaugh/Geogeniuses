@@ -14,6 +14,7 @@ frame size, frame order, animation timing and anchor points.
 | peopleEras | 16×16 | 192×384: six people templates stacked, one outfit per era (Stone age, Ancient, Medieval, Industrial, Modern, Futuristic) | shirt/skin/hair key colours | (0.5, 1) |
 | techtiles | 16×16 | 256×64: cobble, paved and rail road autotiles (rows 0-2, mask 1N 2E 4S 8W), pasture, machine-farmed field stages, raft/sailboat/steamship, street lamp (row 3) | none | (0.5, 0.5) |
 | techicons | 16×16 | 208×64: one icon per technology in techs.json order, 13 per row | none | (0.5, 0.5) |
+| boats | 32×16 | 256×96: raft, war canoe, sailboat, steamship, motorboat, hover-boat; back layer, front hull, wake | none | (0.5, 13/16) |
 | people (template) | 16×16 | 192×64: rows 0 woman, 1 man, 2 child, 3 elder; columns 0–1 idle, 2–5 walk, 6 asleep, 7–8 work, 9–10 carrying, 11 ill. Drawn in key colours (shirt #ff00ff/#cc00cc/#990099, skin #00ffff/#00cccc/#009999, hair #ffff00/#cccc00/#999900) which `client/people.ts` replaces per civilization × 5 skin tones × 4 hair colours (grey for elders) | walk 4 frames / 110 ms; work and carry 2 / 170 ms; idle 2 / 700 ms | (0.5, 0.85) |
 
 Terrain ids: 0 ocean, 1 freshwater, 2 river, 3 beach, 4 grassland, 5 temperate forest, 6 tropical forest,
