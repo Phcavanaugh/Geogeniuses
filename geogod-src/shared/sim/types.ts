@@ -48,6 +48,8 @@ export interface Person {
   mut: Uint8Array; mx: number;     // rare-mutation alleles and expressed mask
   trail?: number[];                // transient: points walked this tick (watch mode only)
   raidCd?: number;                 // tick before which this warrior won't raid again
+  /** A sea crossing in progress: walk to `launch`, sail to `land`, then walk on to `to`. */
+  voyage?: { launch: number; land: number; phase: 0 | 1 | 2; to: number };
   mutBoost: number;                // tick until which this person's children mutate ten times as often
 }
 
@@ -91,6 +93,8 @@ export interface Civ {
   god?: CivGod;
   /** A war party sent by a god: raid this settlement even if it's far away (until the tick). */
   forcedRaid?: { target: number; until: number; announced?: boolean };
+  /** Landmasses this civilization's people have set foot on. */
+  discovered?: number[];
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }

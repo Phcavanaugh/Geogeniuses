@@ -46,7 +46,7 @@ function percentile(arr: Float32Array, p: number): number {
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 }
 
-export interface WorldParams { seaLevelPercentile?: number; tempOffset?: number; moistureOffset?: number; islands?: boolean; volcanoShare?: number; fertilityMul?: number }
+export interface WorldParams { seaLevelPercentile?: number; tempOffset?: number; moistureOffset?: number; islands?: boolean; volcanoShare?: number; fertilityMul?: number; /** offshore islands to add (default by map size) */ isles?: number }
 export function generateWorld(seed: string, size: number, params: WorldParams = {}): World {
   const n = size * size;
   const rng = new Rng(seed, 'world');
@@ -66,7 +66,27 @@ export function generateWorld(seed: string, size: number, params: WorldParams = 
     e[i] = el;
     m[i] = moistN.fbm(x * sc * 1.2 + 100, y * sc * 1.2, 5);
   }
-  const sea = percentile(e, params.seaLevelPercentile ?? cfg.seaLevelPercentile);
+  let sea = percentile(e, params.seaLevelPercentile ?? cfg.seaLevelPercentile);
+  // offshore islands: a few rounded, slightly noisy islands raised out of open sea, worth sailing to
+  const nIsles = params.isles ?? Math.max(2, Math.round(n / 4500));
+  const ir = new Rng(seed, 'isles'); const isleSprings: number[] = [];
+  for (let k = 0, tries = 0; k < nIsles && tries < 400; tries++) {
+    const cx = Math.round(ir.range(size * 0.08, size * 0.92)), cy = Math.round(ir.range(size * 0.08, size * 0.92));
+    const ci = cy * size + cx;
+    if (e[ci] > sea - 0.12) continue; // must be open water
+    let clear = true; // keep a channel of sea between it and other land
+    for (let yy = -7; yy <= 7 && clear; yy++) for (let xx = -7; xx <= 7; xx++) { const x = cx + xx, y = cy + yy; if (x >= 0 && y >= 0 && x < size && y < size && e[y * size + x] >= sea) { clear = false; break; } }
+    if (!clear) continue;
+    const R = ir.range(2.5, 6.5);
+    for (let yy = -Math.ceil(R) - 2; yy <= Math.ceil(R) + 2; yy++) for (let xx = -Math.ceil(R) - 2; xx <= Math.ceil(R) + 2; xx++) {
+      const x = cx + xx, y = cy + yy; if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1) continue;
+      const i = y * size + x, dd = Math.sqrt(xx * xx + yy * yy) / (R * (0.85 + 0.3 * (elevN.noise(x * 0.3 + 900, y * 0.3) * 0.5 + 0.5)));
+      if (dd < 1) e[i] = Math.max(e[i], sea + 0.02 + (1 - dd * dd) * 0.25);
+      else if (dd < 1.6) e[i] = Math.max(e[i], sea - 0.04 * (dd - 0.6));
+    }
+    if (R >= 3.5) isleSprings.push(ci); // big enough to have a freshwater pond
+    k++;
+  }
   const mtn = percentile(e, cfg.mountainPercentile);
   const top = percentile(e, 0.999);
 
@@ -202,6 +222,14 @@ export function generateWorld(seed: string, size: number, params: WorldParams = 
     if (world.deposit[i]) world.depositAmt[i] = world.deposit[i] === Dep.Gold ? 40 : 200 + rng.int(200);
   }
 
+  // a small freshwater pond near the middle of each larger island, so settlers can live there
+  for (const c of isleSprings) {
+    const x = c % size, y = Math.floor(c / size);
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]]) {
+      const i = (y + dy) * size + (x + dx);
+      if (world.terrain[i] !== T.Ocean && world.terrain[i] !== T.Mountain && world.terrain[i] !== T.Volcanic) { world.terrain[i] = T.Lake; world.wood[i] = 0; world.food[i] = 0; world.deposit[i] = 0; break; }
+    }
+  }
   computeLandmass(world);
   computeDrinkField(world);
   return world;

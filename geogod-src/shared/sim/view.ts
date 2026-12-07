@@ -79,14 +79,14 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
   }
 }
 
-/** Per-person render record: id, x, y, flags, civ. flags = act | sex<<5 | child<<6 | carrying<<7 | sick<<8 | infant<<9 | elder<<10 */
+/** Per-person render record: id, x, y, flags, civ. flags = act | sex<<5 | child<<6 | carrying<<7 | sick<<8 | infant<<9 | elder<<10 | sailing<<11 */
 export const PSTRIDE = 5;
 export function peopleFrame(sim: Sim): Float32Array {
   const out = new Float32Array(sim.people.length * PSTRIDE);
   let k = 0;
   for (const p of sim.people) {
     if (p.health <= 0) continue;
-    const flags = p.act | (p.sex << 5) | ((sim.isAdult(p) ? 0 : 1) << 6) | ((p.invFood + p.invWood > 1 ? 1 : 0) << 7) | ((p.sick > 0 ? 1 : 0) << 8) | ((sim.isInfant(p) ? 1 : 0) << 9) | ((sim.ageYears(p) > Math.min(60, sim.lifespan(p) - 8) ? 1 : 0) << 10);
+    const flags = p.act | (p.sex << 5) | ((sim.isAdult(p) ? 0 : 1) << 6) | ((p.invFood + p.invWood > 1 ? 1 : 0) << 7) | ((p.sick > 0 ? 1 : 0) << 8) | ((sim.isInfant(p) ? 1 : 0) << 9) | ((sim.ageYears(p) > Math.min(60, sim.lifespan(p) - 8) ? 1 : 0) << 10) | ((p.voyage?.phase === 1 ? 1 : 0) << 11);
     out[k++] = p.id; out[k++] = p.x; out[k++] = p.y; out[k++] = flags; out[k++] = p.civ;
   }
   return out.subarray(0, k);
@@ -232,6 +232,11 @@ export function describe(sim: Sim, id: number): string {
   const carrying = p.invFood > 0.5 ? `${Math.round(p.invFood)} food` : p.invWood > 0.5 ? `${Math.round(p.invWood)} wood` : (p.invStone ?? 0) > 0.5 ? `${Math.round(p.invStone!)} stone` : '';
   const kidsNeed = p.children.map(c => sim.byId.get(c)).filter(c => c && !sim.isAdult(c)).length;
   const other = (id2: number) => sim.byId.get(id2)?.name ?? 'someone';
+  if (p.voyage?.phase === 1) {
+    const kind = ['raft', 'raft', 'sailboat', 'steamship'][sim.boatLevel(p.civ)];
+    const why = p.act === Act.Explore ? 'to see what lies beyond the horizon' : p.act === Act.Raid ? 'to raid an enemy across the water' : st && sim.world.landmass[st.center] === sim.world.landmass[p.voyage.land] ? `to ${st.name}` : 'across the sea';
+    return `${n} is sailing a ${kind} ${why}.`;
+  }
   const hungry = p.reserve < sim.maxReserve(p) * 0.3, thirsty = p.hydration < 0.35, tired = p.energy < 0.25;
   switch (p.act) {
     case Act.Eat: return `${n} is ${hungry ? 'hungry and ' : ''}going to eat${p.invFood > 0.2 ? ' from what they carry' : ` at the ${st?.name ?? 'village'} store`}.`;
