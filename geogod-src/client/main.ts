@@ -278,13 +278,17 @@ async function showDiscoveries() {
 // ---------------- Skip ahead ----------------
 const SKIP_YEARS = [1, 5, 10, 25, 50];
 function openSkip(prevSpeed: number, setSpeed: (s: number) => void) {
+  // "Don't stop for anything" is remembered; unticked, a skip pauses for wars, conquests, plagues, famines and disasters
   let stop = prefs.get('skipStop', true);
-  const chk = h('input', { type: 'checkbox', checked: stop, onchange: (e: Event) => { stop = (e.target as HTMLInputElement).checked; prefs.set('skipStop', stop); } }) as HTMLInputElement;
+  const chk = h('input', { type: 'checkbox', checked: !stop, style: { width: '22px', height: '22px' }, onchange: (e: Event) => { stop = !(e.target as HTMLInputElement).checked; prefs.set('skipStop', stop); note.textContent = noteText(); } }) as HTMLInputElement;
+  const noteText = () => stop ? 'It will stop early if a war, conquest, plague, famine, eruption or flood happens.' : 'It will run the whole time without stopping.';
+  const note = h('div', { class: 'muted', style: { fontSize: '13px' } }, noteText());
   const close = modal(h('div', { class: 'modal panel col skip-box' },
     h('h2', {}, 'Skip ahead'),
     h('p', { class: 'muted' }, 'Time runs as fast as your device allows, then you get a summary of what happened.'),
+    h('label', { style: { display: 'flex', flexDirection: 'row', gap: '10px', alignItems: 'center', padding: '10px 12px', fontWeight: 700, cursor: 'pointer', background: '#0e1226', border: '3px solid #0b0e1c' } }, chk, h('span', {}, "Don't stop for anything: skip the full time")),
+    note,
     h('div', { class: 'row wrap', style: { gap: '8px' } }, ...SKIP_YEARS.map(y => h('button', { class: 'btn', onclick: () => { close(); runSkip(y, stop, prevSpeed, setSpeed); } }, y === 1 ? '1 year' : y + ' years'))),
-    h('label', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, chk, 'Stop early if something big happens (war, conquest, plague, famine, eruption, flood)'),
   ));
 }
 function runSkip(years: number, stopOnBig: boolean, prevSpeed: number, setSpeed: (s: number) => void) {
