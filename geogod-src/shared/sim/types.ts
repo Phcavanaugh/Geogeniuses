@@ -97,6 +97,7 @@ export interface Civ {
   buffs: Record<string, number>; // buff key -> tick it expires
   /** Simple mode: who nudges this civ each year. Missing = the player. */
   god?: CivGod;
+  temper?: GodTemper;
   /** A war party sent by a god: raid this settlement even if it's far away (until the tick). */
   forcedRaid?: { target: number; until: number; announced?: boolean };
   /** Tick when one of this people's settlements was last raided (keeps them arming for a while). */
@@ -122,7 +123,9 @@ export interface Ledger {
 }
 
 export type CivGod = 'player' | 'rival' | 'none';
-export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number; god?: CivGod }
+/** A rival god's character: which gifts it stirs and what else it does at blessing time. */
+export type GodTemper = 'sensible' | 'nurturing' | 'warlike' | 'scholarly' | 'trickster';
+export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number; god?: CivGod; temper?: GodTemper }
 
 export type RelationState = 'none' | 'peace' | 'ally' | 'war';
 export interface Relation { a: number; b: number; opinion: number; state: RelationState; contact: boolean; since: number; weariness: number; truceUntil: number; deaths: [number, number]; traded: number }

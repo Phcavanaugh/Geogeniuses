@@ -1,14 +1,27 @@
 // Simple mode: the end-of-year report the god reads before choosing a nudge.
 import { ERAS, type Sim } from './sim';
 import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans, BlessAction } from '../genetics/buckets';
-import type { CivGod } from './types';
+import type { CivGod, GodTemper } from './types';
+import { Rng } from '../rng';
+import { getRel } from './diplomacy';
 
 export const godOf = (c: { god?: CivGod }): CivGod => c.god ?? 'player';
 
+/** What each rival god is like (shown when choosing one). */
+export const TEMPERS: Record<GodTemper, { name: string; blurb: string; buckets: string[] }> = {
+  sensible: { name: 'Sensible', blurb: 'Answers its people\'s loudest prayer.', buckets: [] },
+  nurturing: { name: 'Nurturing', blurb: 'Stirs health, heart and family, and sometimes sends a feast.', buckets: ['health', 'heart', 'family'] },
+  warlike: { name: 'Warlike', blurb: 'Stirs brawn and hardiness, and stokes grudges against the neighbours.', buckets: ['brawn', 'hardy'] },
+  scholarly: { name: 'Scholarly', blurb: 'Stirs mind and work ethic, and sometimes grants a flash of insight.', buckets: ['mind', 'work'] },
+  trickster: { name: 'Trickster', blurb: 'Stirs whatever it likes, and plays tricks on other peoples.', buckets: [] },
+};
+export const TEMPER_KEYS = Object.keys(TEMPERS) as GodTemper[];
+
 /**
- * The computer god: once a year it answers its people's loudest prayer, the same hints the player sees.
- * If that gift is already very high it moves on to the next hint; if a gift has almost no variety left
- * it stirs it up instead. Deterministic (uses only the report), so replays and saves stay identical.
+ * The computer gods. They act only at the moments the player is offered a blessing (so skipping ahead
+ * or blessing every few years gives them no extra turns), and like the player they can only add variety
+ * to a gift: nature then chooses. Their temperament decides which gift, plus a small deed of their own.
+ * Deterministic (uses only the report and a seeded stream), so replays and saves stay identical.
  */
 export function rivalGods(sim: Sim) {
   for (const c of sim.civs) {
@@ -16,16 +29,27 @@ export function rivalGods(sim: Sim) {
     if (sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
     const r = yearReport(sim, c.id);
     if (!r.alive) continue;
-    let pick: { bucket: string; action: BlessAction } | null = null;
-    for (const o of r.omens) {
-      const b = r.buckets.find(x => x.key === o.bucket)!;
-      const lower = o.text.startsWith('Lots of babies');
-      if (!lower && b.mean > 78) continue;
-      pick = { bucket: o.bucket, action: lower ? 'lower' : b.sd < 3 ? 'widen' : 'raise' };
-      break;
+    const temper: GodTemper = c.temper ?? 'sensible';
+    const rng = new Rng(sim.seed, `rival:${sim.year}:${c.id}`);
+    let bucket: string;
+    const prefer = TEMPERS[temper].buckets;
+    if (temper === 'trickster') bucket = BUCKETS[rng.int(BUCKETS.length)].key;
+    else if (prefer.length) bucket = [...r.buckets].filter(b => prefer.includes(b.key)).sort((a, b) => a.sd - b.sd)[0].key; // the favourite gift with least variety left
+    else bucket = r.omens[0]?.bucket ?? [...r.buckets].sort((a, b) => a.sd - b.sd)[0].key;
+    sim.bless(c.id, bucket, 'widen');
+    // a deed in character, now and then
+    if (!rng.chance(0.35)) continue;
+    const others = sim.civs.filter(o => o.alive && o.id !== c.id);
+    if (temper === 'nurturing') { const st = sim.settlements.filter(s => s.civ === c.id && s.members.length)[0]; if (st) { st.store.food += 40 * st.members.length; sim.logEvent(c.id, 'deed', `Their god sends ${c.name} a great feast.`, true); } }
+    else if (temper === 'scholarly') { c.knowledge += 60; sim.logEvent(c.id, 'deed', `Their god grants ${c.name} a flash of insight.`, true); }
+    else if (temper === 'warlike' && others.length) {
+      const o = others[rng.int(others.length)], rel = getRel(sim, c.id, o.id); rel.opinion = Math.max(-100, rel.opinion - 35);
+      sim.logEvent(c.id, 'deed', `Their god fills ${c.name} with anger towards ${o.name}.`, true);
+    } else if (temper === 'trickster' && others.length) {
+      const o = others[rng.int(others.length)], sts = sim.settlements.filter(s => s.civ === o.id && s.members.length);
+      for (const st of sts) st.store.food *= 0.8;
+      sim.logEvent(o.id, 'deed', `A trickster god spoils some of ${o.name}'s food stores.`, true);
     }
-    if (!pick) { const low = [...r.buckets].sort((a, b) => a.mean - b.mean)[0]; pick = { bucket: low.key, action: 'raise' }; }
-    sim.bless(c.id, pick.bucket, pick.action);
   }
 }
 

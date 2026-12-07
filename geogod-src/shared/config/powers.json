@@ -1,7 +1,6 @@
 {
  "_doc": "Divine powers. mana = cost; cooldown = game days; radius in tiles; target: tile, person, civ. weekly = allowed in the Weekly Challenge (balanced later). confirm = ask before using. Every power changes simulation state (see Sim.applyPower).",
  "manaMax": 100,
- "manaRegenPerDay": 0.6,
  "powers": [
   {
    "key": "bless_wilds",
@@ -265,14 +264,14 @@
   },
   {
    "key": "bless_trait",
-   "name": "Bless a bloodline",
+   "name": "Stir the blood",
    "cat": "genetic",
    "mana": 30,
    "cooldown": 60,
    "radius": 0,
    "target": "person",
    "weekly": false,
-   "desc": "Permanently raises one person's weakest trait in their genes, so children can inherit it."
+   "desc": "Shakes up one person's genes: a few traits shift up or down at random, and their children will vary more. Nature decides what's kept."
   },
   {
    "key": "encourage_peace",
@@ -320,5 +319,7 @@
    "confirm": true,
    "desc": "A hungry wolf pack appears."
   }
- ]
+ ],
+ "manaRegenBase": 0.15,
+ "manaRegenFaith": 1.0
 }

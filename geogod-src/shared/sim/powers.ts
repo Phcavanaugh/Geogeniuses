@@ -164,13 +164,18 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
       msg = `${p.name} is gifted: ${MUTS[m].name}. ${MUTS[m].desc}`; break;
     }
     case 'bless_trait': {
+      // variety, not strength: four random traits are shaken up or down in the genes
       const p = sim.byId.get(cmd.person!)!;
-      let t = 0; for (let k = 1; k < NT; k++) if (p.p[k] < p.p[t]) t = k;
-      const L = GEN.lociPerTrait * 2, base = t * L;
-      for (let k = 0; k < L; k++) p.genome[base + k] += 15 / L;
-      p.p[t] = Math.min(100, p.p[t] + 15);
+      const r = new Rng(sim.seed, `stir:${sim.tick}:${p.id}`), L = GEN.lociPerTrait * 2, changed: string[] = [];
+      for (let k = 0; k < 4; k++) {
+        const t = r.int(NT), d = Math.round(r.normal(0, 12));
+        const base = t * L; for (let a = 0; a < L; a++) p.genome[base + a] += d / L;
+        p.p[t] = Math.max(0, Math.min(100, p.p[t] + d));
+        changed.push(`${TRAITS[t].name.toLowerCase()} ${d >= 0 ? '+' : ''}${d}`);
+      }
+      p.maxHealth = sim.maxHealthFor(p.p);
       sim.lifeEvent(p, 'gift');
-      msg = `${p.name}'s ${TRAITS[t].name.toLowerCase()} is blessed (+15, passed on to children).`; break;
+      msg = `${p.name}'s blood is stirred: ${changed.join(', ')}.`; break;
     }
     default: return { ok: false, message: 'Not implemented' };
   }
