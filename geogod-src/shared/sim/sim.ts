@@ -1122,7 +1122,9 @@ export class Sim {
 
   // ---------- per-tick behaviour ----------
   tickPerson(p: Person) {
-    if (this.recordTrails) p.trail = [p.x, p.y];
+    // routes accumulate until the renderer collects them (see trailsFrame); capped so they never grow large
+    if (!this.recordTrails) p.trail = undefined;
+    else { if (!p.trail) p.trail = [p.x, p.y]; else if (p.trail.length > 96) p.trail.splice(2, p.trail.length - 50); }
     const n = this.cfg.needs;
     const sleeping = p.act === Act.Sleep && p.stand < 0;
     // metabolism

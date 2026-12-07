@@ -90,7 +90,7 @@ export interface Bridge {
   watch: { on: boolean; tickMs: number };
 }
 
-interface PSprite { trail?: number[]; trailLen?: number; trailStart?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+interface PSprite { trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
 
 export class WorldScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -117,7 +117,7 @@ export class WorldScene extends Phaser.Scene {
   civColors: number[] = []; peopleSrc: HTMLCanvasElement[] = []; civBlock: number[] = []; peopleCanvas: HTMLCanvasElement | null = null;
   clouds: { g: Phaser.GameObjects.Image; x: number; y: number; v: number }[] = [];
   latest: any = null;
-  tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0; lastNightAmp = 0;
+  tickF = 0; lastTickAt = 0; tps = 0; nightShown = 0; lastNightAmp = 0; lastTrailAt = 0;
   targetZoom = 2;
   drag = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0, pinchZoom: 1 };
   ready = false;
@@ -457,11 +457,18 @@ export class WorldScene extends Phaser.Scene {
     const tr: Float32Array | null = f.trails;
     if (tr) {
       const now = performance.now();
+      const tps = Math.max(0.01, Math.min(this.tps || 1e9, f.wantTps ?? this.tps));
+      const dur = this.bridge.watch.on ? this.bridge.watch.tickMs : Math.min(1500, Math.max(now - (this.lastTrailAt || now - 50), 1000 / tps, 45));
+      this.lastTrailAt = now;
       for (let k = 0; k < tr.length;) {
         const id = tr[k], n = tr[k + 1]; const pts = Array.from(tr.subarray(k + 2, k + 2 + n * 2)); k += 2 + n * 2;
         const ps = this.sprites.get(id); if (!ps) continue;
+        // continue from where the sprite is drawn now, so a new route never makes it jump
+        const sx = ps.s.x / TILE, sy = ps.s.y / TILE;
+        if (Math.hypot(sx - pts[0], sy - pts[1]) < 8) { pts[0] = sx; pts[1] = sy; }
         let len = 0; for (let j = 2; j < pts.length; j += 2) len += Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]);
-        ps.trail = pts; ps.trailLen = len; ps.trailStart = now;
+        // play it back over the time the simulation took to produce it
+        ps.trail = pts; ps.trailLen = len; ps.trailStart = now; ps.trailDur = dur;
       }
     }
     const an: Float32Array | undefined = f.animals;
@@ -505,9 +512,9 @@ export class WorldScene extends Phaser.Scene {
       s.setVisible(vis);
       if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); continue; }
       let dx = tx - s.x, dy = ty - s.y, moving: boolean;
-      if (this.bridge.watch.on && ps.trail && ps.trailLen! > 0.05) {
-        // walk the real route at an even pace across the tick
-        const t = Math.min(1, (performance.now() - ps.trailStart!) / this.bridge.watch.tickMs);
+      if (ps.trail && ps.trailLen! > 0.05) {
+        // walk the real route at an even pace
+        const t = Math.min(1, (performance.now() - ps.trailStart!) / (ps.trailDur || 100));
         let want = t * ps.trailLen!, px = ps.trail[0], py = ps.trail[1];
         for (let j = 2; j < ps.trail.length; j += 2) {
           const sl = Math.hypot(ps.trail[j] - ps.trail[j - 2], ps.trail[j + 1] - ps.trail[j - 1]);
@@ -516,6 +523,7 @@ export class WorldScene extends Phaser.Scene {
         }
         dx = px * TILE - s.x; dy = py * TILE - s.y;
         s.x = px * TILE; s.y = py * TILE; moving = t < 1;
+        if (t >= 1) ps.trail = undefined; // finished: hand back to normal easing
       } else {
         const far = dx * dx + dy * dy > (TILE * 8) ** 2;
         s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
