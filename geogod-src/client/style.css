@@ -235,3 +235,8 @@ img.techico { image-rendering: pixelated; flex: none; }
 /* civilization rows on the new-world screen: name and notes on top, buttons wrap underneath */
 .civ-row { flex-wrap: wrap; row-gap: 8px; }
 .civ-row .meta { flex: 1 1 calc(100% - 60px); min-width: 0; display: flex; flex-direction: column; }
+/* Genes tab: comparing peoples, one bar each per gift */
+.cmp-row { display: flex; align-items: center; gap: 6px; margin: 3px 0 0 30px; font-size: 13px; }
+.cmp-name { width: 96px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cmp-track { position: relative; flex: 1; height: 10px; background: #0e1226; border: 2px solid #0b0e1c; }
+.cmp-fill { position: absolute; left: 0; top: 0; bottom: 0; }
