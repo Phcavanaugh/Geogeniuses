@@ -195,7 +195,7 @@ export class WorldScene extends Phaser.Scene {
     this.borders = this.add.graphics().setDepth(4);
     this.glow = this.add.graphics().setDepth(1001).setBlendMode(Phaser.BlendModes.ADD);
     const cam = this.cameras.main;
-    cam.setBounds(-TILE * 8, -TILE * 8, (this.W + 16) * TILE, (this.H + 16) * TILE);
+    this.fitBounds();
     cam.setBackgroundColor('#1d3f6e');
     cam.roundPixels = true;
     this.night = this.add.rectangle(0, 0, 10, 10, 0x0a1440, 0).setOrigin(0).setScrollFactor(0).setDepth(1000);
@@ -251,7 +251,7 @@ export class WorldScene extends Phaser.Scene {
     for (let k = 0; k < 4; k++) g.drawImage(sheet, ((fr + k) % 16) * TILE, Math.floor((fr + k) / 16) * TILE, TILE, TILE, (k & 1) * TILE, (k >> 1) * TILE, TILE, TILE);
     if (this.textures.exists('oceanbg')) this.textures.remove('oceanbg');
     this.textures.addCanvas('oceanbg', c);
-    const pad = 80;
+    const pad = 160; // sea far past the edges, so it still shows when zoomed right out at a corner
     this.add.tileSprite(-pad * TILE, -pad * TILE, (this.W + pad * 2) * TILE, (this.H + pad * 2) * TILE, 'oceanbg').setOrigin(0).setDepth(-1).setTint(depthTint(this.edgeDepth()));
   }
 
@@ -611,7 +611,18 @@ export class WorldScene extends Phaser.Scene {
   }
 
   lastWater = 0; lastSway = 0; lastFire = 0; fireFrame = 0;
+  /** Let the camera go far enough past the map's edges that any tile can be brought to the middle of the
+   *  screen at any zoom, with extra room top and bottom for the bars that cover the view there. */
+  boundsKey = '';
+  fitBounds() {
+    const cam = this.cameras.main, z = cam.zoom || 1;
+    const key = `${z.toFixed(3)}:${cam.width}:${cam.height}`; if (key === this.boundsKey) return; this.boundsKey = key;
+    const mx = cam.width / 2 / z + TILE * 2, myTop = cam.height / 2 / z + 140 / z, myBot = cam.height / 2 / z + 120 / z;
+    cam.setBounds(-mx, -myTop, this.W * TILE + mx * 2, this.H * TILE + myTop + myBot);
+  }
+
   update(time: number, dtMs: number) {
+    this.fitBounds();
     if (this.clouds.length) this.moveClouds(dtMs);
     this.updateBoats(time, dtMs);
     if (time - this.lastBoatCheck < dtMs + 1) this.drawWalls();
