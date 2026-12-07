@@ -62,29 +62,44 @@ export function generateWorld(seed: string, size: number, params: WorldParams = 
     const d = Math.sqrt(nx * nx + ny * ny) * 2; // 0 center .. ~1.4 corners
     let el = elevN.fbm(x * sc, y * sc, 6) * 0.9 + elevN.fbm(x * sc * 0.35 + 50, y * sc * 0.35, 3) * 0.6;
     if (params.islands) el += elevN.fbm(x * sc * 2.5 + 300, y * sc * 2.5, 3) * 0.7 - Math.pow(d, 3) * 0.6; // many small islands
-    else el -= Math.pow(d, 2.4) * 1.2; // ocean around the edges
+    else el -= Math.pow(d, 2) * 1.5 - elevN.fbm(x * sc * 1.6 + 700, y * sc * 1.6, 3) * 0.35 * d; // ocean around the edges, ragged coast
     e[i] = el;
     m[i] = moistN.fbm(x * sc * 1.2 + 100, y * sc * 1.2, 5);
   }
   let sea = percentile(e, params.seaLevelPercentile ?? cfg.seaLevelPercentile);
-  // offshore islands: a few rounded, slightly noisy islands raised out of open sea, worth sailing to
-  const nIsles = params.isles ?? Math.max(2, Math.round(n / 4500));
+  // offshore islands: rounded, slightly noisy islands raised out of open sea, worth sailing to. Some are
+  // large, and many come with a few smaller islets around them like a little archipelago.
+  const nIsles = params.isles ?? Math.max(3, Math.round(n / 2600));
   const ir = new Rng(seed, 'isles'); const isleSprings: number[] = [];
-  for (let k = 0, tries = 0; k < nIsles && tries < 400; tries++) {
-    const cx = Math.round(ir.range(size * 0.08, size * 0.92)), cy = Math.round(ir.range(size * 0.08, size * 0.92));
-    const ci = cy * size + cx;
-    if (e[ci] > sea - 0.12) continue; // must be open water
-    let clear = true; // keep a channel of sea between it and other land
-    for (let yy = -7; yy <= 7 && clear; yy++) for (let xx = -7; xx <= 7; xx++) { const x = cx + xx, y = cy + yy; if (x >= 0 && y >= 0 && x < size && y < size && e[y * size + x] >= sea) { clear = false; break; } }
-    if (!clear) continue;
-    const R = ir.range(2.5, 6.5);
-    for (let yy = -Math.ceil(R) - 2; yy <= Math.ceil(R) + 2; yy++) for (let xx = -Math.ceil(R) - 2; xx <= Math.ceil(R) + 2; xx++) {
-      const x = cx + xx, y = cy + yy; if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1) continue;
-      const i = y * size + x, dd = Math.sqrt(xx * xx + yy * yy) / (R * (0.85 + 0.3 * (elevN.noise(x * 0.3 + 900, y * 0.3) * 0.5 + 0.5)));
-      if (dd < 1) e[i] = Math.max(e[i], sea + 0.02 + (1 - dd * dd) * 0.25);
+  const raise = (cx: number, cy: number, R: number) => {
+    for (let yy = -Math.ceil(R) - 3; yy <= Math.ceil(R) + 3; yy++) for (let xx = -Math.ceil(R) - 3; xx <= Math.ceil(R) + 3; xx++) {
+      const x = cx + xx, y = cy + yy; if (x < 2 || y < 2 || x >= size - 2 || y >= size - 2) continue;
+      const i = y * size + x, dd = Math.sqrt(xx * xx + yy * yy) / (R * (0.8 + 0.4 * (elevN.noise(x * 0.25 + 900, y * 0.25) * 0.5 + 0.5)));
+      if (dd < 1) e[i] = Math.max(e[i], sea + 0.02 + (1 - dd * dd) * (0.2 + R * 0.02));
       else if (dd < 1.6) e[i] = Math.max(e[i], sea - 0.04 * (dd - 0.6));
     }
-    if (R >= 3.5) isleSprings.push(ci); // big enough to have a freshwater pond
+  };
+  const openSea = (cx: number, cy: number, clearR: number) => {
+    if (cx < 4 || cy < 4 || cx >= size - 4 || cy >= size - 4 || e[cy * size + cx] > sea - 0.08) return false;
+    for (let yy = -clearR; yy <= clearR; yy++) for (let xx = -clearR; xx <= clearR; xx++) { const x = cx + xx, y = cy + yy; if (x >= 0 && y >= 0 && x < size && y < size && e[y * size + x] >= sea) return false; }
+    return true;
+  };
+  for (let k = 0, tries = 0; k < nIsles && tries < 800; tries++) {
+    const big = ir.chance(0.22);
+    const R = big ? ir.range(8, 13) : ir.range(3, 7.5);
+    const cx = Math.round(ir.range(size * 0.06, size * 0.94)), cy = Math.round(ir.range(size * 0.06, size * 0.94));
+    if (!openSea(cx, cy, Math.ceil(R) + 5)) continue; // a channel of sea between it and other land
+    raise(cx, cy, R);
+    if (R >= 3.5) isleSprings.push(cy * size + cx); // big enough to have a freshwater pond
+    // satellite islets
+    const sats = ir.chance(0.55) ? 1 + ir.int(3) : 0;
+    for (let j = 0; j < sats; j++) {
+      const ang = ir.next() * Math.PI * 2, d = R + ir.range(4, 9), r2 = ir.range(1.6, Math.max(2, R * 0.45));
+      const sx = Math.round(cx + Math.cos(ang) * d), sy = Math.round(cy + Math.sin(ang) * d);
+      if (!openSea(sx, sy, Math.ceil(r2) + 2)) continue;
+      raise(sx, sy, r2);
+      if (r2 >= 3.5) isleSprings.push(sy * size + sx);
+    }
     k++;
   }
   const mtn = percentile(e, cfg.mountainPercentile);
