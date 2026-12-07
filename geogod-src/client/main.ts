@@ -229,6 +229,56 @@ async function enterGame(startMsg: any) {
   if (startMsg.type === 'new') { worker!.postMessage({ type: 'speed', speed: 1 }); hud.setSpeed(1); }
 }
 
+// ---------------- Skip ahead ----------------
+const SKIP_YEARS = [1, 5, 10, 25, 50];
+function openSkip(prevSpeed: number, setSpeed: (s: number) => void) {
+  let stop = prefs.get('skipStop', true);
+  const chk = h('input', { type: 'checkbox', checked: stop, onchange: (e: Event) => { stop = (e.target as HTMLInputElement).checked; prefs.set('skipStop', stop); } }) as HTMLInputElement;
+  const close = modal(h('div', { class: 'modal panel col skip-box' },
+    h('h2', {}, 'Skip ahead'),
+    h('p', { class: 'muted' }, 'Time runs as fast as your device allows, then you get a summary of what happened.'),
+    h('div', { class: 'row wrap', style: { gap: '8px' } }, ...SKIP_YEARS.map(y => h('button', { class: 'btn', onclick: () => { close(); runSkip(y, stop, prevSpeed, setSpeed); } }, y === 1 ? '1 year' : y + ' years'))),
+    h('label', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, chk, 'Stop early if something big happens (war, conquest, plague, famine, eruption, flood)'),
+  ));
+}
+function runSkip(years: number, stopOnBig: boolean, prevSpeed: number, setSpeed: (s: number) => void) {
+  setSpeed(0);
+  const bar = h('div', { class: 'skip-fill' }), label = h('div', { class: 'muted' }, 'Starting…');
+  let finished = false;
+  const close = modal(h('div', { class: 'modal panel col skip-box' },
+    h('h2', {}, `Skipping ${years} year${years > 1 ? 's' : ''}…`), h('div', { class: 'skip-bar' }, bar), label,
+    h('button', { class: 'btn dark', onclick: () => worker?.postMessage({ type: 'skipCancel' }) }, 'Stop here'),
+  ), () => { if (!finished) worker?.postMessage({ type: 'skipCancel' }); });
+  const onMsg = (m: any) => {
+    if (m.type === 'skipProgress') { bar.style.width = Math.round(100 * m.done / Math.max(1, m.total)) + '%'; label.textContent = `Year ${m.year}`; }
+    else if (m.type === 'skipDone') { finished = true; listeners.splice(listeners.indexOf(onMsg), 1); close(); showSkipSummary(m, prevSpeed, setSpeed); }
+  };
+  listeners.push(onMsg);
+  worker?.postMessage({ type: 'skip', years, stopOnBig });
+}
+function showSkipSummary(m: any, prevSpeed: number, setSpeed: (s: number) => void) {
+  const yrs = Math.round(m.years * 10) / 10;
+  const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
+  const civRows = m.civs.filter((c: any) => c.before > 0 || c.after > 0).map((c: any) => {
+    const d = c.after - c.before;
+    return h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } },
+      h('span', { class: 'swatch', style: { background: hex(c.color) } }), h('b', {}, c.name),
+      h('span', {}, c.alive ? `${c.before} → ${c.after}` : 'died out'),
+      c.alive ? h('span', { class: d >= 0 ? 'good' : 'bad' }, (d >= 0 ? '+' : '') + d) : null);
+  });
+  const evs = m.events.length ? h('div', { class: 'col skip-events' }, ...m.events.map((e: any) => h('div', {}, h('b', {}, `Year ${e.year}: `), e.text))) : h('p', { class: 'muted' }, 'A quiet stretch: nothing major happened.');
+  const close = modal(h('div', { class: 'modal panel col skip-box' },
+    h('h2', {}, m.stoppedBy ? `Stopped after ${yrs} year${yrs === 1 ? '' : 's'}` : m.cancelled ? `Stopped after ${yrs} years` : `${yrs} year${yrs === 1 ? '' : 's'} later…`),
+    m.stoppedBy ? h('p', { class: 'bad' }, '⚠ ' + m.stoppedBy) : null,
+    h('p', {}, `It's now year ${m.year}. ${m.births} born, ${m.deaths} died.`),
+    ...civRows,
+    h('h3', {}, 'What happened'), evs,
+    h('div', { class: 'row wrap', style: { gap: '8px' } },
+      h('button', { class: 'btn', onclick: () => { close(); if (prevSpeed > 0) setSpeed(prevSpeed); } }, prevSpeed > 0 ? 'Keep playing' : 'Close'),
+      h('button', { class: 'btn dark', onclick: () => { close(); openSkip(prevSpeed, setSpeed); } }, 'Skip more')),
+  ));
+}
+
 // ---------------- HUD ----------------
 const hud = { update: (_f: any) => {}, setSpeed: (_s: number) => {} };
 const side = { open: false, tab: 'overview', close: () => {}, refresh: () => {}, show: (_t: string) => {} };
@@ -252,7 +302,7 @@ function buildHud(world: any, bridge: Bridge) {
   const top = h('div', { class: 'hud-top' },
     chips,
     h('div', { class: 'clock panel' }, clockYr, clockSea),
-    h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), meas));
+    h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), h('button', { class: 'btn small dark skipbtn', title: 'Skip ahead by years', onclick: () => openSkip(speed, setSpeed) }, '⏩ Skip'), meas));
   const fieldModes: (string | null)[] = [null, 'fertility', 'food', 'temperature'];
   const fieldNames = ['Map overlay: off', 'Overlay: soil fertility', 'Overlay: wild food', 'Overlay: temperature'];
   let fi = 0;

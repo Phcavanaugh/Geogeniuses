@@ -62,10 +62,49 @@ function sendFrame() {
   }, trails ? [people.buffer, animals.buffer, trails.buffer] : [people.buffer, animals.buffer]);
 }
 
+// ---------- skip ahead: run years as fast as possible, then report what happened ----------
+const BIG = new Set(['war', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood']);
+let skip: { start: number; end: number; ev0: number; pop0: number[]; stopOnBig: boolean; cancel: boolean; lastUi: number; stoppedBy: string } | null = null;
+function startSkip(years: number, stopOnBig: boolean) {
+  if (!sim || skip) return;
+  speed = 0; sim.recordTrails = false;
+  const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
+  skip = { start: sim.tick, end: sim.tick + Math.round(years * tpy), ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '' };
+  skipSlice();
+}
+function popByCiv() { const a = sim!.civs.map(() => 0); for (const p of sim!.people) a[p.civ]++; return a; }
+function skipSlice() {
+  if (!sim || !skip) return;
+  const s = skip, t0 = performance.now();
+  let evIdx = sim.events.length;
+  while (sim.tick < s.end && !s.cancel && performance.now() - t0 < 120) {
+    sim.step(1);
+    if (s.stopOnBig && sim.events.length > evIdx) {
+      for (let k = evIdx; k < sim.events.length; k++) { const e = sim.events[k]; if (BIG.has(e.kind)) { s.stoppedBy = e.text; break; } }
+      evIdx = sim.events.length;
+      if (s.stoppedBy) break;
+    }
+  }
+  const now = performance.now();
+  if (now - s.lastUi > 400) { s.lastUi = now; post({ type: 'skipProgress', done: sim.tick - s.start, total: s.end - s.start, year: sim.year }); sendFrame(); }
+  if (sim.tick < s.end && !s.cancel && !s.stoppedBy) { setTimeout(skipSlice, 0); return; }
+  // done: summarise
+  const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
+  const firstYear = Math.floor(s.start / tpy), stats = sim.years.filter(y => y.year >= firstYear);
+  let births = 0, deaths = 0; for (const y of stats) { births += y.births; deaths += y.deaths; }
+  const evs = (s.ev0 <= sim.events.length ? sim.events.slice(s.ev0) : sim.events.filter(e => e.t >= s.start)).filter(e => e.important);
+  const pop1 = popByCiv();
+  post({ type: 'skipDone', years: (sim.tick - s.start) / tpy, year: sim.year, births, deaths, stoppedBy: s.stoppedBy, cancelled: s.cancel,
+    civs: sim.civs.map((c, i) => ({ name: c.name, color: c.color, before: s.pop0[i] ?? 0, after: pop1[i], alive: pop1[i] > 0 })),
+    events: evs.slice(-14).map(e => ({ year: Math.floor(e.t / tpy), text: e.text, kind: e.kind })) });
+  skip = null;
+  sendFrame(); sendTiles(true);
+}
+
 function loop() {
   const now = performance.now();
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  if (sim && speed > 0) {
+  if (sim && speed > 0 && !skip) {
     carry += dt * speed * BASE_TPS;
     const budgetEnd = now + 44; // ms of simulation per slice; the renderer runs on another thread
     let done = 0;
@@ -96,6 +135,8 @@ self.onmessage = (e: MessageEvent) => {
       case 'speed': speed = m.speed; carry = 0; if (sim) sim.recordTrails = speed > 0 && speed < 1; break;
       case 'follow': followId = m.id; break;
       case 'stepDay': if (sim) { sim.step(sim.cfg.ticksPerDay); sendFrame(); sendTiles(); } break;
+      case 'skip': if (sim) startSkip(m.years, !!m.stopOnBig); break;
+      case 'skipCancel': if (skip) skip.cancel = true; break;
       case 'stepYear': if (sim) { sim.step(sim.cfg.ticksPerDay * sim.cfg.daysPerYear); sendFrame(); sendTiles(); } break;
       case 'save': if (sim) post({ type: 'saved', req: m.req, json: saveSim(sim), meta: meta() }); break;
       case 'inspect': if (sim) post({ type: 'person', req: m.req, data: personDetail(sim, m.id) }); break;
