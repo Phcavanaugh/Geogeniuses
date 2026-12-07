@@ -9,7 +9,7 @@ import type { YearReport } from '../shared/sim/simple';
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 // bars show scores from LO to HI (50 = an average founder)
 const LO = 15, HI = 85;
-const pct = (v: number) => Math.max(0, Math.min(100, (v - LO) / (HI - LO) * 100));
+export const pct = (v: number) => Math.max(0, Math.min(100, (v - LO) / (HI - LO) * 100));
 
 const SIMPLE_PRESETS: Record<string, { label: string; set: Record<string, number> }> = {
   balanced: { label: 'Balanced', set: {} },
@@ -75,7 +75,7 @@ export function openSimpleDesigner(root: HTMLElement, start: CivSetup, usedColor
 }
 
 /** A bar: founder level marker, min–max range, ±1 SD band and the average. */
-function giftBar(b: YearReport['buckets'][number], preview?: number) {
+export function giftBar(b: YearReport['buckets'][number], preview?: number) {
   return h('div', { class: 'gbar' },
     h('i', { class: 'grange', style: { left: pct(b.min) + '%', width: Math.max(1, pct(b.max) - pct(b.min)) + '%' } }),
     h('i', { class: 'gsd', style: { left: pct(b.mean - b.sd) + '%', width: Math.max(1, pct(b.mean + b.sd) - pct(b.mean - b.sd)) + '%' } }),

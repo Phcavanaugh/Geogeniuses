@@ -1,6 +1,7 @@
 import { h, clear, img, fmt } from './dom';
 import { icon, flagURL } from './art';
 import { techIconURLs } from './techicons';
+import { giftBar, pct } from './simple';
 import { TRAITS, NT } from '../shared/genetics/genetics';
 
 export type Req = (msg: any) => Promise<any>;
@@ -176,9 +177,61 @@ export async function renderOverview(body: HTMLElement, req: Req, frame: any, ci
   } else body.appendChild(h('p', { class: 'mute' }, 'Charts appear after the first full year.'));
 }
 
-export async function renderGenetics(body: HTMLElement, req: Req, civ: number, trait: number, setTrait: (t: number) => void) {
+// The Genes tab: the seven big gifts first, a side-by-side comparison of peoples, and all the fine detail
+// (single traits, distributions, mutations) tucked under Details.
+let genesView: 'gifts' | 'compare' | 'details' = 'gifts';
+let openGift: string | null = null;
+export async function renderGenetics(body: HTMLElement, req: Req, civ: number, trait: number, setTrait: (t: number) => void, civs?: any[]) {
+  const redraw = () => renderGenetics(body, req, civ, trait, setTrait, civs);
+  const tabs = h('div', { class: 'row', style: { gap: '6px', margin: '4px 0 8px' } },
+    ...([['gifts', 'Gifts'], ['compare', 'Compare peoples'], ['details', 'Details']] as const).map(([k, label]) =>
+      h('button', { class: 'btn small ' + (genesView === k ? 'on' : 'dark'), onclick: () => { genesView = k; redraw(); } }, label)));
+  if (genesView !== 'details') {
+    const rr = await req({ type: 'report' });
+    const reports: any[] = rr.reports;
+    clear(body);
+    body.appendChild(h('div', { class: 'row' }, img(icon('dna')), h('h2', { class: 'grow' }, 'Genes')));
+    body.appendChild(tabs);
+    if (genesView === 'gifts') {
+      const r = reports.find(x => x.civ === civ) ?? reports[0];
+      if (!r) return;
+      body.appendChild(h('p', { class: 'mute', style: { margin: '0 0 6px', fontSize: '13px' } }, `${r.name}: the bar shows everyone's range, the white mark the average, the gold mark where the founders started. Tap a gift for what it does.`));
+      for (const b of r.buckets) {
+        const d = Math.round((b.mean - b.start) * 10) / 10;
+        const row = h('div', { class: 'gift' + (openGift === b.key ? ' sel' : '') },
+          h('div', { class: 'row', style: { gap: '6px' }, onclick: () => { openGift = openGift === b.key ? null : b.key; redraw(); } },
+            h('span', { class: 'gemoji' }, b.emoji), h('b', { class: 'gname' }, b.name), giftBar(b), h('span', { class: 'gval' }, b.mean.toFixed(0)),
+            Math.abs(d) < 0.5 ? h('span', { class: 'mute gch' }, '—') : h('span', { class: 'gch ' + (d > 0 ? 'good' : 'bad') }, (d > 0 ? '▲' : '▼') + Math.abs(d).toFixed(1))));
+        if (openGift === b.key) {
+          row.appendChild(h('div', { class: 'gift-why' }, h('span', { class: 'good' }, '+ ', b.blurb), ' ', h('span', { class: 'bad' }, '− ', b.cost)));
+          row.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `Average ${b.mean} (founders ${b.start}) · people range ${b.min}–${b.max} · variety ${b.sd}`));
+        }
+        body.appendChild(row);
+      }
+      body.appendChild(h('p', { class: 'mute', style: { fontSize: '13px' } }, 'Arrows show change since the founders: that is evolution. Wider bars mean more variety for nature to choose from.'));
+    } else {
+      const live = reports.filter(x => x.alive);
+      body.appendChild(h('p', { class: 'mute', style: { margin: '0 0 6px', fontSize: '13px' } }, 'Each bar is a people\'s average. Longer means more of that gift (zoomed in so small gaps show).'));
+      const keys = live[0]?.buckets.map((b: any) => b.key) ?? [];
+      for (const k of keys) {
+        const b0 = live[0].buckets.find((b: any) => b.key === k);
+        const vals = live.map(x => ({ x, b: x.buckets.find((b: any) => b.key === k) })).sort((a, b) => b.b.mean - a.b.mean);
+        const lo = Math.min(40, ...vals.map(v => v.b.mean - 3)), hi = Math.max(60, ...vals.map(v => v.b.mean + 3));
+        const box = h('div', { class: 'gift' }, h('div', { class: 'row', style: { gap: '6px' } }, h('span', { class: 'gemoji' }, b0.emoji), h('b', { class: 'gname' }, b0.name),
+          vals.length > 1 && vals[0].b.mean - vals[vals.length - 1].b.mean >= 1 ? h('span', { class: 'mute', style: { fontSize: '12px' } }, 'most: ' + vals[0].x.name) : h('span', { class: 'mute', style: { fontSize: '12px' } }, 'all about equal')));
+        for (const { x, b } of vals) box.appendChild(h('div', { class: 'cmp-row' },
+          h('span', { class: 'cmp-name' }, h('span', { style: { color: hexc(x.color) } }, '● '), x.name),
+          h('div', { class: 'cmp-track' }, h('i', { class: 'cmp-fill', style: { width: Math.max(2, (b.mean - lo) / (hi - lo) * 100) + '%', background: hexc(x.color) } })),
+          h('span', { class: 'gval' }, b.mean.toFixed(0))));
+        body.appendChild(box);
+      }
+      if (live.length < 2) body.appendChild(h('p', { class: 'mute' }, 'Only one people lives in this world, so there is no one to compare with yet.'));
+    }
+    return;
+  }
   const st = await req({ type: 'stats', trait });
   clear(body);
+  body.appendChild(tabs);
   const cur = st.current[civ], founders = st.civs[civ].founderStats;
   const ys = st.years.filter((y: any) => y.civ === civ);
   const sel = h('select', { onchange: () => setTrait(+sel.value) }, ...TRAITS.map((t, i) => h('option', { value: i, selected: i === trait }, t.name)));
