@@ -89,6 +89,8 @@ export interface Civ {
   buffs: Record<string, number>; // buff key -> tick it expires
   /** Simple mode: who nudges this civ each year. Missing = the player. */
   god?: CivGod;
+  /** A war party sent by a god: raid this settlement even if it's far away (until the tick). */
+  forcedRaid?: { target: number; until: number; announced?: boolean };
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }

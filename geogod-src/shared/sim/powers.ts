@@ -6,7 +6,7 @@ import { isWalkable } from '../world/world';
 import { founderGenome, NT, TRAITS, GEN } from '../genetics/genetics';
 import { MUTS, NM, expressedMask, applyMutTraits } from '../genetics/mutations';
 import { Rng } from '../rng';
-import { getRel } from './diplomacy';
+import { getRel, sendWarParty } from './diplomacy';
 import { spawnAnimals } from './animals';
 
 export interface PowerDef { key: string; name: string; cat: string; mana: number; cooldown: number; radius: number; target: 'tile' | 'person' | 'civ'; weekly: boolean; confirm?: boolean; desc: string }
@@ -116,8 +116,7 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
       if (!others.length) return { ok: false, message: 'There is no one else to fight' };
       const home = sim.settlements.find(x => x.civ === civ!.id && x.members.length);
       others.sort((x, y) => { const cx = sim.settlements.find(z => z.civ === x.id && z.members.length), cy = sim.settlements.find(z => z.civ === y.id && z.members.length); return (cx && home ? sim.dist(cx.center, home.center) : 1e9) - (cy && home ? sim.dist(cy.center, home.center) : 1e9); });
-      const rel = getRel(sim, civ!.id, others[0].id); rel.opinion = Math.max(-100, rel.opinion - 60); rel.truceUntil = 0;
-      msg = `${civ!.name} grow hostile towards ${others[0].name}.`; break;
+      msg = sendWarParty(sim, civ!, others[0]); break;
     }
     case 'inspire': civ!.knowledge += 120; msg = `${civ!.name} is struck by inspiration.`; break;
     case 'grant_tech': {

@@ -2,6 +2,7 @@
 // Called monthly from Sim.daily; behaviour hooks (warriors, raids, defence) live in sim.ts.
 import type { Sim } from './sim';
 import type { Civ, Relation, Person, Settlement } from './types';
+import { Act, Job } from './types';
 import { TI } from '../genetics/genetics';
 
 export function relKey(a: number, b: number) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
@@ -39,11 +40,26 @@ export function strength(sim: Sim, civ: number) {
   let s = 0; for (const p of sim.people) if (p.civ === civ && sim.isAdult(p)) s += combatPower(sim, p); return s;
 }
 
+const INCIDENTS = [
+  'Hunters from {X} and {Y} clash over a herd of deer.',
+  'A {X} scout is chased off {Y} land.',
+  '{Y} accuse {X} of stealing from their fields.',
+  'A quarrel at the border leaves {X} and {Y} bitter.',
+  '{X} woodcutters are caught felling trees in {Y} forests.',
+  'An insult at a {Y} feast angers the visiting {X}.',
+];
+
 export function diplomacyMonthly(sim: Sim) {
   const d = sim.cfg.diplomacy, r = sim.rng.events;
   const alive = sim.civs.filter(c => c.alive);
   const live = (c: Civ) => sim.settlements.filter(s => s.civ === c.id && s.members.length > 0);
   const foodDays = (s: Settlement) => s.store.food / Math.max(1, s.members.length);
+  // how many tiles of each pair's territories touch (competition for the same land)
+  const W = sim.world.w, own = sim.world.owner, border = new Map<number, number>();
+  for (let t = 0; t < own.length; t++) {
+    const a = own[t]; if (a < 0) continue;
+    for (const n of [t + 1, t + W]) { const b = own[n]; if (b === undefined || b < 0 || b === a || (n === t + 1 && n % W === 0)) continue; const k = a < b ? a * 64 + b : b * 64 + a; border.set(k, (border.get(k) ?? 0) + 1); }
+  }
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {
     const A = alive[i], B = alive[j];
     const rel = getRel(sim, A.id, B.id);
@@ -60,9 +76,26 @@ export function diplomacyMonthly(sim: Sim) {
     // opinion drifts with temperament, crowding and trade
     const temper = (c: number) => 2 * (avgTrait(sim, c, 'cooperation') - 0.5) + 2 * (avgTrait(sim, c, 'empathy') - 0.5) - 3 * (avgTrait(sim, c, 'aggression') - 0.5);
     let delta = temper(A.id) + temper(B.id) - near * d.borderFriction + (r.next() - 0.5) * 4;
+    // competition: long shared borders, crowded land and a much stronger neighbour all breed resentment
+    const touching = border.get(A.id < B.id ? A.id * 64 + B.id : B.id * 64 + A.id) ?? 0;
+    delta -= Math.min(d.borderTileFrictionMax, touching / d.borderTilesPerPoint);
+    const crowded = [...sa, ...sb].some(s => s.members.length > sim.cfg.migration.crowdedPop);
+    if (crowded && touching > 0) delta -= d.crowdFriction;
+    const sA0 = strength(sim, A.id), sB0 = strength(sim, B.id);
+    if (Math.max(sA0, sB0) > d.greedRatio * Math.max(0.01, Math.min(sA0, sB0))) delta -= d.greedFriction;
     if (rel.state === 'ally') delta += 1;
     if (rel.state === 'war') delta -= 1;
-    rel.opinion = Math.max(-100, Math.min(100, rel.opinion + delta));
+    // over time grudges fade and warm feelings cool (pull toward neutral)
+    rel.opinion += delta - rel.opinion * d.opinionDecay;
+    // border incidents: hunters clash, herds are stolen, someone is insulted
+    if (rel.state !== 'war' && r.chance(d.incidentChance * (rel.state === 'ally' ? 0.3 : 1) * (touching > 0 ? 1.5 : 1))) {
+      const hit = d.incidentMin + r.next() * (d.incidentMax - d.incidentMin);
+      rel.opinion -= hit;
+      const [X, Y] = r.chance(0.5) ? [A, B] : [B, A];
+      const what = INCIDENTS[r.int(INCIDENTS.length)];
+      sim.logEvent(X.id, 'incident', what.replace('{X}', X.name).replace('{Y}', Y.name), false);
+    }
+    rel.opinion = Math.max(-100, Math.min(100, rel.opinion));
 
     if (rel.state === 'war') {
       const sA = strength(sim, A.id), sB = strength(sim, B.id);
@@ -77,7 +110,9 @@ export function diplomacyMonthly(sim: Sim) {
       for (const [X, Y] of [[A, B], [B, A]] as const) {
         const wl = warlike(sim, X.id), fed = sim.people.filter(p => p.civ === X.id).reduce((a, p) => a + p.fed, 0) / Math.max(1, sim.people.filter(p => p.civ === X.id).length);
         const ratio = strength(sim, X.id) / Math.max(0.01, strength(sim, Y.id));
-        if (fed > 0.55 && (wl > 0.55 || (wl > 0.4 && ratio > 1.3)) && r.chance(0.25 + wl * 0.3)) { declareWar(sim, rel, X, Y); break; }
+        // any people can be pushed to war; warlike and stronger ones get there sooner, peaceful ones rarely
+        const pr = (0.04 + wl * 0.16 + (ratio > 1.2 ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2));
+        if (fed > 0.45 && r.chance(pr)) { declareWar(sim, rel, X, Y); break; }
       }
       if ((rel.state as string) === 'war') continue;
     }
@@ -134,6 +169,28 @@ export function makePeace(sim: Sim, rel: Relation, loser: Civ | null) {
   const text = loser ? `${loser.name} sue for peace. The war between ${A.name} and ${B.name} is over.` : `${A.name} and ${B.name}, weary of war, make peace.`;
   sim.logEvent(A.id, 'peace', text, true);
   for (const s of sim.settlements) if ((s.civ === A.id || s.civ === B.id) && s.members.length) sim.assignJobs(s, s.members.map(id => sim.byId.get(id)!).filter(Boolean));
+}
+
+/** A god-sent war party: war is declared at once and the attackers' fittest adults march on the nearest
+ *  enemy settlement they can walk to, however far, so at least one skirmish happens. */
+export function sendWarParty(sim: Sim, X: Civ, Y: Civ): string {
+  const rel = getRel(sim, X.id, Y.id);
+  rel.opinion = Math.max(-100, rel.opinion - 60); rel.truceUntil = 0; rel.contact = true;
+  if (rel.state !== 'war') declareWar(sim, rel, X, Y);
+  const homes = sim.settlements.filter(s => s.civ === X.id && s.members.length);
+  let best: [Settlement, Settlement] | null = null, bd = Infinity;
+  for (const h of homes) for (const t of sim.settlements) {
+    if (t.civ !== Y.id || !t.members.length || sim.world.landmass[t.center] !== sim.world.landmass[h.center]) continue;
+    const dd = sim.dist(h.center, t.center); if (dd < bd) { bd = dd; best = [h, t]; }
+  }
+  if (!best) return `${X.name} declare war on ${Y.name}, but the sea keeps their armies apart.`;
+  const [from, target] = best;
+  X.forcedRaid = { target: target.id, until: sim.tick + 40 * sim.cfg.ticksPerDay };
+  const fighters = from.members.map(id => sim.byId.get(id)!).filter(p => p && p.health > p.maxHealth * 0.4 && sim.isAdult(p))
+    .sort((a, b) => combatPower(sim, b) - combatPower(sim, a) || a.id - b.id);
+  const party = fighters.slice(0, Math.max(2, Math.min(8, Math.round(fighters.length * 0.25))));
+  for (const p of party) { p.job = Job.Warrior; p.raidCd = 0; p.pathFor = -1; sim.start(p, Act.Raid); }
+  return `A war party of ${party.length} from ${from.name} marches on ${target.name}!`;
 }
 
 /** A raided settlement with no adults left to defend it is taken over; its people join the conquerors. */
