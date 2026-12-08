@@ -35,7 +35,9 @@
   "infantYears": 3
  },
  "selection": {
-  "strength": 3
+  "_doc": "Natural selection. strength: in standard deviations of fitness, a person one SD fitter has e^strength times the chance to have and raise children. adaptStep: points each newborn's genes move toward the gifts nature favours (a game shortcut so evolution shows within a generation).",
+  "strength": 0.9,
+  "adaptStep": 15
  },
  "reproduction": {
   "urgeBasePerDay": 0.008,
@@ -148,9 +150,10 @@
   "incidentChance": 0.015,
   "incidentMin": 10,
   "incidentMax": 24,
-  "warThreshold": -40,
+  "warThreshold": -45,
+  "warChance": 0.7,
   "peaceWeariness": 45,
-  "truceYears": 12,
+  "truceYears": 15,
   "allyThreshold": 60,
   "warriorShare": 0.2,
   "raidRange": 70,

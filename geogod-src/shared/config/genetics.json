@@ -3,7 +3,7 @@
   "model": "loci",
   "lociPerTrait": 4,
   "developmentNoiseSd": 1.0,
-  "smallMutationChancePerAllele": 0.004,
+  "smallMutationChancePerAllele": 0.007,
   "smallMutationSd": 2.0,
   "rareMutationChancePerAllele": 0.0004,
   "rareMutationSd": 12.0,

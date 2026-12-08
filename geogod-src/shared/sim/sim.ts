@@ -8,7 +8,7 @@ const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChanc
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
-import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
+import { BUCKET_BY, applyBlessing, bucketStats, BlessAction, adaptGenome } from '../genetics/buckets';
 import { initGenerations, type GenState } from './generations';
 import { computeSelection, fitMul, Selection } from './selection';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
@@ -733,6 +733,8 @@ export class Sim {
     const boost = (mother.mutBoost > this.tick || (father.mutBoost ?? 0) > this.tick) ? 10 : 1;
     const g0 = boost > 1 ? { ...GEN_BOOST } : undefined;
     const genome = inheritGenome(mother.genome, pg, mother.p, father.p, r, g0 as any);
+    const sel = this.selection[mother.civ];
+    if (sel) adaptGenome(genome, sel.w, this.cfg.selection?.adaptStep ?? 0);
     const pheno = expressPhenotype(genome, r);
     const mut = inheritMuts(mother.mut, father.mut ?? emptyMutAlleles(), r, boost);
     const mx = expressedMask(mut);
@@ -2303,7 +2305,7 @@ export class Sim {
     for (const c of this.civs) {
       const pop = this.people.filter(p => p.civ === c.id);
       if (!pop.length) { delete this.selection[c.id]; continue; }
-      this.selection[c.id] = computeSelection(y, pop, this.years.filter(x => x.civ === c.id).slice(-3), this.era(c));
+      this.selection[c.id] = computeSelection(y, pop, this.years.filter(x => x.civ === c.id).slice(-5), this.era(c), this.selection[c.id]);
     }
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };

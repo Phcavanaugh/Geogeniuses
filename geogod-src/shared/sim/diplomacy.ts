@@ -114,7 +114,7 @@ export function diplomacyMonthly(sim: Sim) {
         const wl = warlike(sim, X.id), fed = sim.people.filter(p => p.civ === X.id).reduce((a, p) => a + p.fed, 0) / Math.max(1, sim.people.filter(p => p.civ === X.id).length);
         const ratio = strength(sim, X.id) / Math.max(0.01, strength(sim, Y.id));
         // any people can be pushed to war; warlike and stronger ones get there sooner, peaceful ones rarely
-        const pr = (0.04 + wl * 0.16 + (ratio > 1.2 ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2));
+        const pr = d.warChance * (0.04 + wl * 0.16 + (ratio > 1.2 ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2));
         if (fed > 0.45 && r.chance(pr)) { declareWar(sim, rel, X, Y); break; }
       }
       if ((rel.state as string) === 'war') continue;

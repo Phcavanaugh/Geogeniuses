@@ -12,6 +12,13 @@
 ## Modes
 - **Free Play** (built): any seed, 64–256 tiles, 1–4 civilizations, designer with optional point budget,
   speeds pause/1×/2×/4×/8×/16×/32×, single-day step, save/load/duplicate/delete.
+- **Evolution tuning (Dec 2026)**: evolution is deliberately faster than real life so it shows within a generation.
+  Selection is measured in standard deviations of fitness (`selection.strength` 0.9: one SD fitter ≈ 2.5× the
+  children), nature's pressure is sharpened toward the top gifts and smoothed year to year, and each newborn's genes are
+  pushed `selection.adaptStep` (15) points toward the favoured gifts, split by weight. Result in a 3-civ, 40-year
+  headless test: the most-favoured gift moves ~7 points (was ~1–2) and variety grows. Measure with
+  `npx tsx tools/balance-evo-war.ts`.
+- **War tuning (Dec 2026)**: wars are ~30–40% rarer — `warThreshold` −45 (was −40), `warChance` 0.7, `truceYears` 15.
 - **Generations** (built, simple mode only; chosen under "Time" on the new-world screen): the game is played in rounds
   instead of yearly stops. Each round opens with planning: the god has 3 gift points per civilization it guides — each one
   either adds variety to a gift, or strengthens one gift by 3 points by taking 3 from another (written into the genes, so
