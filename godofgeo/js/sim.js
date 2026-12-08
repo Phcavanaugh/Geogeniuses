@@ -10,7 +10,19 @@ export const GENE_INFO = {
   brain: { emoji: '🧠', name: 'Brains', up: 'Wise',   down: 'Simple',     latUp: 'sapiens',  latDown: 'simplex',    good: 'Finds more food', bad: 'Fewer, slower babies' },
   fins:  { emoji: '🐟', name: 'Fins',   up: 'Finned', down: 'Landbound',  latUp: 'natans',   latDown: 'terrestris', good: 'Swims floods, catches fish', bad: 'Clumsy on land' },
 };
+/** Plain-language guide to what each trait does (shown in the trait guide). */
+export const GENE_GUIDE = {
+  size:  { helps: ['Keeps warm in the cold', 'Stands up to beasts and wins battles', 'Shrugs off plague a little'], hurts: ['Eats more food', 'Overheats in a drought'], matters: ['ice', 'beasts'] },
+  fur:   { helps: ['The best protection from cold'], hurts: ['Deadly in heat'], matters: ['ice', 'drought'] },
+  legs:  { helps: ['Outruns beasts', 'Forages farther, so more food', 'Helps win battles'], hurts: ['No real downside'], matters: ['beasts', 'drought'] },
+  horns: { helps: ['Fights off beasts', 'Wins battles against neighbours'], hurts: ['Eats more food'], matters: ['beasts'] },
+  brain: { helps: ['Finds much more food'], hurts: ['Eats a little more', 'Fewer babies'], matters: ['drought'] },
+  fins:  { helps: ['Survives floods', 'Catches fish, which matters more as the sea rises'], hurts: ['Above-average fins make finding food on land harder'], matters: ['seas'] },
+};
 export const MAX_GEN = 8;
+/** How many rival peoples share the land. */
+export const RIVALS = 3;
+const TRIBE_NAMES = ['the Other Ones', 'the Hill Folk', 'the Marsh Clan', 'the Stone Eaters', 'the Night Callers', 'the Red Hands'];
 const POP_CAP = 64;
 /** How many people the land feeds at normal food. */
 const LAND = 30;
@@ -72,15 +84,15 @@ export const CARDS = {
   winter:   { name: 'Long Winter', emoji: '❄️', good: 'Survivors pass on thicker fur and bigger bodies.', bad: 'A hard freeze this generation.', apply: (st, m) => { m.cold += 0.3; m.push.fur += 7; m.push.size += 5; } },
   manna:    { name: 'Manna', emoji: '🍞', good: 'Food falls from the sky: almost no one starves and many are born.', bad: 'Easy living: your people do not evolve this generation.', apply: (st, m) => { m.food *= 1.9; m.noEvolve = true; } },
   storm:    { name: 'Mutation Storm', emoji: '⚡', good: 'Children are born wildly different from their parents. Some will be remarkable.', bad: '1 in 5 babies does not survive.', apply: (st, m) => { m.variation *= 3; m.stillborn = 0.2; } },
-  prophet:  { name: 'Prophet', emoji: '📯', good: 'Every family has an extra child.', bad: 'The rivals see you as a threat and raid you.', apply: (st, m) => { m.extraKids += 1; m.raid = Math.max(m.raid, 0.85); } },
+  prophet:  { name: 'Prophet', emoji: '📯', good: 'Every family has an extra child.', bad: 'The strongest neighbour sees you as a threat and raids you.', apply: (st, m) => { m.extraKids += 1; m.raid = Math.max(m.raid, 0.85); m.raidBy = strongestTribe(st); } },
   plague:   { name: 'Plague', emoji: '🦠', good: 'Survivors and all their children are immune forever. The land feeds fewer mouths for 2 generations.', bad: 'A sickness sweeps through this generation.', apply: (st, m) => { m.plague = 0.38; st.immune = true; st.lasting.push({ key: 'emptyLand', gens: 3, food: 1.3 }); } },
   breed:    { name: 'Breed for', gene: true, emoji: '🧬', good: c => `Those with the most ${geneName(c)} have most of the children.`, bad: 'Others resent it: 25% fewer births.', apply: (st, m, c) => { m.breed = c.gene; m.birthMul *= 0.75; } },
   hand:     { name: 'Divine Hand:', gene: true, emoji: '✋', good: c => `Your heir's children are born with far more ${geneName(c)}.`, bad: 'It costs them something else, at random.', apply: (st, m, c) => { m.hand = c.gene; } },
   hunt:     { name: 'Great Hunt', emoji: '🏹', good: 'Beasts are driven off for this generation and the next.', bad: 'Your 3 boldest hunters die in the hunt.', apply: (st, m) => { m.pred -= 0.35; m.huntDeaths = 3; st.lasting.push({ key: 'hunted', gens: 2, pred: -0.2 }); } },
   fire:     { name: 'Gift of Fire', emoji: '🔥', once: true, good: 'Cold is far less deadly, forever.', bad: 'Forests burn: little food this generation.', apply: (st, m) => { st.fire = true; m.food *= 0.7; } },
   exodus:   { name: 'Exodus', emoji: '🧭', good: 'Your people find a sheltered land: the catastrophe hits half as hard this generation.', bad: '1 in 5 is lost on the road.', apply: (st, m) => { m.shelter = 0.5; m.roadDeaths = 0.2; } },
-  raidCard: { name: 'Raid the Rivals', emoji: '⚔️', good: 'Win and you take their food and 3 of their people join you.', bad: 'Lose and your warriors die.', apply: (st, m) => { m.attack = true; } },
-  wedding:  { name: 'Royal Wedding', emoji: '💍', once: true, good: 'Peace with the rivals forever, and 3 of them marry into your people.', bad: 'The rivals grow fat on your gifts.', apply: (st, m) => { st.peace = true; m.wedding = true; st.rival.food *= 1.3; } },
+  raidCard: { name: 'Raid the Weakest', emoji: '⚔️', good: 'Attack the weakest neighbour. Win and you take their food and 3 of their people join you.', bad: 'Lose and your warriors die.', apply: (st, m) => { m.attack = true; } },
+  wedding:  { name: 'Royal Wedding', emoji: '💍', once: true, good: 'Peace forever with your strongest neighbour, and 3 of them marry into your people.', bad: 'They grow fat on your gifts.', apply: (st, m) => { const t = strongestTribe(st); if (t >= 0) { st.rivals[t].peace = true; st.rivals[t].food *= 1.3; m.wedding = t; } } },
   twins:    { name: 'Twin Moon', emoji: '🌙', good: 'Twins everywhere: half again as many children.', bad: 'Too many mouths: food runs short.', apply: (st, m) => { m.birthMul *= 1.5; m.food *= 0.8; } },
   grove:    { name: 'Sacred Grove', emoji: '🌳', once: true, good: 'Food is plentiful for the rest of the run.', bad: 'The wild returns: more beasts forever.', apply: (st) => { st.lasting.push({ key: 'grove', gens: 99, food: 1.3, pred: 0.15 }); } },
   elders:   { name: 'Wise Elders', emoji: '🦉', good: 'Children are born wiser, and next time you see 4 cards.', bad: 'Fewer children this generation.', apply: (st, m) => { m.push.brain += 9; m.birthMul *= 0.8; st.bigHand = true; } },
@@ -119,14 +131,19 @@ export function newRun({ seed = String(Date.now()), cata = 'ice', deck = BASE_DE
   const st = {
     seed, cata, gen: 1, phase: 'draft', nextId: 1, rngState: 0,
     deck: [...deck], used: [], hand: [], lasting: [], fire: false, immune: false, peace: false, bigHand: false, smallHand: false,
-    people: [], rival: { people: [], food: 1, name: 'the Other Ones', hue: 0 },
+    people: [], rivals: [],
     ruler: -1, dynasty: [], speciesNames: [], founderAvg: null, history: [], log: [], lastPlay: null, over: false, won: false,
   };
   const hue = rng.int(360);
   for (let i = 0; i < 14; i++) st.people.push(newPerson(st, rng, founderGenes(rng), hue + rng.normal(0, 8), { sex: i % 2 }));
-  st.rival.hue = (hue + 150 + rng.int(60)) % 360;
-  const rbase = {}; for (const k of GENES) rbase[k] = 50 + rng.normal(0, 8);
-  for (let i = 0; i < 12; i++) st.rival.people.push(newPerson(st, rng, founderGenes(rng, rbase), st.rival.hue + rng.normal(0, 8), { sex: i % 2 }));
+  const names = rng.shuffle([...TRIBE_NAMES]);
+  for (let t = 0; t < RIVALS; t++) {
+    // each neighbour starts with its own leanings (one may already suit what is coming)
+    const tribe = { id: t, name: names[t], hue: (hue + 90 + t * 95 + rng.int(40)) % 360, food: 1, peace: false, people: [], gone: 0 };
+    const rbase = {}; for (const k of GENES) rbase[k] = 50 + rng.normal(0, 12);
+    for (let i = 0; i < 10; i++) tribe.people.push(newPerson(st, rng, founderGenes(rng, rbase), tribe.hue + rng.normal(0, 8), { sex: i % 2, tribe: t }));
+    st.rivals.push(tribe);
+  }
   st.founderAvg = avgGenes(st.people);
   // the founding ruler: the most remarkable founder
   const first = [...st.people].sort((a, b) => geneDist(b.genes, st.founderAvg) - geneDist(a.genes, st.founderAvg))[0];
@@ -182,8 +199,9 @@ function baseMods(st) {
     if (l.food) m.food *= l.food;
     if (l.pred) m.pred += l.pred;
   }
-  // rivals grow restless when they outnumber you
-  if (!st.peace && st.rival.people.length > st.people.length * 1.2) m.raid = 0.5;
+  // a neighbour that outnumbers you grows restless
+  const big = strongestTribe(st);
+  if (big >= 0 && st.rivals[big].people.length > st.people.length * 1.15) { m.raid = 0.45; m.raidBy = big; }
   return m;
 }
 
@@ -208,10 +226,10 @@ function gather(p, m) { const g = p.genes; return Math.max(0.3, 1 + 0.006 * (g.l
 const ADAPT = { cold: { fur: 1, size: 0.6 }, heat: { fur: -1, size: -0.6 }, beasts: { legs: 0.8, horns: 0.8, size: 0.4 }, flood: { fins: 1.2 }, starvation: { size: -0.6, brain: 0.6, legs: 0.5 }, plague: { size: 0.3 } };
 
 /** Hazards then births for one people. Records deaths; returns survivors. */
-function cull(st, list, m, r, events, own, protectRuler) {
+function cull(st, list, m, r, events, own, protectRuler, foodMul = 1) {
   const pop = list.length;
   // food: if the people gather less than they need, the shortfall falls hardest on the hungriest
-  const supply = list.reduce((a, p) => a + gather(p, m), 0) * LAND / Math.max(LAND, pop) * (own ? 1 : st.rival.food);
+  const supply = list.reduce((a, p) => a + gather(p, m), 0) * LAND / Math.max(LAND, pop) * foodMul;
   const demand = list.reduce((a, p) => a + need(p), 0);
   const short = Math.max(0, 1 - supply / demand);
   const dead = new Set(), causes = {};
@@ -304,7 +322,7 @@ function adaptFrom(causes, total, m) {
 function resolveGeneration(st, m, card) {
   const r = rngOf(st);
   const events = [];
-  const before = { pop: st.people.length, avg: avgGenes(st.people), rivalPop: st.rival.people.length };
+  const before = { pop: st.people.length, avg: avgGenes(st.people), rivalPop: rivalCount(st) };
   let people = [...st.people];
   const extraDeaths = {};
   const kill = (p, cause, t) => { people = people.filter(q => q !== p); extraDeaths[cause] = (extraDeaths[cause] ?? 0) + 1; events.push({ t, kind: 'death', id: p.id, cause, own: true }); };
@@ -313,52 +331,58 @@ function resolveGeneration(st, m, card) {
   if (m.huntDeaths) for (const p of [...people].sort((a, b) => b.genes.horns - a.genes.horns).slice(0, m.huntDeaths)) if (people.length > 2) kill(p, 'hunt', 0.1 + 0.2 * r.next());
   // raids
   let raidResult = null;
-  if (m.attack || (!st.peace && m.raid && r.chance(m.raid))) raidResult = fight(st, people, m.attack, r, events, kill);
+  const foe = m.attack ? weakestTribe(st) : m.raidBy ?? strongestTribe(st);
+  if (foe >= 0 && (m.attack || (m.raid && r.chance(m.raid)))) raidResult = fight(st, people, m.attack, foe, r, events);
   people = people.filter(p => !raidResult?.lost?.includes(p.id));
   if (raidResult?.won && m.attack) m.food *= 1.4;
   // newcomers
   const joiners = [];
-  const takeRivals = n => { for (let i = 0; i < n && st.rival.people.length > 2; i++) { const q = st.rival.people.splice(r.int(st.rival.people.length), 1)[0]; q.hue = q.hue; joiners.push(q); events.push({ t: 0.15 + 0.2 * r.next(), kind: 'join', id: q.id, own: true }); } };
-  if (raidResult?.won && m.attack) takeRivals(3);
-  if (m.wedding) takeRivals(3);
+  const takeRivals = (n, t) => { const tp = st.rivals[t].people; for (let i = 0; i < n && tp.length > 2; i++) { const q = tp.splice(r.int(tp.length), 1)[0]; delete q.tribe; joiners.push(q); events.push({ t: 0.15 + 0.2 * r.next(), kind: 'join', id: q.id, from: t, own: true }); } };
+  if (raidResult?.won && m.attack) takeRivals(3, foe);
+  if (m.wedding !== false && m.wedding != null) takeRivals(3, m.wedding);
   for (let i = 0; i < m.strangers; i++) { const s = newPerson(st, r, founderGenes(r, Object.fromEntries(GENES.map(g => [g, r.pick([20, 50, 80])]))), r.int(360)); joiners.push(s); events.push({ t: 0.15 + 0.2 * r.next(), kind: 'join', id: s.id, own: true }); }
   people.push(...joiners);
   // hazards
   const { alive, causes } = cull(st, people, m, r, events, true, true);
   for (const [k, v] of Object.entries(extraDeaths)) causes[k] = (causes[k] ?? 0) + v;
-  const rivalM = { ...baseMods(st), push: Object.fromEntries(GENES.map(g => [g, 0])), food: envFor(st).food, cold: envFor(st).cold, heat: envFor(st).heat, flood: envFor(st).flood, pred: envFor(st).pred };
-  const rc = cull(st, st.rival.people, rivalM, r, events, false, false);
+  const rivalM = { ...baseMods(st), push: Object.fromEntries(GENES.map(g => [g, 0])), food: envFor(st).food, cold: envFor(st).cold, heat: envFor(st).heat, flood: envFor(st).flood, pred: envFor(st).pred, raid: 0, breed: null, hand: null, extraKids: 0, birthMul: 1, noEvolve: false };
+  const rcs = st.rivals.map(t => { const c = cull(st, t.people, rivalM, r, events, false, false, t.food); for (const e of events) if (!e.own && e.tribe == null) e.tribe = t.id; return c; });
   // breeding (selection happens through who survived and, for some cards, who has most children)
   const push = adaptFrom(causes, before.pop, m);
   if (m.breed) push[m.breed] += 4;
   const kids = breed(st, alive, m, r, events, true, push);
-  const rKids = breed(st, rc.alive, rivalM, r, events, false, adaptFrom(rc.causes, st.rival.people.length, rivalM));
+  const rKids = st.rivals.map((t, i) => { const k = breed(st, rcs[i].alive, rivalM, r, events, false, adaptFrom(rcs[i].causes, t.people.length, rivalM)); for (const c of k) c.tribe = t.id; for (const e of events) if (!e.own && e.tribe == null) e.tribe = t.id; return k; });
   // the old generation passes on; children become the new generation
   const oldRuler = alive.find(p => p.id === st.ruler) ?? null;
-  st.people = kids; st.rival.people = rKids;
+  st.people = kids;
+  const lostTribes = [];
+  st.rivals.forEach((t, i) => {
+    t.people = rKids[i];
+    for (const sex of [0, 1]) if (t.people.length && !t.people.some(p => p.sex === sex)) { const e = rcs[i].alive.find(p => p.sex === sex); if (e) t.people.push(e); }
+    if (!t.people.length && !t.gone) { t.gone = st.gen; lostTribes.push(t.name); }
+  });
   // a people never dies out just because the children were all boys or all girls: a surviving elder stays on
   for (const sex of [0, 1]) if (!st.people.some(p => p.sex === sex)) {
     const elder = alive.find(p => p.sex === sex);
     if (elder) { elder.elder = true; st.people.push(elder); }
   }
-  if (st.rival.people.length === 0 && rc.alive.length >= 2) st.rival.people = rc.alive.slice(0, 2);
   for (const l of st.lasting) { if (l.skipFirst) l.skipFirst = false; l.gens--; }
   st.lasting = st.lasting.filter(l => l.gens > 0);
   const after = avgGenes(st.people.length ? st.people : alive);
   const play = {
     gen: st.gen, card, env: { cold: m.cold, heat: m.heat, pred: m.pred, flood: m.flood, food: m.food, fish: m.fish }, events: events.sort((a, b) => a.t - b.t),
-    adults: people.map(p => p.id), rivals: [...rc.alive.map(p => p.id), ...[...events].filter(e => !e.own && e.kind === 'death').map(e => e.id)],
+    adults: people.map(p => p.id), rivals: [...rcs.flatMap(c => c.alive.map(p => p.id)), ...[...events].filter(e => !e.own && e.kind === 'death').map(e => e.id)], lostTribes,
     deaths: causes, births: kids.length, survivors: alive.length, popBefore: before.pop, popAfter: st.people.length,
-    rivalBefore: before.rivalPop, rivalAfter: st.rival.people.length, raid: raidResult ? { won: raidResult.won, attacked: !!m.attack, lostN: raidResult.lost.length, killedN: raidResult.killed } : null,
+    rivalBefore: before.rivalPop, rivalAfter: rivalCount(st), raid: raidResult ? { won: raidResult.won, attacked: !!m.attack, tribe: st.rivals[foe].name, lostN: raidResult.lost.length, killedN: raidResult.killed } : null,
     joined: joiners.length, avgBefore: before.avg, avgAfter: after, rulerSurvived: !!oldRuler, rulerKids: kids.filter(k => k.mother === st.ruler || k.father === st.ruler).map(k => k.id),
-    people: Object.fromEntries([...people, ...kids].map(p => [p.id, p])), rivalPeople: Object.fromEntries([...rc.alive, ...rKids].map(p => [p.id, p])),
+    people: Object.fromEntries([...people, ...kids].map(p => [p.id, p])), rivalPeople: Object.fromEntries([...rcs.flatMap(c => c.alive), ...rKids.flat()].map(p => [p.id, p])),
   };
   saveRng(st, r);
   // species
   const d = geneDist(after, st.founderAvg);
   const level = Math.floor(d / 22);
   if (st.people.length && level > st.speciesNames.length) { const nm = speciesName(after, st.founderAvg); st.speciesNames.push({ gen: st.gen, ...nm }); play.newSpecies = nm; }
-  st.history.push({ gen: st.gen, card: cardText(card).name, pop: st.people.length, deaths: causes, births: kids.length, avg: after, rival: st.rival.people.length });
+  st.history.push({ gen: st.gen, card: cardText(card).name, pop: st.people.length, deaths: causes, births: kids.length, avg: after, rival: rivalCount(st) });
   // what's next
   if (st.people.length === 0 || (st.gen < MAX_GEN && !(st.people.some(p => p.sex === 0) && st.people.some(p => p.sex === 1)))) {
     st.over = true; st.won = false; st.phase = 'end'; play.extinct = true;
@@ -369,17 +393,23 @@ function resolveGeneration(st, m, card) {
   return play;
 }
 
-function fight(st, people, weAttack, r, events, kill) {
+export const rivalCount = st => st.rivals.reduce((a, t) => a + t.people.length, 0);
+const tribePower = t => t.people.reduce((a, p) => a + (0.4 * p.genes.horns + 0.3 * p.genes.size + 0.3 * p.genes.legs) / 100, 0);
+/** The biggest neighbour you are not at peace with (-1 if none). */
+export function strongestTribe(st) { let b = -1; st.rivals.forEach((t, i) => { if (!t.peace && t.people.length && (b < 0 || t.people.length > st.rivals[b].people.length)) b = i; }); return b; }
+function weakestTribe(st) { let b = -1; st.rivals.forEach((t, i) => { if (!t.peace && t.people.length > 2 && (b < 0 || tribePower(t) < tribePower(st.rivals[b]))) b = i; }); return b; }
+
+function fight(st, people, weAttack, ti, r, events) {
+  const tribe = st.rivals[ti];
   const pow = list => list.reduce((a, p) => a + (0.4 * p.genes.horns + 0.3 * p.genes.size + 0.3 * p.genes.legs) / 100, 0);
-  const us = pow(people) * (0.8 + 0.4 * r.next()), them = pow(st.rival.people) * (0.8 + 0.4 * r.next());
+  const us = pow(people) * (0.8 + 0.4 * r.next()), them = pow(tribe.people) * (0.8 + 0.4 * r.next());
   const won = us >= them;
   const lost = [];
   const ourLoss = won ? 0.08 : 0.22, theirLoss = won ? 0.22 : 0.08;
   for (const p of [...people]) if (people.length - lost.length > 2 && r.chance(ourLoss)) { lost.push(p.id); events.push({ t: 0.15 + 0.2 * r.next(), kind: 'death', id: p.id, cause: 'battle', own: true }); }
   let killed = 0;
-  for (const p of [...st.rival.people]) if (st.rival.people.length > 3 && r.chance(theirLoss)) { st.rival.people.splice(st.rival.people.indexOf(p), 1); killed++; events.push({ t: 0.15 + 0.2 * r.next(), kind: 'death', id: p.id, cause: 'battle', own: false }); }
-  events.push({ t: 0.12, kind: 'raid', won, attacked: weAttack });
-  void kill;
+  for (const p of [...tribe.people]) if (tribe.people.length > 3 && r.chance(theirLoss)) { tribe.people.splice(tribe.people.indexOf(p), 1); killed++; events.push({ t: 0.15 + 0.2 * r.next(), kind: 'death', id: p.id, cause: 'battle', own: false, tribe: ti }); }
+  events.push({ t: 0.12, kind: 'raid', won, attacked: weAttack, tribe: ti });
   return { won, lost, killed };
 }
 
@@ -418,8 +448,10 @@ export function score(st) {
   const evo = geneDist(avgGenes(st.people.length ? st.people : [{ genes: st.founderAvg }]), st.founderAvg);
   const unbroken = st.dynasty.every((d, i) => i === 0 || d.line);
   const stars = !st.won ? 0 : 1 + (pop >= 20 ? 1 : 0) + (st.speciesNames.length >= 2 ? 1 : 0);
-  const pts = st.won ? Math.round(pop * 10 + evo * 3 + (unbroken ? 50 : 0) + (pop > st.rival.people.length ? 40 : 0)) : Math.round(st.gen * 10 + evo);
-  return { stars, pts, pop, evo: Math.round(evo), unbroken, beatRivals: pop > st.rival.people.length };
+  const pts = st.won ? Math.round(pop * 10 + evo * 3 + (unbroken ? 50 : 0) + (pop > biggestRival(st) ? 40 : 0)) : Math.round(st.gen * 10 + evo);
+  return { stars, pts, pop, evo: Math.round(evo), unbroken, beatRivals: pop > biggestRival(st) };
+}
+export function biggestRival(st) { return Math.max(0, ...st.rivals.map(t => t.people.length));
 }
 
 /** How ready one person is for a given generation's world (0 = doomed, 1 = safe), ignoring food. */

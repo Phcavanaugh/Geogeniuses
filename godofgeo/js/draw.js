@@ -123,12 +123,13 @@ export function makeWorld(seed) {
     tree.push(r.next() < 0.22 ? r.next() : -1);
     rock.push(r.next() < 0.05);
   }
-  const home = { x: COLS * 0.38, y: ROWS * 0.52 }, rival = { x: COLS * 0.82, y: ROWS * 0.4 };
+  const home = { x: COLS * 0.36, y: ROWS * 0.5 };
+  const rivals = [{ x: COLS * 0.84, y: ROWS * 0.27 }, { x: COLS * 0.8, y: ROWS * 0.74 }, { x: COLS * 0.58, y: ROWS * 0.13 }];
   // make sure both camps are on high ground
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    for (const c of [home, rival]) { const d = Math.hypot(x - c.x, y - c.y); if (d < 4) elev[y * COLS + x] = Math.max(elev[y * COLS + x], 0.75 - d * 0.04); }
+    for (const c of [home, ...rivals]) { const d = Math.hypot(x - c.x, y - c.y); if (d < 4) elev[y * COLS + x] = Math.max(elev[y * COLS + x], 0.75 - d * 0.04); }
   }
-  return { cols: COLS, rows: ROWS, elev, tree, rock, home, rival, seed };
+  return { cols: COLS, rows: ROWS, elev, tree, rock, home, rivals, seed };
 }
 
 /** Paint the world for this generation's conditions. env: { cold, heat, flood, pred } */
