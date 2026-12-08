@@ -2,7 +2,16 @@
 // traits gets its own look. Coordinates are in the parts' 512×512 space: the base body's feet rest at y = GROUND.
 
 const PARTS = ['body', 'fur_light', 'fur_heavy', 'horns_small', 'horns_large', 'fins_small', 'fins_large', 'head_big_brain', 'leg_long'];
-const TEX = ['tile_grass', 'tile_sand', 'tile_snow', 'tile_dry_earth', 'pine_tree', 'snowy_pine'];
+const TEX = ['tile_grass', 'tile_sand', 'tile_snow', 'tile_dry_earth', 'pine_tree', 'snowy_pine', 'camp', 'boulder', 'dead_tree', 'reeds', 'wolf', 'mammoth'];
+/** Where each sprite's ground line is, as a share of its height (from the painted content). */
+export const FOOT = { camp: 0.855, boulder: 0.82, dead_tree: 0.96, reeds: 0.96, wolf: 0.755, mammoth: 0.845, pine_tree: 0.92, snowy_pine: 0.92 };
+/** Draw a sprite standing on (x, y), h pixels tall. */
+export function sprite(ctx, name, x, y, h, face = 1) {
+  const im = art.img[name]; if (!im) return false;
+  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+  ctx.drawImage(im, -h / 2, -h * (FOOT[name] ?? 1), h, h);
+  ctx.restore(); return true;
+}
 export const art = { ready: false, img: {} };
 
 export function loadArt(base = './art/') {
