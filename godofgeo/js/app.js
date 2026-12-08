@@ -3,6 +3,11 @@ import * as S from './sim.js';
 import { drawCreature, portrait, makeWorld, drawWorld, drawCamp, drawBeast, isWater } from './draw.js';
 
 const META_KEY = 'godofgeo:meta:v1', RUN_KEY = 'godofgeo:run:v1';
+/** Older saves had a single rival people. */
+function migrate(x) {
+  if (x && x.rival && !x.rivals) { x.rivals = [{ id: 0, name: x.rival.name, hue: x.rival.hue, food: x.rival.food ?? 1, peace: !!x.peace, people: x.rival.people.map(p => ({ ...p, tribe: 0 })), gone: 0 }]; delete x.rival; }
+  return x;
+}
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -27,13 +32,14 @@ function h(tag, attrs = {}, ...kids) {
 }
 const app = document.getElementById('app');
 const pct = x => Math.round(x * 100) + '%';
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const cata = () => S.CATASTROPHES[st.cata];
 
 // ================= title =================
 function showTitle() {
   stopLoop();
-  const saved = store.get(RUN_KEY, null);
+  const saved = migrate(store.get(RUN_KEY, null));
   app.className = 'screen-title';
   app.replaceChildren(
     h('div', { class: 'title-wrap' },
@@ -77,7 +83,7 @@ function showIntro() {
     h('p', { class: 'hint' }, '💡 ', c.hint),
     h('div', { class: 'meter-wrap' }, threatMeter(0)),
     h('div', { class: 'founder' }, portrait(r.genes, r.hue, { w: 110, h: 96, crown: true }),
-      h('div', {}, h('b', {}, `${r.name} ${S.epithet(r.genes)}`), h('div', { class: 'mute' }, `leads ${st.people.length} founders. Across the hills live ${st.rival.people.length} of ${st.rival.name}.`))),
+      h('div', {}, h('b', {}, `${r.name} ${S.epithet(r.genes)}`), h('div', { class: 'mute' }, `leads ${st.people.length} founders. ${st.rivals.length} other peoples share the land: ${st.rivals.map(t => t.name).join(', ')}.`))),
     h('button', { class: 'btn big', onclick: enterRun }, 'Begin')));
 }
 
@@ -111,7 +117,8 @@ function drawTop() {
   ui.top.replaceChildren(
     h('button', { class: 'icon-btn', title: 'Menu', onclick: () => { if (confirm('Leave this run? It is saved and you can continue later.')) showTitle(); } }, '☰'),
     h('div', { class: 'top-mid' }, h('div', { class: 'top-title' }, `${c.emoji} Generation ${Math.min(st.gen, S.MAX_GEN)} of ${S.MAX_GEN}`), threatMeter(st.gen)),
-    h('div', { class: 'top-pop' }, h('span', { class: 'you' }, '👥 ', String(st.people.length)), h('span', { class: 'them' }, ' vs ', String(st.rival.people.length))),
+    h('div', { class: 'top-pop' }, h('div', { class: 'you' }, '👥 ', String(st.people.length)), h('div', { class: 'them' }, `${st.rivals.filter(t => t.people.length).length} rivals · ${S.rivalCount(st)}`)),
+    h('button', { class: 'icon-btn', title: 'What traits do', onclick: showGuide }, '📖'),
     h('button', { class: 'icon-btn', title: 'Your dynasty', onclick: showDynasty }, '👑'));
 }
 
@@ -130,6 +137,7 @@ function showDraft() {
     ui.panel.replaceChildren(
       h('div', { class: 'forecast' }, h('b', {}, 'This generation: '), ...chips.map(([em, n, v]) => h('span', { class: 'chip ' + (v > 0.6 ? 'bad' : v > 0.35 ? 'warn' : '') }, `${em} ${n} ${pct(v)}`)),
         h('span', { class: 'chip ' + (e.food < 0.7 ? 'bad' : '') }, `🍖 Food ${pct(e.food)}`)),
+      h('button', { class: 'link', onclick: showGuide }, '📖 What do traits do?'),
       h('div', { class: 'cards' }, ...st.hand.map((c, i) => {
         const t = S.cardText(c);
         return h('button', { class: 'card' + (picked === i ? ' sel' : ''), onclick: () => { picked = i; render(); } },
@@ -172,12 +180,13 @@ function showReport(p) {
         h('div', { class: 'rep-line' }, h('b', {}, `Generation ${p.gen}`), ` · ${p.card ? S.cardText(p.card).name : ''}`),
         h('div', { class: 'rep-line' }, `👶 ${p.births} born · 💀 ${p.popBefore + p.joined - p.survivors} died`,
           deaths.length ? ' — ' + deaths.map(([k, n]) => `${S.CAUSE[k]?.emoji ?? ''}${n}`).join(' ') : ''),
-        p.raid ? h('div', { class: 'rep-line ' + (p.raid.won ? 'good' : 'cost') }, p.raid.attacked ? (p.raid.won ? '⚔️ You beat the rivals.' : '⚔️ Your raid failed.') : (p.raid.won ? '⚔️ You drove off a rival raid.' : '⚔️ The rivals raided you.')) : null,
+        p.raid ? h('div', { class: 'rep-line ' + (p.raid.won ? 'good' : 'cost') }, p.raid.attacked ? (p.raid.won ? `⚔️ You beat ${p.raid.tribe}.` : `⚔️ Your raid on ${p.raid.tribe} failed.`) : (p.raid.won ? `⚔️ You drove off a raid by ${p.raid.tribe}.` : `⚔️ ${cap(p.raid.tribe)} raided you.`)) : null,
+        ...(p.lostTribes ?? []).map(n => h('div', { class: 'rep-line mute' }, `🏚️ ${cap(n)} have died out.`)),
         h('div', { class: 'evo' },
           h('div', { class: 'evo-pics' }, portrait(p.avgBefore, avgHue(Object.values(p.people).filter(q => p.adults.includes(q.id))), { w: 64, h: 58 }), h('span', { class: 'arrow' }, '→'), portrait(p.avgAfter, avgHue(st.people), { w: 64, h: 58 })),
           h('div', { class: 'evo-list' }, changes.length ? changes.map(x => h('div', { class: x.d > 0 ? 'up' : 'down' }, `${S.GENE_INFO[x.g].emoji} ${S.GENE_INFO[x.g].name} ${x.d > 0 ? '▲' : '▼'}${Math.abs(x.d).toFixed(0)}`)) : h('div', { class: 'mute' }, 'Little change this time.')))),
       h('h3', { class: 'heir-title' }, p.rulerKids.length ? `Choose ${st.dynasty[st.dynasty.length - 1].name}'s heir` : 'The royal line has ended — choose a new ruler'),
-      h('div', { class: 'mute small' }, `Ready for generation ${nextGen}: `, threatLabel(nextGen)),
+      h('div', { class: 'mute small' }, `Ready for generation ${nextGen}: `, threatLabel(nextGen), ' · ', h('button', { class: 'link', onclick: showGuide }, '📖 traits')),
       h('div', { class: 'heirs' }, ...cands.map(q => {
         const ready = S.readiness(q, S.MAX_GEN, st);
         return h('button', { class: 'heir' + (sel === q.id ? ' sel' : ''), onclick: () => { sel = q.id; render(); } },
@@ -219,6 +228,23 @@ function modal(content, btn = 'OK', onClose) {
   m.hidden = false;
   m.replaceChildren(h('div', { class: 'modal-box' }, content, h('button', { class: 'btn', onclick: () => { m.hidden = true; m.replaceChildren(); onClose?.(); } }, btn)));
 }
+function showGuide() {
+  const lo = Object.fromEntries(S.GENES.map(g => [g, 50]));
+  modal(h('div', { class: 'guide' }, h('h2', {}, '📖 What traits do'),
+    h('p', { class: 'mute small' }, 'Every creature carries six traits, and you can see them on its body. Children get a mix of both parents plus a little chance, and are born a step further along whatever killed their parents\' generation. Your ruling family has the most children, so the heir you pick spreads their traits.'),
+    ...S.GENES.map(g => {
+      const info = S.GENE_INFO[g], gd = S.GENE_GUIDE[g];
+      const matters = gd.matters.map(k => S.CATASTROPHES[k]).filter(Boolean);
+      return h('div', { class: 'guide-row' + (st && gd.matters.includes(st.cata) ? ' key' : '') },
+        h('div', { class: 'guide-pics' }, portrait({ ...lo, [g]: 10 }, 270, { w: 50, h: 46, bg: false }), portrait({ ...lo, [g]: 95 }, 270, { w: 50, h: 46, bg: false })),
+        h('div', { class: 'guide-text' },
+          h('b', {}, `${info.emoji} ${info.name}`), h('div', { class: 'mute small' }, `Low: ${info.down} · High: ${info.up}`),
+          h('div', { class: 'good small' }, '✓ ', gd.helps.join(' · ')),
+          h('div', { class: 'cost small' }, '✗ ', gd.hurts.join(' · ')),
+          matters.length ? h('div', { class: 'mute small' }, 'Matters most in: ', matters.map(c => `${c.emoji} ${c.name}`).join(', ')) : null));
+    }),
+    h('p', { class: 'mute small' }, '⚔️ Battles with neighbours are won with horns, size and legs.')), 'Got it');
+}
 function showDynasty() {
   modal(h('div', { class: 'dynasty' }, h('h2', {}, '👑 Your dynasty'),
     ...st.dynasty.map((d, i) => h('div', { class: 'dyn-row' }, portrait(d.genes, d.hue, { w: 52, h: 46, crown: true }),
@@ -256,7 +282,7 @@ function showEnd() {
     h('h2', {}, st.won ? `Your people survived ${cata().name}!` : `Your people were lost in generation ${st.gen}.`),
     st.won ? h('div', { class: 'stars big' }, stars(sc.stars)) : null,
     h('div', { class: 'score' }, h('b', {}, `${sc.pts} points`), h('div', { class: 'mute small' },
-      st.won ? `${sc.pop} people ×10 · evolved ${sc.evo} ×3${sc.unbroken ? ' · unbroken dynasty +50' : ''}${sc.beatRivals ? ' · outnumbered the rivals +40' : ''}` : 'Survive all 8 generations to win.')),
+      st.won ? `${sc.pop} people ×10 · evolved ${sc.evo} ×3${sc.unbroken ? ' · unbroken dynasty +50' : ''}${sc.beatRivals ? ' · outnumbered every neighbour +40' : ''}` : 'Survive all 8 generations to win.')),
     ...(st.unlockMsgs ?? []).map(m => h('div', { class: 'unlock' }, '🔓 ', m)),
     h('h3', {}, 'How your people changed'),
     h('div', { class: 'journey' }, ...stages.map((x, i) => h('div', { class: 'stage' }, i ? h('span', { class: 'arrow' }, '→') : null,
@@ -274,9 +300,11 @@ const scene = (() => {
   let ents = new Map(), beasts = [], parts = [], env = { cold: 0, heat: 0, flood: 0, pred: 0.2 }, bgKey = '', bg = null;
   let W = 0, H = 0, dpr = 1, t = 0, playing = null, done = null, evIdx = 0, rafId = 0, last = 0, clock = 0, tick = [];
   const tile = () => ({ tw: W / world.cols, th: H / world.rows });
-  const campPos = own => { const { tw, th } = tile(); const c = own ? world.home : world.rival; return { x: c.x * tw, y: c.y * th }; };
-  function spot(own, r = 3.3) {
-    const c = campPos(own), { tw } = tile();
+  const campPos = tribe => { const { tw, th } = tile(); const c = tribe < 0 ? world.home : (world.rivals ?? [world.rival])[tribe] ?? world.home; return { x: c.x * tw, y: c.y * th }; };
+  const tribeOf = e => e.own ? -1 : (e.p.tribe ?? 0);
+  function spot(tribe, r = 3.3) {
+    if (tribe === true) tribe = -1; else if (tribe === false) tribe = 0;
+    const c = campPos(tribe), { tw } = tile();
     for (let k = 0; k < 8; k++) {
       const a = Math.random() * Math.PI * 2, d = (0.6 + Math.random() * r) * tw;
       const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d * 0.75;
@@ -285,20 +313,20 @@ const scene = (() => {
     return { ...c };
   }
   function ent(p, own, at) {
-    const pos = at ?? spot(own);
+    const pos = at ?? spot(own ? -1 : (p.tribe ?? 0));
     const e = { id: p.id, p, own, x: pos.x, y: pos.y, tx: pos.x, ty: pos.y, alpha: 1, state: 'alive', walk: Math.random(), face: 1, wait: Math.random() * 2, baby: false, grow: 1 };
     ents.set(p.id, e); return e;
   }
   function syncIdle() {
     const keep = new Set();
     for (const p of st.people) { keep.add(p.id); const e = ents.get(p.id); if (e) { e.p = p; e.state = 'alive'; e.alpha = 1; e.baby = false; } else ent(p, true); }
-    for (const p of st.rival.people) { keep.add(p.id); const e = ents.get(p.id); if (e) { e.p = p; e.state = 'alive'; e.alpha = 1; e.baby = false; } else ent(p, false); }
+    for (const p of allRivals()) { keep.add(p.id); const e = ents.get(p.id); if (e) { e.p = p; e.state = 'alive'; e.alpha = 1; e.baby = false; } else ent(p, false); }
     for (const id of [...ents.keys()]) if (!keep.has(id)) ents.delete(id);
   }
   function setEnv(e) {
     env = { ...e };
     const n = Math.round(1 + Math.max(0, e.pred) * 6);
-    while (beasts.length < n) { const s = spot(Math.random() < 0.5, 9); beasts.push({ x: s.x, y: s.y, tx: s.x, ty: s.y, walk: 0, face: 1, wait: 0 }); }
+    while (beasts.length < n) { const s = spot(Math.floor(Math.random() * 4) - 1, 9); beasts.push({ x: s.x, y: s.y, tx: s.x, ty: s.y, walk: 0, face: 1, wait: 0 }); }
     beasts.length = n;
     bgKey = '';
   }
@@ -349,27 +377,28 @@ const scene = (() => {
       particle(e.x, e.y - 12, '✨');
       if (ev.own && Math.random() < 0.35) say(`👶 ${kid.name} is born${S.epithet(kid.genes) !== 'the Fair' ? ' — ' + S.epithet(kid.genes).replace('the ', '').toLowerCase() : ''}`);
     } else if (ev.kind === 'stillborn') {
-      const c = campPos(ev.own); particle(c.x + (Math.random() - 0.5) * 30, c.y, '🕊️');
+      const c = campPos(ev.own ? -1 : (ev.tribe ?? 0)); particle(c.x + (Math.random() - 0.5) * 30, c.y, '🕊️');
     } else if (ev.kind === 'join') {
       const q = p.people[ev.id]; if (!q) return;
-      const e = ent(q, true, { x: W - 10, y: H * (0.2 + Math.random() * 0.6) }); const s = spot(true); e.tx = s.x; e.ty = s.y;
+      const from = ev.from != null ? campPos(ev.from) : { x: W - 10, y: H * (0.2 + Math.random() * 0.6) }; const e = ent(q, true, from); const s = spot(-1); e.tx = s.x; e.ty = s.y;
       say(`🚶 ${q.name} joins your people`);
     } else if (ev.kind === 'raid') {
-      const home = campPos(true);
+      const home = campPos(-1);
       particle(home.x, home.y - 26, '⚔️', { big: true, life: 2.5 });
-      say(ev.attacked ? (ev.won ? '⚔️ Your warriors win the battle!' : '⚔️ Your raid is beaten back!') : (ev.won ? '⚔️ A rival raid is driven off!' : '⚔️ The rivals raid your camp!'));
-      for (const e of ents.values()) if (!e.own && e.state === 'alive' && Math.random() < 0.5) { e.tx = home.x + (Math.random() - 0.5) * 40; e.ty = home.y + (Math.random() - 0.5) * 20; e.raiding = 2.5; }
+      const tn = st.rivals[ev.tribe]?.name ?? 'the rivals';
+      say(ev.attacked ? (ev.won ? `⚔️ Your warriors beat ${tn}!` : `⚔️ ${cap(tn)} beat back your raid!`) : (ev.won ? `⚔️ A raid by ${tn} is driven off!` : `⚔️ ${cap(tn)} raid your camp!`));
+      for (const e of ents.values()) if (!e.own && (e.p.tribe ?? 0) === ev.tribe && e.state === 'alive' && Math.random() < 0.6) { e.tx = home.x + (Math.random() - 0.5) * 40; e.ty = home.y + (Math.random() - 0.5) * 20; e.raiding = 2.5; }
     }
   }
   function finishPlay() {
     const p = playing; playing = null;
     // the old generation passes on; children grow up
-    const nowIds = new Set([...st.people.map(q => q.id), ...st.rival.people.map(q => q.id)]);
+    const nowIds = new Set([...st.people.map(q => q.id), ...allRivals().map(q => q.id)]);
     for (const e of ents.values()) {
       if (!nowIds.has(e.id)) { if (e.state === 'alive') e.state = 'dying'; }
-      else { e.baby = false; e.grow = 1; e.p = st.people.find(q => q.id === e.id) ?? st.rival.people.find(q => q.id === e.id) ?? e.p; }
+      else { e.baby = false; e.grow = 1; e.p = st.people.find(q => q.id === e.id) ?? allRivals().find(q => q.id === e.id) ?? e.p; }
     }
-    for (const q of [...st.people, ...st.rival.people]) if (!ents.has(q.id)) ent(q, st.people.includes(q));
+    for (const q of [...st.people, ...allRivals()]) if (!ents.has(q.id)) ent(q, st.people.includes(q));
     void p;
     const cb = done; done = null; cb?.();
   }
@@ -386,16 +415,16 @@ const scene = (() => {
     for (const e of [...ents.values()]) {
       if (e.state === 'dying') { e.alpha -= dt * 0.9; if (e.alpha <= 0) { e.state = 'dead'; ents.delete(e.id); } continue; }
       if (e.baby) e.grow = Math.min(1, e.grow + dt * 0.08);
-      if (e.raiding) { e.raiding -= dt; if (e.raiding <= 0) { e.raiding = 0; const s = spot(e.own); e.tx = s.x; e.ty = s.y; } }
+      if (e.raiding) { e.raiding -= dt; if (e.raiding <= 0) { e.raiding = 0; const s = spot(tribeOf(e)); e.tx = s.x; e.ty = s.y; } }
       const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy);
       const sp = tw * (0.5 + 1.4 * e.p.genes.legs / 100) * (e.raiding ? 3 : 1) * (e.baby ? 0.7 : 1);
       if (d > 1) { e.x += dx / d * Math.min(d, sp * dt); e.y += dy / d * Math.min(d, sp * dt); e.walk = (e.walk + dt * 2.2) % 1; if (Math.abs(dx) > 0.5) e.face = dx > 0 ? 1 : -1; }
-      else if ((e.wait -= dt) <= 0) { const s = spot(e.own); e.tx = s.x; e.ty = s.y; e.wait = 1 + Math.random() * 3; }
+      else if ((e.wait -= dt) <= 0) { const s = spot(tribeOf(e)); e.tx = s.x; e.ty = s.y; e.wait = 1 + Math.random() * 3; }
     }
     for (const b of beasts) {
       const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
       if (d > 1) { b.x += dx / d * Math.min(d, tw * 1.6 * dt); b.y += dy / d * Math.min(d, tw * 1.6 * dt); b.walk = (b.walk + dt * 3) % 1; b.face = dx > 0 ? 1 : -1; }
-      else if ((b.wait -= dt) <= 0) { const s = spot(Math.random() < 0.5, 8); b.tx = s.x; b.ty = s.y; b.wait = 1 + Math.random() * 4; }
+      else if ((b.wait -= dt) <= 0) { const s = spot(Math.floor(Math.random() * 4) - 1, 8); b.tx = s.x; b.ty = s.y; b.wait = 1 + Math.random() * 4; }
     }
     for (const q of parts) q.age += dt;
     parts = parts.filter(q => q.age < q.life);
@@ -412,9 +441,9 @@ const scene = (() => {
       const b = bg.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawWorld(b, W, H, world, env, clock);
       const s = tile().tw / 14;
-      const hc = campPos(true), rc = campPos(false);
+      const hc = campPos(-1);
       drawCamp(b, hc.x, hc.y, s, 30, null);
-      drawCamp(b, rc.x, rc.y, s, st.rival.hue, null);
+      st.rivals.forEach((tr, i) => { if (tr.people.length) { const c = campPos(i); drawCamp(b, c.x, c.y, s, tr.hue, null); } });
     }
     ctx.drawImage(bg, 0, 0, W, H);
     const s = Math.max(0.55, tile().tw / 18);
@@ -438,8 +467,8 @@ const scene = (() => {
     ctx.globalAlpha = 1;
     // labels
     ctx.font = '600 11px system-ui';
-    const hc = campPos(true), rc = campPos(false);
-    for (const [c, txt] of [[hc, 'Your people'], [rc, st.rival.name]]) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(txt, c.x + 1, c.y + tile().th * 3.6 + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, c.x, c.y + tile().th * 3.6); }
+    const labels = [[campPos(-1), 'Your people'], ...st.rivals.filter(tr => tr.people.length).map(tr => [campPos(tr.id), cap(tr.name)])];
+    for (const [c, txt] of labels) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(txt, c.x + 1, c.y + tile().th * 3.6 + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, c.x, c.y + tile().th * 3.6); }
   }
   function frame(now) {
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
@@ -448,10 +477,11 @@ const scene = (() => {
   }
   return { reset, setEnv, syncIdle, play, skip, start: () => { if (!rafId) { last = 0; rafId = requestAnimationFrame(frame); } }, stop: () => { cancelAnimationFrame(rafId); rafId = 0; } };
 })();
+const allRivals = () => st.rivals.flatMap(t => t.people);
 const startLoop = () => scene.start(), stopLoop = () => scene.stop();
 
 // ---------- boot ----------
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopLoop(); else if (st && app.className === 'screen-run') startLoop(); });
-const saved = store.get(RUN_KEY, null);
+const saved = migrate(store.get(RUN_KEY, null));
 if (saved && saved.over && !saved.scored) { st = saved; world = makeWorld(st.seed); showEnd(); }
 else showTitle();
