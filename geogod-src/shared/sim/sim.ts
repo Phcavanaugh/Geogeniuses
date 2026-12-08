@@ -9,6 +9,7 @@ import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSui
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
 import { BUCKET_BY, applyBlessing, bucketStats, BlessAction } from '../genetics/buckets';
+import { initGenerations, type GenState } from './generations';
 import { computeSelection, fitMul, Selection } from './selection';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
 import simCfg from '../config/sim.json';
@@ -53,6 +54,8 @@ export interface SimOptions {
   cfg?: SimCfg; unlimitedPowers?: boolean; disasters?: boolean; scenario?: string; difficulty?: string;
   /** Simple mode: 7 trait buckets and a yearly divine nudge. */
   simple?: boolean;
+  /** Generations mode (simple mode only): years per round; 0 or missing = year by year. */
+  generations?: number;
 }
 
 export class Sim {
@@ -89,7 +92,9 @@ export class Sim {
   terrainDirty = new Set<number>();
   god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number>, regen: 0 as number, piety: 0 as number };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
-  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean } = { disasters: true };
+  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean; generations?: number } = { disasters: true };
+  /** Generations mode state (null when playing year by year). */
+  gen: GenState | null = null;
   /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
   blessings: { year: number; civ: number; bucket: string; action: BlessAction }[] = [];
   bucketSnap: Record<number, number[]> = {};
@@ -138,6 +143,7 @@ export class Sim {
     spawnInitialAnimals(s);
     s.rollWeather();
     for (const c of s.civs) s.bucketSnap[c.id] = bucketStats(s.people.filter(p => p.civ === c.id)).map(b => b.mean);
+    if (s.options.simple && opts.generations) initGenerations(s, opts.generations);
     return s;
   }
 
@@ -382,7 +388,8 @@ export class Sim {
     if (d % this.cfg.diplomacy.checkEveryDays === 0 && this.civs.length > 1) diplomacyMonthly(this);
     // mana is the worship of the god's own people: the more devout they are, the faster it refills
     this.god.regen = this.manaRegen();
-    if (!this.god.unlimited) this.god.mana = Math.min(POWER_CFG.manaMax, this.god.mana + this.god.regen);
+    // in generations mode mana is paid out once per generation instead (see generations.ts)
+    if (!this.god.unlimited && !this.gen) this.god.mana = Math.min(POWER_CFG.manaMax, this.god.mana + this.god.regen);
     if (this.options.disasters) this.naturalDisasters();
     if (this.terrainDirty.size) this.refreshTerrain();
     this.checkCivs();

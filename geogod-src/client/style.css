@@ -241,3 +241,9 @@ img.techico { image-rendering: pixelated; flex: none; }
 .cmp-track { position: relative; flex: 1; height: 10px; background: #0e1226; border: 2px solid #0b0e1c; }
 .cmp-fill { position: absolute; left: 0; top: 0; bottom: 0; }
 .favoured { background: #1d2a1e; border: 2px solid #0b0e1c; padding: 6px 8px; margin: 0 0 8px; font-size: 13px; color: #d6e8cf; }
+/* generations mode */
+.planbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 8; padding: 8px 10px; width: min(620px, calc(100vw - 140px)); border-color: var(--gold); }
+@media (max-width: 700px) { .planbar { width: calc(100vw - 16px); bottom: auto; top: 190px; padding: 6px; } .planbar b { font-size: 13px; } .planbar .btn { min-height: 32px; padding: 2px 8px; } }
+.gen-dots { display: inline-flex; gap: 4px; }
+.gen-dots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--gold); display: inline-block; }
+.gen-dots i.on { background: var(--gold); }

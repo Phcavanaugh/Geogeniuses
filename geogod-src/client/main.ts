@@ -4,6 +4,8 @@ import { POWERS } from '../shared/sim/powers';
 import { createGame, WorldScene, Bridge } from './game';
 import { openDesigner, applyPreset } from './designer';
 import { openSimpleDesigner, openGodChoice, GOD_NAMES, TEMPERS, TEMPER_KEYS } from './simple';
+import { openGenPanel } from './generations';
+import { GEN_CFG } from '../shared/sim/generations';
 import { techIconURLs } from './techicons';
 import techCfgJson from '../shared/config/techs.json';
 import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
@@ -114,10 +116,10 @@ function defaultCiv(i: number): CivSetup {
   return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20, god: i === 0 ? 'player' : 'none' };
 }
 
-function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean }) {
+function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number }) {
   clear(ui);
   const st: any = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)], unlimited: false, disasters: true };
-  st.unlimited ??= false; st.disasters ??= true; st.simple ??= prefs.get('simpleMode', true); st.scenario ??= 'standard'; st.difficulty ??= 'normal';
+  st.unlimited ??= false; st.disasters ??= true; st.simple ??= prefs.get('simpleMode', true); st.gens ??= prefs.get('gens', 0); st.scenario ??= 'standard'; st.difficulty ??= 'normal';
   const seed = h('input', { type: 'text', value: st.seed, oninput: () => { st.seed = seed.value.trim() || 'seed'; preview(); } });
   const size = h('select', { onchange: () => { st.size = +size.value; preview(); } }, ...SIZES.map(([v, l]) => h('option', { value: v, selected: v === st.size }, `${v}×${v} · ${l}`)));
   const prevImg = h('img', { class: 'px', style: { width: '100%', maxWidth: '320px', aspectRatio: '1', border: '3px solid #0b0e1c', display: 'block', margin: '0 auto', imageRendering: 'pixelated' } });
@@ -155,7 +157,16 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
         h('button', { class: 'btn small ' + (!st.simple ? 'on' : 'dark'), onclick: () => { st.simple = false; prefs.set('simpleMode', false); showNewWorld(st); } }, 'Detailed')),
       h('p', { class: 'mute', style: { margin: 0 } }, st.simple
         ? 'Seven gifts (Brawn, Health, Mind, Work ethic, Heart, Family, Hardiness). Time stops at the end of each year so you can nudge one gift — then watch how your people respond.'
-        : 'All 46 traits, set one by one. Time runs freely; use divine powers whenever you like.')),
+        : 'All 46 traits, set one by one. Time runs freely; use divine powers whenever you like.'),
+      st.simple ? h('b', {}, 'Time') : null,
+      st.simple ? h('div', { class: 'row wrap' },
+        h('button', { class: 'btn small ' + (!st.gens ? 'on' : 'dark'), onclick: () => { st.gens = 0; prefs.set('gens', 0); showNewWorld(st); } }, 'Year by year'),
+        h('button', { class: 'btn small ' + (st.gens ? 'on' : 'dark'), onclick: () => { st.gens = prefs.get('gensLen', 20); prefs.set('gens', st.gens); showNewWorld(st); } }, 'Generations')) : null,
+      st.simple && st.gens ? h('div', { class: 'row wrap', style: { alignItems: 'center' } }, h('span', { class: 'mute' }, 'Each generation lasts'),
+        ...GEN_CFG.lengths.map(n => h('button', { class: 'btn small ' + (st.gens === n ? 'on' : 'dark'), onclick: () => { st.gens = n; prefs.set('gens', n); prefs.set('gensLen', n); showNewWorld(st); } }, n + ' years'))) : null,
+      st.simple ? h('p', { class: 'mute', style: { margin: 0 } }, st.gens
+        ? `Played in rounds. Before each generation you get ${GEN_CFG.nudges} gift points to shape your people and can spend your mana on divine powers. Then ${st.gens} years play out on their own, and you see what evolution did.`
+        : 'Time stops at the end of each year so you can stir one gift. Use divine powers whenever you like.') : null),
     h('div', { class: 'panel card col' }, h('b', {}, 'Scenario'),
       (() => { const desc = h('p', { class: 'mute', style: { margin: 0 } });
         const sel = h('select', { onchange: () => { st.scenario = sel.value; desc.textContent = scen().desc; preview(); } }, ...(scenarioCfg as any).scenarios.map((x: any) => h('option', { value: x.key, selected: x.key === st.scenario }, x.name)));
@@ -181,9 +192,9 @@ function toggleRow(label: string, get: () => boolean, set: (v: boolean) => void)
   return h('div', { class: 'row' }, h('span', { class: 'grow' }, label), b);
 }
 
-async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean }) {
+async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number }) {
   current = { saveId: newId(), setup: JSON.parse(JSON.stringify(st)) };
-  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty, simple: st.simple });
+  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty, simple: st.simple, generations: st.simple ? st.gens : 0 });
 }
 async function loadSave(id: string) {
   const s = await saves.get(id);
@@ -194,7 +205,7 @@ async function loadSave(id: string) {
 
 function stopGame() {
   if ((window as any).__game) { (window as any).__game.destroy(true); (window as any).__game = null; }
-  scene = null; frame = null; followId = -1; watchState.on = false; watchBar.remove(); side.open = false; targeting = null; targetBar.remove(); powerDrawer.remove(); powersOpen = false; document.body.classList.remove('side-open');
+  scene = null; frame = null; followId = -1; planBar.remove(); planOpen = false; watchState.on = false; watchBar.remove(); side.open = false; targeting = null; targetBar.remove(); powerDrawer.remove(); powersOpen = false; document.body.classList.remove('side-open');
   if (worker) { worker.terminate(); worker = null; }
   listeners.length = 0;
   clearInterval(autosave);
@@ -228,6 +239,7 @@ async function enterGame(startMsg: any) {
     else if (m.type === 'field') scene?.showField(m.field, m.data);
     else if (m.type === 'error') { console.error(m.stack); toast('Simulation error: ' + m.message, 6000); }
     else if (m.type === 'yearReport') void showGodChoice(m.reports, true);
+    else if (m.type === 'genReport' && !m.req) void showPlanning(m.reports);
   });
   worker!.postMessage({ type: 'blessEvery', years: prefs.get('blessEvery', 1) });
   clear(ui);
@@ -241,7 +253,8 @@ async function enterGame(startMsg: any) {
   buildHud(world, bridge);
   const firstFrame = await new Promise<any>(res => { const f = (m: any) => { if (m.type === 'frame') { listeners.splice(listeners.indexOf(f), 1); res(m); } }; listeners.push(f); });
   scene.centerOnTile(firstFrame.civs[0].center);
-  if (startMsg.type === 'new') { worker!.postMessage({ type: 'speed', speed: 1 }); hud.setSpeed(1); }
+  if (firstFrame.gen?.planning) { const r = await req({ type: 'genReport' }); void showPlanning(r.reports); }
+  else if (startMsg.type === 'new') { worker!.postMessage({ type: 'speed', speed: 1 }); hud.setSpeed(1); }
 }
 
 // ---------------- Discoveries ----------------
@@ -340,6 +353,8 @@ const favs = new Set<number>(prefs.get<number[]>('favs', []));
 function buildHud(world: any, bridge: Bridge) {
   const speeds = [0, 1, 2, 4, 8, 16, 32, 64, 128];
   let speed = 0;
+  const genTxt = h('span', {});
+  const genChip = h('button', { class: 'btn small alt skipbtn', title: 'Fast-forward to the end of this generation', onclick: () => { if (!frame?.gen?.planning) finishGeneration(); else void showPlanningNow(); } }, genTxt);
   let maxSeen = 0;
   const clockYr = h('div', { class: 'yr' }), clockSea = h('div', { class: 'sea' });
   const chips = h('div', { class: 'row', style: { gap: '6px' } });
@@ -354,7 +369,7 @@ function buildHud(world: any, bridge: Bridge) {
   const top = h('div', { class: 'hud-top' },
     chips,
     h('div', { class: 'clock panel' }, clockYr, clockSea),
-    h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), h('button', { class: 'btn small dark skipbtn', title: 'Skip ahead by years', onclick: () => openSkip(speed, setSpeed) }, '⏩ Skip'), meas));
+    h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), world.gens ? genChip : h('button', { class: 'btn small dark skipbtn', title: 'Skip ahead by years', onclick: () => openSkip(speed, setSpeed) }, '⏩ Skip'), meas));
   const fieldModes: (string | null)[] = [null, 'fertility', 'food', 'temperature'];
   const fieldNames = ['Map overlay: off', 'Overlay: soil fertility', 'Overlay: wild food', 'Overlay: temperature'];
   let fi = 0;
@@ -380,7 +395,9 @@ function buildHud(world: any, bridge: Bridge) {
   const powerBtn = h('button', { class: 'btn toolbtn', title: 'Divine powers', onclick: () => togglePowers() }, img(icon('bolt', 3)));
   const manaBox = h('div', { class: 'panel mana', onclick: () => togglePowers() }, img(icon('mana')), h('div', { class: 'bar', style: { width: '90px' } }, manaFill), manaTxt);
   top.appendChild(manaBox);
-  const giftBtn = h('button', { class: 'btn toolbtn', title: 'Gifts: your people\'s seven traits', onclick: async () => { const r = await req({ type: 'report' }); void showGodChoice(r.reports, false); } }, '✨');
+  const giftBtn = h('button', { class: 'btn toolbtn', title: 'Gifts: your people\'s seven traits', onclick: async () => {
+    if (world.gens) { void showPlanningNow(); return; }
+    const r = await req({ type: 'report' }); void showGodChoice(r.reports, false); } }, '✨');
   const right = h('div', { class: 'hud-right' },
     world.simple ? giftBtn : null,
     powerBtn,
@@ -445,6 +462,7 @@ function buildHud(world: any, bridge: Bridge) {
     }
     const seasons: Record<string, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
     clockYr.textContent = 'YEAR ' + f.year;
+    if (f.gen) genTxt.textContent = f.gen.planning ? `Gen ${f.gen.round} · plan` : `Gen ${f.gen.round} · ${Math.min(f.gen.years, f.gen.into + 1)}/${f.gen.years} ⏩`;
     clockSea.textContent = `${seasons[f.season]} · day ${f.dayOfYear % 90 + 1}`;
     const act = f.tps / 2;
     if (speed > 0) maxSeen = Math.max(maxSeen, act);
@@ -479,6 +497,68 @@ function buildHud(world: any, bridge: Bridge) {
 }
 let autosave: any = null;
 let homeIdx = -1;
+
+// ---------------- generations mode: plan, then let a generation play out ----------------
+let planOpen = false;
+const planBar = h('div', { class: 'planbar panel' });
+function drawPlanBar(reports: any[]) {
+  clear(planBar);
+  const mine = reports.filter(r => r.god === 'player' && r.alive);
+  const pts = mine.reduce((a, r) => a + r.nudges, 0);
+  const round = reports[0]?.round ?? 1;
+  planBar.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+    h('b', { class: 'grow' }, `🌱 Planning generation ${round}`),
+    h('button', { class: 'btn small dark', onclick: () => void showPlanningNow() }, `✨ Gifts${pts ? ` (${pts})` : ''}`),
+    h('button', { class: 'btn small dark', onclick: () => { if (!powersOpen) togglePowers(); } }, '⚡ Powers'),
+    h('button', { class: 'btn small', onclick: () => void beginGeneration(false) }, '▶ Start'),
+    h('button', { class: 'btn small alt', onclick: () => void beginGeneration(true) }, '⏩')));
+  if (!planBar.isConnected) ui.appendChild(planBar);
+}
+async function showPlanningNow() { const r = await req({ type: 'genReport' }); if (r.reports) await showPlanning(r.reports); }
+async function showPlanning(reports: any[]) {
+  if (planOpen || !reports?.length) return;
+  if (reports[0].planning) { hud.setSpeed(0); drawPlanBar(reports); }
+  planOpen = true;
+  let res: string;
+  try {
+    res = await openGenPanel(reports, {
+      mana: frame?.god?.mana ?? 0, unlimited: !!frame?.god?.unlimited,
+      nudge: async (civ, action, bucket, from) => { const r = await req({ type: 'genNudge', civ, action, bucket, from }); if (r.reports?.length) drawPlanBar(r.reports); return r; },
+    });
+  } finally { planOpen = false; }
+  if (!reports[0].planning) return;
+  void saveNow(false);
+  if (res === 'start') await beginGeneration(false);
+  else if (res === 'fast') await beginGeneration(true);
+  else if (res === 'powers') { if (!powersOpen) togglePowers(); }
+}
+async function beginGeneration(fast: boolean) {
+  if (targeting) cancelTargeting();
+  if (powersOpen) togglePowers();
+  await req({ type: 'genStart' });
+  planBar.remove();
+  if (fast) finishGeneration();
+  else hud.setSpeed(Math.max(32, userSpeed));
+}
+function finishGeneration() {
+  if (!frame?.gen || frame.gen.planning || skipping) return;
+  hud.setSpeed(0); skipping = true;
+  const bar = h('div', { class: 'skip-fill' }), label = h('div', { class: 'muted' }, 'Starting…');
+  let finished = false;
+  const close = modal(h('div', { class: 'modal panel col skip-box' },
+    h('h2', {}, `Generation ${frame.gen.round} plays out…`), h('div', { class: 'skip-bar' }, bar), label,
+    h('button', { class: 'btn dark', onclick: () => worker?.postMessage({ type: 'skipCancel' }) }, 'Stop and watch'),
+  ), () => { if (!finished) worker?.postMessage({ type: 'skipCancel' }); });
+  const onMsg = (m: any) => {
+    if (m.type === 'skipProgress') { bar.style.width = Math.round(100 * m.done / Math.max(1, m.total)) + '%'; label.textContent = `Year ${m.year}`; }
+    else if (m.type === 'skipDone') {
+      finished = true; setTimeout(() => { skipping = false; }, 300); listeners.splice(listeners.indexOf(onMsg), 1); close();
+      if (m.cancelled) hud.setSpeed(Math.max(32, userSpeed));
+    }
+  };
+  listeners.push(onMsg);
+  worker?.postMessage({ type: 'skip', years: 1000, stopOnBig: false });
+}
 
 // ---------------- simple mode: the god's yearly choice ----------------
 let choiceOpen = false;

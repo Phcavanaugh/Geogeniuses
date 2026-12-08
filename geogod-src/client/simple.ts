@@ -84,7 +84,7 @@ export function giftBar(b: YearReport['buckets'][number], preview?: number) {
     preview != null ? h('i', { class: 'gprev', style: { left: pct(preview) + '%' } }) : null);
 }
 
-const GOD_TAG: Record<string, string> = { rival: ' 🤖', none: ' 🌿' };
+export const GOD_TAG: Record<string, string> = { rival: ' 🤖', none: ' 🌿' };
 export const GOD_NAMES: Record<string, string> = { player: '🙋 You', rival: '🤖 Rival god', none: '🌿 No god' };
 export { TEMPERS, TEMPER_KEYS } from '../shared/sim/simple';
 const ACTION_LABEL: Record<BlessAction, string> = { raise: '▲ Strengthen', lower: '▼ Weaken', widen: '↔ More variety' };
@@ -182,7 +182,7 @@ export function openGodChoice(reports: YearReport[], opts: { yearEnd: boolean; b
   });
 }
 
-function meter(label: string, v: number) {
+export function meter(label: string, v: number) {
   const p = Math.round(Math.max(0, Math.min(1, v)) * 100);
   return h('div', { class: 'gmeter' }, h('span', { class: 'mute' }, label), h('div', { class: 'bar' }, h('i', { style: { width: p + '%', background: p < 50 ? '#e0765b' : p < 70 ? '#e0c05b' : '#6cc46c' } })));
 }

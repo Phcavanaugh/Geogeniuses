@@ -88,7 +88,7 @@ export const ACTION_TEXT: Record<BlessAction, string> = { raise: 'strengthened',
  * expressed trait at once. 'widen' pushes everyone further from the population average and adds
  * a little fresh noise, giving natural selection more to work with.
  */
-export function applyBlessing(people: Person[], bucket: string, action: BlessAction, rng: Rng, maxHealthOf?: (p: Person) => number) {
+export function applyBlessing(people: Person[], bucket: string, action: BlessAction, rng: Rng, maxHealthOf?: (p: Person) => number, step = BLESS.step) {
   const b = BUCKETS.findIndex(x => x.key === bucket);
   if (b < 0 || !people.length) return;
   const L = GEN.lociPerTrait, n = 2 * L;
@@ -98,7 +98,7 @@ export function applyBlessing(people: Person[], bucket: string, action: BlessAct
     people.forEach((p, i) => {
       let delta: number;
       if (action === 'widen') delta = (g[i] - mean) * (BLESS.widenFactor - 1) + rng.normal(0, BLESS.widenNoise);
-      else delta = (action === 'raise' ? 1 : -1) * x.d * BLESS.step;
+      else delta = (action === 'raise' ? 1 : -1) * x.d * step;
       // keep the genetic value inside 0..100
       delta = clamp100(g[i] + delta) - g[i];
       const base = x.t * L * 2;
