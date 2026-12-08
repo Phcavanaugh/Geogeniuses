@@ -603,31 +603,11 @@ export class Sim {
     if (!q) return;
     for (const par of [q.mother, q.father]) if (par >= 0) { out.add(par); this.ancestors(par, depth - 1, out); }
   }
-  /** Close kin may not form families: parent/child, grandparent/grandchild, siblings and half-siblings,
-   *  aunts/uncles with nieces/nephews. Cousins are allowed. */
-  related(a: Person, b: Person): boolean {
-    const par = (id: number) => { const q: any = this.byId.get(id) ?? this.dead.get(id); return q ? [q.mother, q.father].filter((x: number) => x >= 0) : []; };
-    const pa = par(a.id), pb = par(b.id);
-    const ga = pa.flatMap(par), gb = pb.flatMap(par);
-    if (pa.includes(b.id) || pb.includes(a.id) || ga.includes(b.id) || gb.includes(a.id)) return true;
-    if (pa.some(x => pb.includes(x))) return true;                 // (half-)siblings
-    if (pa.some(x => gb.includes(x)) || pb.some(x => ga.includes(x))) return true; // aunt/uncle and niece/nephew
-    return false;
-  }
-
-  /** First cousins: share a grandparent (but are not closer kin). */
-  cousins(a: Person, b: Person): boolean {
-    const par = (id: number) => { const q: any = this.byId.get(id) ?? this.dead.get(id); return q ? [q.mother, q.father].filter((x: number) => x >= 0) : []; };
-    const ga = par(a.id).flatMap(par), gb = par(b.id).flatMap(par);
-    return ga.some(x => gb.includes(x));
-  }
-
   /** How attractive o is as a partner for p, before personal chemistry. Large age gaps and mismatched fertility count against. */
   matchScore(p: Person, o: Person, smallVillage: boolean): number {
     const rc = this.cfg.reproduction;
-    if (this.related(p, o)) return -Infinity;
+    // no kinship rules: anyone single of the other sex is a possible partner (kept simple on purpose)
     let pen = 0;
-    if (this.cousins(p, o)) { if (!smallVillage) return -Infinity; pen += rc.cousinPenalty; }
     const man = p.sex === 1 ? p : o, woman = p.sex === 1 ? o : p;
     const gap = Math.abs(this.ageYears(man) - this.ageYears(woman) - rc.preferredAgeGap);
     pen += Math.max(0, gap - rc.ageGapFreeYears) * rc.ageGapPenaltyPerYear;
@@ -640,7 +620,7 @@ export class Sim {
   /** p strays with someone else in the settlement. Children are the lover's; the partner may find out. */
   haveAffair(p: Person, st: Settlement) {
     const r = this.rng.behavior, rc = this.cfg.reproduction;
-    const small = st.members.length < rc.cousinsAllowedBelow;
+    const small = false;
     let best: Person | null = null, bs = -Infinity;
     for (let k = 0; k < 8 && st.members.length; k++) {
       const o = this.byId.get(st.members[r.int(st.members.length)]);
@@ -686,6 +666,27 @@ export class Sim {
     return p.sex === 0 ? rc.femaleFertileEndBase + rc.femaleFertileEndSpan * this.tr(p, tFert) : rc.maleFertileEnd;
   }
 
+  /**
+   * Hunger and thirst can't wipe a people out. Once someone is weak (below 20% health), they stop losing
+   * health to hunger or thirst if they are the last of their sex in their civilization who can still have
+   * children (now or when grown). So at worst a couple is always left to start again.
+   */
+  lastHope(p: Person): boolean {
+    if (p.health > 0.2 * p.maxHealth) return false;
+    if (this.ageYears(p) > this.fertileYears(p)) return false;
+    for (const o of this.people) {
+      if (o !== p && o.civ === p.civ && o.sex === p.sex && o.health > 0 && this.ageYears(o) <= this.fertileYears(o)) return false;
+    }
+    return true;
+  }
+
+  /** True if civilization `civ` has at most n living people (stops counting early). */
+  civPopAtMost(civ: number, n: number): boolean {
+    let k = 0;
+    for (const o of this.people) if (o.civ === civ && ++k > n) return false;
+    return true;
+  }
+
   tryConceive(a: Person, b: Person) {
     const rc = this.cfg.reproduction, r = this.rng.genetics;
     const f = a.sex === 0 ? a : b, m = a.sex === 0 ? b : a;
@@ -699,7 +700,8 @@ export class Sim {
     const fert = (0.15 + 0.85 * Math.pow(this.tr(f, tFert), 1.2)) * (0.5 + 0.5 * this.tr(m, tFert));
     const ageF = Math.max(0, 1 - Math.pow(Math.max(0, fa - 18) / (this.fertileYears(f) - 18), 3));
     const health = Math.min(f.health / f.maxHealth, 1) * (f.sick ? 0.4 : 1);
-    const nourish = Math.pow(Math.min(1, f.fed / 0.8), 2);
+    // the last few survivors of a people can still start families when hungry
+    const nourish = Math.max(this.civPopAtMost(f.civ, 6) ? 0.6 : 0, Math.pow(Math.min(1, f.fed / 0.8), 2));
     const housing = f.home >= 0 ? 1 : 0.6;
     let deps = 0;
     for (const cid of f.children) { const ch = this.byId.get(cid); if (ch && this.isInfant(ch)) deps++; }
@@ -766,7 +768,8 @@ export class Sim {
   // ---------- settlement planning ----------
   settlementDaily(st: Settlement) {
     const c = this.cfg.settlement, d = this.day;
-    if (st.members.length === 0) return;
+    if (st.members.length === 0) { if (!st.abandoned) { st.abandoned = this.tick; this.abandonLand(st); } return; }
+    if (st.abandoned) { st.abandoned = undefined; this.updateOwnership(st); }
     const members = st.members.map(id => this.byId.get(id)!).filter(Boolean);
     // homes
     this.assignHomes(st, members);
@@ -1099,6 +1102,36 @@ export class Sim {
       this.die(q, 'battle');
     }
   }
+  /**
+   * A village falls when the attackers in it clearly outfight the defenders who are there: at least
+   * 3 attackers, and half again the defenders' fighting strength (soldiers count extra, walls help).
+   */
+  overwhelmed(st: Settlement, by: number): boolean {
+    const near = st.radius + 2;
+    let atk = 0, nAtk = 0, def = 0;
+    for (const q of this.people) {
+      if (q.health <= 0 || this.dist(this.tileOf(q), st.center) > near) continue;
+      if (q.civ === by && (q.act === Act.Raid || q.job === Job.Warrior)) { atk += combatPower(this, q); nAtk++; }
+      else if (q.civ === st.civ && this.isAdult(q)) def += combatPower(this, q) * (q.job === Job.Soldier ? 1.8 : 1);
+    }
+    const walls = st.wall ? 1 + 0.25 * st.wall.level : 1;
+    return nAtk >= 3 && atk >= 1.5 * def * walls;
+  }
+
+  /** Nobody lives here any more: the land goes back to being nobody's (if it was ever settled again it's reclaimed). */
+  abandonLand(st: Settlement) {
+    const w = this.world, near = st.radius + 2;
+    const others = this.settlements.filter(o => o !== st && o.civ === st.civ && o.members.length > 0);
+    for (let i = 0; i < w.owner.length; i++) {
+      if (w.owner[i] !== st.civ || this.dist(i, st.center) > near) continue;
+      // land that is closer to (and within reach of) another living village of the same people stays theirs
+      const d = this.dist(i, st.center);
+      if (others.some(o => this.dist(i, o.center) <= o.radius + 1 && this.dist(i, o.center) <= d)) continue;
+      w.owner[i] = -1; this.dirty.add(i);
+    }
+    this.logEvent(st.civ, 'abandoned', `${st.name} has been abandoned.`, true);
+  }
+
   raidArrive(p: Person) {
     const st = this.settlements[p.target];
     if (!st || !atWar(this, p.civ, st.civ)) { p.actTicks = 0; return; }
@@ -1122,10 +1155,9 @@ export class Sim {
     if (fr && fr.target === st.id && !fr.announced) { fr.announced = true; this.logEvent(p.civ, 'battle', `Warriors of ${this.civs[p.civ].name} storm ${st.name}!`, true, p.id); }
     const foe = this.nearestEnemy(p, 2.5);
     if (foe) { this.duel(p, foe); p.raidCd = this.tick + 25 * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
-    const defenders = st.members.some(id => { const q = this.byId.get(id); return q && q.health > 0 && this.isAdult(q); });
     // a people's last settlement holds out (refugees, hidden stores): war alone never wipes a civilization out
     const lastHome = this.settlements.filter(s => s.civ === st.civ && s.members.length > 0).length <= 1;
-    if (!defenders && !lastHome && (st.protectedUntil ?? 0) < this.tick) { conquer(this, st, p.civ); st.protectedUntil = this.tick + this.cfg.daysPerYear * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
+    if (!lastHome && (st.protectedUntil ?? 0) < this.tick && this.overwhelmed(st, p.civ)) { conquer(this, st, p.civ); st.protectedUntil = this.tick + this.cfg.daysPerYear * this.cfg.ticksPerDay; this.start(p, Act.Deposit); return; }
     const cap = (this.cfg.food.carryBase + this.cfg.food.carryStrength * this.tr(p, tStr)) * this.eff(p.civ).carry;
     const take = Math.min(st.store.food, cap - p.invFood);
     st.store.food -= take; p.invFood += take;
@@ -1357,7 +1389,7 @@ export class Sim {
     p.reserve -= need;
     if (p.reserve < 0) {
       p.reserve = 0;
-      this.hurt(p, this.mods.starveMul * n.starveHealthPerDay / this.cfg.ticksPerDay * (1.4 - 0.8 * this.tr(p, tCon)), 'starvation');
+      if (!this.lastHope(p)) this.hurt(p, this.mods.starveMul * n.starveHealthPerDay / this.cfg.ticksPerDay * (1.4 - 0.8 * this.tr(p, tCon)), 'starvation');
       if (p.health <= 0) return this.die(p, 'starvation');
     }
     const heat = Math.max(0, this.effTemp(this.tileOf(p)) - 22) / 20;
@@ -1365,7 +1397,7 @@ export class Sim {
     if (this.world.drinkDist[this.tileOf(p)] === 0 && p.hydration < 0.8) p.hydration = 1; // drink in passing at any stream or lake
     if (p.hydration < 0) {
       p.hydration = 0;
-      this.hurt(p, n.dehydrateHealthPerDay / this.cfg.ticksPerDay * (1.3 - 0.6 * this.tr(p, tDrought)), 'thirst');
+      if (!this.lastHope(p)) this.hurt(p, n.dehydrateHealthPerDay / this.cfg.ticksPerDay * (1.3 - 0.6 * this.tr(p, tDrought)), 'thirst');
       if (p.health <= 0) return this.die(p, 'thirst');
     }
     if (!sleeping) p.energy = Math.max(0, p.energy - n.energyPerAwakeTick * (0.6 + 0.8 * this.tr(p, tSleep)) * (1.3 - 0.6 * this.tr(p, tEnd))
@@ -2231,7 +2263,7 @@ export class Sim {
     const pool: Person[] = [];
     for (const id of st.members) { const o = this.byId.get(id); if (o && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o)) pool.push(o); }
     let best: Person | null = null, bs = -Infinity;
-    const small = st.members.length < this.cfg.reproduction.cousinsAllowedBelow;
+    const small = false;
     for (let k = 0; k < tries && pool.length; k++) {
       const o = pool[r.int(pool.length)];
       const s = this.matchScore(p, o, small) + r.next() * 0.3;
