@@ -34,6 +34,8 @@ export interface Selection {
   w: number[];
   /** The people's average fitness when the weights were set. */
   mean: number;
+  /** How spread out fitness is (selection works in units of this, so it stays strong even when gifts are close together). */
+  sd?: number;
   /** The gifts nature is favouring most this year, with the reason. */
   top: { key: string; why: string }[];
 }
@@ -45,7 +47,7 @@ export function fitness(p: Person, w: number[]): number {
 }
 
 /** Weights from the last three years of deaths, the era (Mind matters more as technology grows) and hunger. */
-export function computeSelection(year: number, pop: Person[], recent: YearStat[], era: number): Selection {
+export function computeSelection(year: number, pop: Person[], recent: YearStat[], era: number, prev?: Selection): Selection {
   const w: Record<string, number> = { ...BASE };
   w.mind += 0.05 * era;
   const causes: Record<string, number> = {};
@@ -61,17 +63,33 @@ export function computeSelection(year: number, pop: Person[], recent: YearStat[]
     if (add > (best[m[0]] ?? 0)) { best[m[0]] = add; why[m[0]] = m[1]; }
   }
   if (recent.length && fed / recent.length < 0.6) { w.hardy += 0.25; w.work += 0.15; why.hardy ??= 'People are going hungry. Hardier bodies need less food.'; }
-  const arr = BUCKETS.map(b => w[b.key] ?? 0);
+  // sharpen: nature leans hard on the gifts that matter most right now, so evolution has a clear direction
+  const arr = BUCKETS.map(b => Math.pow(w[b.key] ?? 0, SHARPEN));
   const sum = arr.reduce((a, c) => a + c, 0);
-  const norm = arr.map(x => x / sum);
-  const mean = pop.length ? pop.reduce((a, p) => a + fitness(p, norm), 0) / pop.length : 0;
+  let norm = arr.map(x => x / sum);
+  // keep a steady direction: blend with last year's pressure so one odd year doesn't flip everything
+  if (prev && prev.w.length === norm.length) norm = norm.map((x, i) => SMOOTH * prev.w[i] + (1 - SMOOTH) * x);
+  const fs = pop.map(p => fitness(p, norm));
+  const mean = fs.length ? fs.reduce((a, c) => a + c, 0) / fs.length : 0;
+  const sd = fs.length ? Math.sqrt(fs.reduce((a, c) => a + (c - mean) * (c - mean), 0) / fs.length) : 0;
   const top = BUCKETS.map((b, i) => ({ key: b.key, v: norm[i] })).sort((a, b) => b.v - a.v).slice(0, 2)
     .map(t => ({ key: t.key, why: why[t.key] ?? `A calm year: ${BASE_WHY[t.key]}.` }));
-  return { year, w: norm, mean, top };
+  return { year, w: norm, mean, sd, top };
 }
 
-/** How much more (or less) likely this person is to have a child than an average member of their people. */
+/** Weights are raised to this power before normalising, so the top one or two gifts dominate. */
+const SHARPEN = 1.4;
+/** Share of last year's pressure carried into this year's. */
+const SMOOTH = 0.5;
+
+/**
+ * How much more (or less) likely this person is to have a child (and their children to survive) than an
+ * average member of their people. Measured in standard deviations of fitness, so someone one step above
+ * the pack does about e^strength times as well. Deliberately stronger than real life: evolution should be
+ * visible within a generation or two.
+ */
 export function fitMul(p: Person, s: Selection | undefined, strength: number): number {
   if (!s || !strength) return 1;
-  return Math.max(0.25, Math.min(4, Math.exp(strength * (fitness(p, s.w) - s.mean))));
+  const z = (fitness(p, s.w) - s.mean) / Math.max(0.05, s.sd ?? 0.3);
+  return Math.max(0.15, Math.min(6, Math.exp(strength * z)));
 }

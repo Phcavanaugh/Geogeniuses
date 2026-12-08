@@ -109,4 +109,25 @@ export function applyBlessing(people: Person[], bucket: string, action: BlessAct
   if (maxHealthOf) for (const p of people) { const mh = maxHealthOf(p); if (mh > 0) { p.health = p.health * mh / p.maxHealth; p.maxHealth = mh; } }
 }
 
+/**
+ * Adaptation (a game-friendly shortcut, not real biology): a newborn's genes are nudged toward the gifts
+ * nature is favouring, by step × that gift's weight. Weights sum to 1, so the total push is `step` points.
+ * Because it goes into the genes it builds up generation after generation.
+ */
+export function adaptGenome(genome: Float32Array, w: number[], step: number) {
+  if (!step) return;
+  const L = GEN.lociPerTrait, n = 2 * L;
+  w.forEach((wb, b) => {
+    if (wb < 0.05) return;
+    for (const x of IDX[b]) {
+      const g = genotypicValue(genome, x.t);
+      // ease off near the extremes so gifts don't pin at 0 or 100
+      const room = x.d > 0 ? (95 - g) / 45 : (g - 5) / 45;
+      const delta = x.d * step * wb * Math.max(0, Math.min(1, room));
+      const base = x.t * L * 2;
+      for (let k = 0; k < n; k++) genome[base + k] += delta / n;
+    }
+  });
+}
+
 function r1(x: number) { return Math.round(x * 10) / 10; }

@@ -49,7 +49,7 @@ export function openGenPanel(reports: GenReport[], opts: {
           h('div', { class: 'mute' }, `${r.births} born · ${r.deaths} died${r.causes.length ? ' — ' + r.causes.slice(0, 4).map(([k, n]) => `${k} ${n}`).join(', ') : ''}`),
           h('div', { class: 'row', style: { gap: '10px' } }, meter('Fed', r.fed), meter('Health', r.health), meter('Happy', r.happiness))));
       } else box.appendChild(h('div', { class: 'god-sum' }, h('div', {}, h('b', { style: { color: hex(r.color) } }, r.name), ` · ${r.pop} founders`)));
-      if (r.favoured.length && !r.first) box.appendChild(h('div', { class: 'favoured' }, '🌿 Nature favoured ', r.favoured.map(f => `${f.emoji} ${f.name}`).join(', '), '.'));
+      if (r.favoured.length && !r.first) box.appendChild(h('div', { class: 'favoured' }, '🌿 Nature favoured ', r.favoured.map(f => `${f.emoji} ${f.name}`).join(', '), '. Their children are born with more of it, and the fittest have the most children.'));
       if (r.planning && r.omens.length && mine) box.appendChild(h('div', { class: 'god-omens' }, h('b', {}, '🔮 The people pray…'),
         ...r.omens.map(o => h('div', { class: 'omen', onclick: () => { if (canAct) { sel = o.bucket; trading = false; draw(); } } }, o.text))));
 
