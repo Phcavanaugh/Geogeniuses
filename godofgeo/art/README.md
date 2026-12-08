@@ -7,6 +7,6 @@ Painted by ChatGPT from the art brief (batch 1 + batch 2), resized to WebP here.
 - Catastrophe paintings: `cata_ice`, `cata_seas`, `cata_drought`, `cata_beasts` (title cards, intro, end screen).
 
 Not used yet: the humanoid alternate set (several had a fake checkerboard instead of real transparency), `head_normal`, `leg_short`.
-- Card paintings (10 of 22): `card_breed`, `card_hand`, `card_exodus`, `card_fire`, `card_hunt`, `card_winter`, `card_manna`, `card_storm`, `card_plague`, `card_prophet`. Add a key to `CARD_ART` in `js/app.js` when a new one arrives.
+- Card paintings (20 of 22): `card_<card key>.webp` for every card except Beast Taming (`taming`) and Golden Age (`golden`). Add a key to `CARD_ART` in `js/app.js` when a new one arrives.
 
-Still wanted from the brief: the other 12 card paintings, trait/danger icons, title background.
+Still wanted from the brief: Beast Taming and Golden Age cards, trait/danger icons, title background.
