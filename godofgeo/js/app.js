@@ -33,6 +33,9 @@ function h(tag, attrs = {}, ...kids) {
 }
 const app = document.getElementById('app');
 const pct = x => Math.round(x * 100) + '%';
+/** Cards that have a painting (the rest show their emoji until their art arrives). */
+const CARD_ART = new Set(['breed', 'hand', 'exodus', 'fire', 'hunt', 'winter', 'manna', 'storm', 'plague', 'prophet']);
+const cardPic = (key, cls = 'card-pic') => CARD_ART.has(key) ? h('img', { class: cls, src: `art/card_${key}.webp`, alt: '' }) : null;
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const cata = () => S.CATASTROPHES[st.cata];
@@ -141,9 +144,11 @@ function showDraft() {
       h('button', { class: 'link', onclick: showGuide }, '📖 What do traits do?'),
       h('div', { class: 'cards' }, ...st.hand.map((c, i) => {
         const t = S.cardText(c);
-        return h('button', { class: 'card' + (picked === i ? ' sel' : ''), onclick: () => { picked = i; render(); } },
-          h('div', { class: 'card-head' }, h('span', { class: 'card-emoji' }, t.emoji), h('b', {}, t.name)),
-          h('div', { class: 'good' }, '✓ ', t.good), h('div', { class: 'cost' }, '✗ ', t.bad));
+        return h('button', { class: 'card' + (picked === i ? ' sel' : '') + (CARD_ART.has(c.key) ? ' has-art' : ''), onclick: () => { picked = i; render(); } },
+          cardPic(c.key),
+          h('div', { class: 'card-body' },
+            h('div', { class: 'card-head' }, h('span', { class: 'card-emoji' }, t.emoji), h('b', {}, t.name)),
+            h('div', { class: 'good' }, '✓ ', t.good), h('div', { class: 'cost' }, '✗ ', t.bad)));
       })),
       h('button', { class: 'btn big', disabled: picked < 0, onclick: () => play(picked) }, picked < 0 ? 'Pick a card' : `Play ${S.cardText(st.hand[picked]).name} ▶`));
   };
@@ -157,7 +162,7 @@ function play(i) {
   save();
   ui.panel.replaceChildren(
     h('div', { class: 'playing' },
-      h('div', { class: 'play-head' }, h('span', { class: 'card-emoji' }, S.cardText(card).emoji), h('b', {}, S.cardText(card).name)),
+      h('div', { class: 'play-head' }, cardPic(card.key, 'play-pic') ?? h('span', { class: 'card-emoji' }, S.cardText(card).emoji), h('b', {}, S.cardText(card).name)),
       ui.ticker = h('div', { class: 'ticker' }),
       ui.counts = h('div', { class: 'counts' }),
       h('button', { class: 'btn alt', onclick: () => scene.skip() }, 'Skip ⏩')));

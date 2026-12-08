@@ -272,7 +272,7 @@ function drawWorldArt(ctx, W, H, world, env, t) {
     if (e < seaLevel + 0.12 && e >= seaLevel && world.reed?.[i] && dry < 0.6 && cold < 0.6) { sprite(ctx, 'reeds', cx, cy, th * 1.5); continue; }
     if (e < seaLevel + 0.05) continue;
     if (world.tree[i] >= 0) {
-      const alive = world.tree[i] > dry * 1.1;
+      const alive = world.tree[i] > Math.max(0, dry - 0.15) * 1.3;
       const name = !alive ? 'dead_tree' : e > snowLine || cold > 0.7 ? 'snowy_pine' : 'pine_tree';
       sprite(ctx, name, cx, cy, th * (1.6 + world.tree[i] * 0.6) * (alive ? 1 : 0.9));
     } else if (world.rock[i]) sprite(ctx, 'boulder', cx, cy, th * 1.2);
