@@ -16,6 +16,10 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
   children inherit it) or add variety (spreads people out around the average). Each civilization is guided by
   you, a rival computer god (answers its people's top prayer each year), or no god (evolution only). Detailed mode is unchanged.
 
+- **Generations mode** (simple mode, chosen under "Time"): play in rounds. Before each generation you spend 3 gift points
+  (more variety in a gift, or strengthen one gift by taking from another) and your mana; then 10/20/30 years play out on
+  their own and you get a generation report. See `shared/sim/generations.ts`.
+
 - Seeded procedural worlds (64–256 tiles square): oceans, lakes, rivers, 12 biomes, deposits, climate, seasons.
 - 46 inheritable traits on a multi-locus diploid genome with recombination and mutation.
 - Individuals with needs (food reserve, water, energy, health, happiness, family urge), utility-based AI,

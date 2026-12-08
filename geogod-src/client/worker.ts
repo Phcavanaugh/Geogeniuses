@@ -12,12 +12,24 @@ import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 import { yearReports, rivalGods } from '../shared/sim/simple';
+import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG } from '../shared/sim/generations';
+
+// Generations mode: when a generation has run its course, stop for the next round's planning.
+function genCheck() {
+  if (!sim || !sim.gen || !generationOver(sim)) return false;
+  endGeneration(sim);
+  speed = 0; carry = 0;
+  if (!sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) { startGeneration(sim); return false; } // nobody to ask: carry straight on
+  awaitingBlessing = true;
+  post({ type: 'genReport', reports: genReports(sim) });
+  return true;
+}
 
 // Simple mode: time stops at the end of each year (or every N years) so the god can nudge one bucket of traits.
 let awaitingBlessing = false;
 let blessEvery = 1;
 function yearCrossed(y0: number) {
-  if (!sim || !sim.options.simple || sim.year === y0 || awaitingBlessing || !sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) return false;
+  if (!sim || !sim.options.simple || sim.gen || sim.year === y0 || awaitingBlessing || !sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) return false;
   if (sim.year % blessEvery !== 0 && sim.people.length) return false;
   awaitingBlessing = true; speed = 0; carry = 0;
   rivalGods(sim); // rival gods get a turn exactly when the player does
@@ -38,7 +50,7 @@ const post = (m: any, transfer: Transferable[] = []) => (self as any).postMessag
 function sendStatic() {
   if (!sim) return;
   const w = sim.world;
-  post({ type: 'world', simple: !!sim.options.simple, w: w.w, h: w.h, seed: sim.seed, terrain: w.terrain.slice(), waterDepth: w.waterDepth.slice(), temperature: w.temperature.slice(),
+  post({ type: 'world', simple: !!sim.options.simple, gens: sim.gen ? sim.gen.years : 0, w: w.w, h: w.h, seed: sim.seed, terrain: w.terrain.slice(), waterDepth: w.waterDepth.slice(), temperature: w.temperature.slice(),
     civs: sim.civs.map(c => ({ id: c.id, name: c.name, color: c.color, flag: c.flag })) });
   sendTiles(true);
   sendFrame();
@@ -70,7 +82,8 @@ function sendFrame() {
     type: 'frame', simple: !!sim.options.simple, tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
     weather: { ...sim.weather, rain: sim.rain, temp: sim.tempAnom }, people, scenario: sim.scenario().name, difficulty: sim.options.difficulty, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
-    god: { mana: sim.god.mana, max: MANA_MAX, unlimited: sim.god.unlimited, regen: sim.god.regen, piety: sim.god.piety,
+    gen: sim.gen ? { round: sim.gen.round, years: sim.gen.years, planning: sim.gen.planning, into: sim.year - sim.gen.startYear, nudges: sim.gen.nudges } : null,
+    god: { mana: sim.god.mana, max: sim.gen ? GEN_CFG.manaMax : MANA_MAX, unlimited: sim.god.unlimited, regen: sim.god.regen, piety: sim.god.piety,
       powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
     animals,
   }, trails ? [people.buffer, animals.buffer, trails.buffer] : [people.buffer, animals.buffer]);
@@ -83,7 +96,9 @@ function startSkip(years: number, stopOnBig: boolean) {
   if (!sim || skip) return;
   speed = 0; sim.recordTrails = false;
   const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
-  skip = { start: sim.tick, end: sim.tick + Math.round(years * tpy), ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '' };
+  let end = sim.tick + Math.round(years * tpy);
+  if (sim.gen) { if (sim.gen.planning) return; end = Math.min(end, generationEndTick(sim)); }
+  skip = { start: sim.tick, end, ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '' };
   skipSlice();
 }
 function popByCiv() { const a = sim!.civs.map(() => 0); for (const p of sim!.people) a[p.civ]++; return a; }
@@ -113,6 +128,7 @@ function skipSlice() {
     events: evs.slice(-14).map(e => ({ year: Math.floor(e.t / tpy), text: e.text, kind: e.kind })) });
   skip = null;
   sendFrame(); sendTiles(true);
+  genCheck();
 }
 
 function loop() {
@@ -123,7 +139,7 @@ function loop() {
     const budgetEnd = now + 44; // ms of simulation per slice; the renderer runs on another thread
     let done = 0;
     const y0 = sim.year;
-    while (carry >= 1 && performance.now() < budgetEnd) { sim.step(1); carry -= 1; done++; if (yearCrossed(y0)) break; }
+    while (carry >= 1 && performance.now() < budgetEnd) { sim.step(1); carry -= 1; done++; if (yearCrossed(y0) || genCheck()) break; }
     if (carry > Math.max(1.5, speed * BASE_TPS)) carry = Math.max(1.5, speed * BASE_TPS); // can't keep up: drop backlog rather than spiral (never below one tick, or slow speeds stall)
     measured.window.push({ t: now, ticks: done });
     while (measured.window.length && now - measured.window[0].t > 2000) measured.window.shift();
@@ -143,13 +159,21 @@ self.onmessage = (e: MessageEvent) => {
   try {
     switch (m.type) {
       case 'new': {
-        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters, scenario: m.scenario, difficulty: m.difficulty, simple: m.simple });
-        awaitingBlessing = false; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
+        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters, scenario: m.scenario, difficulty: m.difficulty, simple: m.simple, generations: m.generations });
+        awaitingBlessing = !!sim.gen?.planning; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
-      case 'load': { sim = loadSim(m.json); awaitingBlessing = false; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
+      case 'load': { sim = loadSim(m.json); awaitingBlessing = !!sim.gen?.planning; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
       case 'speed': if (awaitingBlessing && m.speed > 0) break; speed = m.speed; carry = 0; if (sim) sim.recordTrails = speed > 0 && speed <= TRAIL_MAX_SPEED; break;
       case 'follow': followId = m.id; break;
-      case 'stepDay': if (sim && !awaitingBlessing) { const y0 = sim.year; sim.step(sim.cfg.ticksPerDay); yearCrossed(y0); sendFrame(); sendTiles(); } break;
+      case 'stepDay': if (sim && !awaitingBlessing) { const y0 = sim.year; sim.step(sim.cfg.ticksPerDay); yearCrossed(y0) || genCheck(); sendFrame(); sendTiles(); } else if (sim) { sendFrame(); sendTiles(); } break;
+      case 'genReport': if (sim?.gen) post({ type: 'genReport', req: m.req, reports: genReports(sim) }); break;
+      case 'genNudge': {
+        if (!sim) break;
+        const res = genNudge(sim, m.civ, m.action, m.bucket, m.from);
+        post({ type: 'genNudged', req: m.req, ...res, reports: sim.gen ? genReports(sim) : [] });
+        sendFrame(); break;
+      }
+      case 'genStart': if (sim && startGeneration(sim)) { awaitingBlessing = false; carry = 0; } sendFrame(); post({ type: 'genStarted', req: m.req }); break;
       case 'report': if (sim) post({ type: 'report', req: m.req, reports: yearReports(sim), year: sim.year }); break;
       case 'bless': {
         if (!sim) break;

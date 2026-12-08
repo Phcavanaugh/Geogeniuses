@@ -24,20 +24,29 @@ export const TEMPER_KEYS = Object.keys(TEMPERS) as GodTemper[];
  * to a gift: nature then chooses. Their temperament decides which gift, plus a small deed of their own.
  * Deterministic (uses only the report and a seeded stream), so replays and saves stay identical.
  */
-export function rivalGods(sim: Sim) {
+export function rivalGods(sim: Sim, times = 1) {
   for (const c of sim.civs) {
     if (!c.alive || godOf(c) !== 'rival') continue;
-    if (sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
+    if (!sim.gen && sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
     const r = yearReport(sim, c.id);
     if (!r.alive) continue;
     const temper: GodTemper = c.temper ?? 'sensible';
     const rng = new Rng(sim.seed, `rival:${sim.year}:${c.id}`);
-    let bucket: string;
     const prefer = TEMPERS[temper].buckets;
-    if (temper === 'trickster') bucket = BUCKETS[rng.int(BUCKETS.length)].key;
-    else if (prefer.length) bucket = [...r.buckets].filter(b => prefer.includes(b.key)).sort((a, b) => a.sd - b.sd)[0].key; // the favourite gift with least variety left
-    else bucket = r.omens[0]?.bucket ?? [...r.buckets].sort((a, b) => a.sd - b.sd)[0].key;
-    sim.bless(c.id, bucket, 'widen');
+    const used = new Set<string>();
+    for (let k = 0; k < times; k++) {
+      const left = r.buckets.filter(b => !used.has(b.key));
+      if (!left.length) break;
+      let bucket: string;
+      const fav = left.filter(b => prefer.includes(b.key));
+      const omen = r.omens.find(o => !used.has(o.bucket))?.bucket;
+      if (temper === 'trickster') bucket = left[rng.int(left.length)].key;
+      else if (fav.length) bucket = [...fav].sort((a, b) => a.sd - b.sd)[0].key; // the favourite gift with least variety left
+      else bucket = omen ?? [...left].sort((a, b) => a.sd - b.sd)[0].key;
+      used.add(bucket);
+      sim.bless(c.id, bucket, 'widen');
+      if (sim.gen) sim.gen.log.push({ round: sim.gen.round, civ: c.id, action: 'widen', bucket });
+    }
     // a deed in character, now and then
     if (!rng.chance(0.35)) continue;
     const others = sim.civs.filter(o => o.alive && o.id !== c.id);

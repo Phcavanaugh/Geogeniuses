@@ -20,6 +20,7 @@ export interface PowerResult { ok: boolean; message: string; changedTerrain?: bo
 export function powerAvailability(sim: Sim, key: string): { ok: boolean; why?: string; readyInDays?: number } {
   const def = POWER_BY[key];
   if (!def) return { ok: false, why: 'Unknown power' };
+  if (sim.gen && !sim.gen.planning) return { ok: false, why: 'Between generations' };
   const ready = sim.god.cooldowns[key] ?? 0;
   if (ready > sim.day) return { ok: false, why: 'Recharging', readyInDays: ready - sim.day };
   if (!sim.god.unlimited && sim.god.mana < def.mana) return { ok: false, why: 'Not enough mana' };

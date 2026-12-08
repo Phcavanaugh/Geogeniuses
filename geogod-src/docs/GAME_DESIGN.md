@@ -12,6 +12,14 @@
 ## Modes
 - **Free Play** (built): any seed, 64–256 tiles, 1–4 civilizations, designer with optional point budget,
   speeds pause/1×/2×/4×/8×/16×/32×, single-day step, save/load/duplicate/delete.
+- **Generations** (built, simple mode only; chosen under "Time" on the new-world screen): the game is played in rounds
+  instead of yearly stops. Each round opens with planning: the god has 3 gift points per civilization it guides — each one
+  either adds variety to a gift, or strengthens one gift by 3 points by taking 3 from another (written into the genes, so
+  inherited) — and spends mana on divine powers. Then a generation of 10, 20 or 30 years plays out with no gifts or powers
+  (watch at 32×, or skip to the end), followed by a report: population change, births, deaths and causes, what nature
+  favoured, and how each gift evolved. Mana doesn't trickle in during a generation; at its end the god receives
+  200 × the people's daily faith (about 100 at average devotion), carrying over up to 300. Rival gods spend 3 gift points
+  (variety only) at the same moment. Code: `shared/sim/generations.ts`, `client/generations.ts`.
 - **Weekly Challenge** (Phase 4): one turn per calendar day (America/Chicago), 25 simulated years per turn,
   identical starting world per week, point-buy, leaderboards. Needs the Cloudflare server.
 - **Multiplayer Free Play** (Phase 5): shared worlds over WebSockets with invitation codes.
