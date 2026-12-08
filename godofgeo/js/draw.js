@@ -1,5 +1,6 @@
 // God of Geo — drawing: creatures whose bodies show their genes, and the little world map.
 import { Rng } from './sim.js';
+import { art, drawArtCreature } from './art.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -8,6 +9,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
  * opts: { walk: phase 0..1, face: 1|-1, alpha, crown, baby }
  */
 export function drawCreature(ctx, x, y, s, g, hue, opts = {}) {
+  if (art.ready) return drawArtCreature(ctx, x, y, s, g, hue, opts);
   const face = opts.face ?? 1, walk = opts.walk ?? 0;
   const k = s * (opts.baby ? 0.6 : 1);
   ctx.save();
@@ -97,8 +99,8 @@ export function portrait(genes, hue, { w = 84, h = 76, crown = false, bg = true 
   c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
   const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
   if (bg) { ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.ellipse(w / 2, h - 8, w * 0.36, 6, 0, 0, Math.PI * 2); ctx.fill(); }
-  const s = Math.min(w / 46, h / 46);
-  drawCreature(ctx, w / 2 - 2 * s, h - 8, s, genes, hue, { crown, walk: 0.25 });
+  const s = art.ready ? Math.min(w / 64, h / 46) : Math.min(w / 46, h / 46);
+  drawCreature(ctx, w / 2 - 2 * s, h - 8, s, genes, hue, { crown, walk: art.ready ? 0 : 0.25 });
   return c;
 }
 
@@ -120,12 +122,16 @@ export function makeWorld(seed) {
     let e = 0.65 * sample(g1, u, v, 6) + 0.35 * sample(g2, u, v, 11);
     e += 0.55 * Math.min(1, u * 2.2) - 0.25 + 0.2 * (1 - v) - 0.12 * Math.max(0, v - 0.75) * 4;
     elev.push(e);
-    tree.push(r.next() < 0.22 ? r.next() : -1);
+    tree.push(r.next() < 0.17 ? r.next() : -1);
     rock.push(r.next() < 0.05);
   }
   const home = { x: COLS * 0.36, y: ROWS * 0.5 };
   const rivals = [{ x: COLS * 0.84, y: ROWS * 0.27 }, { x: COLS * 0.8, y: ROWS * 0.74 }, { x: COLS * 0.58, y: ROWS * 0.13 }];
   // make sure both camps are on high ground
+  // clear ground around the camps so the people are easy to see
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if ([home, ...rivals].some(c => Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) < 3.2)) { tree[y * COLS + x] = -1; rock[y * COLS + x] = false; }
+  }
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     for (const c of [home, ...rivals]) { const d = Math.hypot(x - c.x, y - c.y); if (d < 4) elev[y * COLS + x] = Math.max(elev[y * COLS + x], 0.75 - d * 0.04); }
   }
@@ -134,6 +140,7 @@ export function makeWorld(seed) {
 
 /** Paint the world for this generation's conditions. env: { cold, heat, flood, pred } */
 export function drawWorld(ctx, W, H, world, env, t = 0) {
+  if (art.img.tile_grass) return drawWorldArt(ctx, W, H, world, env, t);
   const tw = W / world.cols, th = H / world.rows;
   const seaLevel = 0.32 + 0.38 * (env.flood ?? 0);
   const snowLine = 1.35 - 1.15 * (env.cold ?? 0);
@@ -198,4 +205,62 @@ export function drawBeast(ctx, x, y, s, face, walk) {
   ctx.beginPath(); ctx.moveTo(-10, -10); ctx.quadraticCurveTo(-16, -14, -18, -9); ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#ff4d3a'; ctx.beginPath(); ctx.arc(13, -10, 1.1, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+}
+
+// ---------- painted terrain ----------
+const patCache = new Map();
+function pattern(ctx, name, tw) {
+  const p = ctx.createPattern(art.img[name], 'repeat');
+  const k = (tw * 3.2) / art.img[name].width;
+  p.setTransform(new DOMMatrix().scale(k, k));
+  return p;
+}
+function drawWorldArt(ctx, W, H, world, env, t) {
+  const tw = W / world.cols, th = H / world.rows;
+  const seaLevel = 0.32 + 0.38 * (env.flood ?? 0);
+  const snowLine = 1.5 - 1.3 * (env.cold ?? 0);
+  const dry = Math.min(1, (env.heat ?? 0) * 1.15);
+  const cold = env.cold ?? 0;
+  // ground
+  ctx.fillStyle = pattern(ctx, 'tile_grass', tw); ctx.fillRect(0, 0, W, H);
+  if (dry > 0.05) { ctx.globalAlpha = dry; ctx.fillStyle = pattern(ctx, 'tile_dry_earth', tw); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  if (cold > 0.35) { ctx.globalAlpha = Math.min(0.55, (cold - 0.35) * 0.9); ctx.fillStyle = pattern(ctx, 'tile_snow', tw); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  // soft blobs give round, natural edges instead of squares
+  const blob = (test, fill, grow = 0.78) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    for (let y = 0; y < world.rows; y++) for (let x = 0; x < world.cols; x++) {
+      if (!test(world.elev[y * world.cols + x])) continue;
+      const cx = (x + 0.5) * tw, cy = (y + 0.5) * th, r = Math.max(tw, th) * grow;
+      ctx.moveTo(cx + r, cy); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  };
+  // gentle hills: darker low ground, lighter high ground
+  blob(e => e > 0.75, 'rgba(255,255,230,0.10)');
+  blob(e => e < 0.45, 'rgba(0,30,10,0.10)');
+  blob(e => e > snowLine, pattern(ctx, 'tile_snow', tw));
+  blob(e => e < seaLevel + 0.04, pattern(ctx, 'tile_sand', tw), 0.82);
+  // water, with a lighter shallow rim
+  blob(e => e < seaLevel, `hsl(${198 - dry * 15},${55 - 20 * cold}%,${52 + cold * 22}%)`, 0.8);
+  blob(e => e < seaLevel - 0.05, `hsl(${205 - dry * 15},${58 - 20 * cold}%,${40 + cold * 25}%)`, 0.75);
+  ctx.strokeStyle = `rgba(255,255,255,${0.18 + 0.08 * Math.sin(t * 2)})`; ctx.lineWidth = 1;
+  for (let y = 0; y < world.rows; y += 2) for (let x = (y / 2) % 3; x < world.cols; x += 3) {
+    if (world.elev[y * world.cols + x] >= seaLevel - 0.04) continue;
+    const cx = (x + 0.5) * tw, cy = (y + 0.5) * th + Math.sin(t * 2 + x) * 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - tw * 0.35, cy); ctx.quadraticCurveTo(cx, cy - th * 0.2, cx + tw * 0.35, cy); ctx.stroke();
+  }
+  // trees and rocks, back to front
+  for (let y = 0; y < world.rows; y++) for (let x = 0; x < world.cols; x++) {
+    const i = y * world.cols + x, e = world.elev[i];
+    if (e < seaLevel + 0.05) continue;
+    const cx = (x + 0.5) * tw, cy = (y + 0.85) * th;
+    if (world.tree[i] >= 0 && world.tree[i] > dry * 1.1) {
+      const im = art.img[e > snowLine || cold > 0.7 ? 'snowy_pine' : 'pine_tree'];
+      const hgt = th * (1.6 + world.tree[i] * 0.6), wid = hgt;
+      ctx.drawImage(im, cx - wid / 2, cy - hgt * 0.92, wid, hgt);
+    } else if (world.rock[i]) {
+      ctx.fillStyle = '#8f8b84'; ctx.beginPath(); ctx.ellipse(cx, cy - 2, tw * 0.32, th * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(cx - tw * 0.08, cy - 4, tw * 0.15, th * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
 }

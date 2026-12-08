@@ -1,6 +1,7 @@
 // God of Geo — screens, map animation and saving.
 import * as S from './sim.js';
 import { drawCreature, portrait, makeWorld, drawWorld, drawCamp, drawBeast, isWater } from './draw.js';
+import { loadArt } from './art.js';
 
 const META_KEY = 'godofgeo:meta:v1', RUN_KEY = 'godofgeo:run:v1';
 /** Older saves had a single rival people. */
@@ -190,7 +191,7 @@ function showReport(p) {
       h('div', { class: 'heirs' }, ...cands.map(q => {
         const ready = S.readiness(q, S.MAX_GEN, st);
         return h('button', { class: 'heir' + (sel === q.id ? ' sel' : ''), onclick: () => { sel = q.id; render(); } },
-          portrait(q.genes, q.hue, { w: 70, h: 62, crown: sel === q.id }),
+          portrait(q.genes, q.hue, { w: 96, h: 70, crown: sel === q.id }),
           h('div', { class: 'heir-name' }, h('b', {}, q.name), h('div', { class: 'mute small' }, S.epithet(q.genes))),
           geneBars(q.genes),
           h('div', { class: 'ready', title: 'How well they would survive the final generation' }, `${cata().emoji} ${'●'.repeat(Math.round(ready * 4))}${'○'.repeat(4 - Math.round(ready * 4))}`));
@@ -446,7 +447,7 @@ const scene = (() => {
       st.rivals.forEach((tr, i) => { if (tr.people.length) { const c = campPos(i); drawCamp(b, c.x, c.y, s, tr.hue, null); } });
     }
     ctx.drawImage(bg, 0, 0, W, H);
-    const s = Math.max(0.55, tile().tw / 18);
+    const s = Math.max(0.6, tile().tw / 15);
     const list = [...ents.values()].sort((a, b) => a.y - b.y);
     for (const b of beasts) drawBeast(ctx, b.x, b.y, s * 0.8, b.face, b.walk);
     for (const e of list) {
@@ -482,6 +483,9 @@ const startLoop = () => scene.start(), stopLoop = () => scene.stop();
 
 // ---------- boot ----------
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopLoop(); else if (st && app.className === 'screen-run') startLoop(); });
-const saved = migrate(store.get(RUN_KEY, null));
-if (saved && saved.over && !saved.scored) { st = saved; world = makeWorld(st.seed); showEnd(); }
-else showTitle();
+// load the painted art (up to 4s), then start; if it fails the game falls back to its simple drawings
+Promise.race([loadArt(), new Promise(r => setTimeout(r, 4000))]).finally(() => {
+  const saved = migrate(store.get(RUN_KEY, null));
+  if (saved && saved.over && !saved.scored) { st = saved; world = makeWorld(st.seed); showEnd(); }
+  else showTitle();
+});
