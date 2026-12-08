@@ -26,22 +26,12 @@ describe('migration and villages', () => {
 });
 
 describe('kinship', () => {
-  it('blocks siblings, parents and aunts/uncles; allows cousins', () => {
+  it('has no kinship rules: relatives can pair up and have children', () => {
     const s = mk('kin2', 64);
-    const P = (id: number, m: number, f: number) => { const p = s.people[0]; const q: any = { ...p, id, mother: m, father: f }; s.byId.set(id, q); return q; };
-    P(1001, -1, -1); P(1002, -1, -1); P(1003, -1, -1); P(1004, -1, -1);
-    const a = P(1010, 1001, 1002), b = P(1011, 1001, 1002);   // siblings
-    const c = P(1012, 1003, 1004);
-    const kidA = P(1020, 1010, 1012), kidB = P(1021, 1011, 1003 + 1000); // cousins
-    expect(s.related(a, b)).toBe(true);
-    expect(s.related(a, kidA)).toBe(true);
-    expect(s.related(b, kidA)).toBe(true);   // aunt/uncle
-    expect(s.related(kidA, kidB)).toBe(false); // first cousins are not close kin...
-    expect(s.cousins(kidA, kidB)).toBe(true);
-    const fem = { ...kidB, sex: 0 }, mal = { ...kidA, sex: 1 };
-    expect(s.matchScore(mal, fem, false)).toBe(-Infinity);          // ...but only pair up in small villages
-    expect(s.matchScore(mal, fem, true)).toBeGreaterThan(-Infinity);
-    void c;
+    const P = (id: number, m: number, f: number, sex: number) => { const p = s.people[0]; const q: any = { ...p, id, mother: m, father: f, sex }; s.byId.set(id, q); return q; };
+    P(1001, -1, -1, 0); P(1002, -1, -1, 1);
+    const sis = P(1010, 1001, 1002, 0), bro = P(1011, 1001, 1002, 1);
+    expect(s.matchScore(bro, sis, false)).toBeGreaterThan(-Infinity);
   });
 });
 

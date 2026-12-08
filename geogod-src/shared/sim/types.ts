@@ -86,6 +86,8 @@ export interface Settlement {
   /** The village wall: ring tiles and each gate's strength (hp; 0 = broken). */
   wall?: { level: 1 | 2; tiles: number[]; gates: Record<number, number> };  // crafters' parts and tools: speeds up construction, fades daily
   protectedUntil?: number; // recently conquered: can't change hands again yet
+  /** Tick when the last resident left; its land was given up. Cleared if people move back. */
+  abandoned?: number;
 }
 
 export interface Civ {

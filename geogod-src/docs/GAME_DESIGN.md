@@ -18,6 +18,12 @@
   pushed `selection.adaptStep` (15) points toward the favoured gifts, split by weight. Result in a 3-civ, 40-year
   headless test: the most-favoured gift moves ~7 points (was ~1–2) and variety grows. Measure with
   `npx tsx tools/balance-evo-war.ts`.
+- **Survival, kinship and villages (Dec 2026)**: hunger and thirst can't wipe a people out — once weak, the last
+  fertile man and the last fertile woman of a people (counting children) stop losing health to them, and a people of
+  6 or fewer can conceive even when hungry. There are no kinship rules: anyone single of the other sex can pair up.
+  A village is taken in war when at least 3 attackers there have 1.5× the fighting strength of the defenders present
+  (soldiers ×1.8, walls +25%/level); its people join the conquerors. A people's last village still can't be taken.
+  A village with nobody left gives up its land (unless it's nearer another living village of the same people).
 - **War tuning (Dec 2026)**: wars are ~30–40% rarer — `warThreshold` −45 (was −40), `warChance` 0.7, `truceYears` 15.
 - **Generations** (built, simple mode only; chosen under "Time" on the new-world screen): the game is played in rounds
   instead of yearly stops. Each round opens with planning: the god has 3 gift points per civilization it guides — each one

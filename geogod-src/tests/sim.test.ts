@@ -87,16 +87,6 @@ describe('simulation', () => {
     expect(starved).toBeGreaterThan(10);
   });
 
-  it('never lets close relatives form families', () => {
-    const s = mk('kin', defaultFounderSpec(), 20, 128);
-    s.step(YEAR * 25);
-    for (const p of s.people) {
-      if (p.partner < 0) continue;
-      const q = s.byId.get(p.partner); if (!q) continue;
-      expect(s.related(p, q)).toBe(false);
-    }
-  });
-
   it('fertility and reproductive drive both matter: low fertility means fewer births', () => {
     let lo = 0, hi = 0;
     for (const seed of ['f1', 'f2']) {
