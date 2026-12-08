@@ -51,7 +51,7 @@ function showTitle() {
       h('h3', {}, 'Choose what is coming'),
       h('div', { class: 'cata-list' }, ...S.CATA_ORDER.map((k, i) => {
         const c = S.CATASTROPHES[k], open = meta.cata.includes(k), b = meta.best[k];
-        return h('button', { class: 'cata' + (open ? '' : ' locked'), disabled: !open, onclick: () => startRun(k) },
+        return h('button', { class: 'cata' + (open ? '' : ' locked'), disabled: !open, onclick: () => startRun(k), style: { backgroundImage: `linear-gradient(90deg, rgba(20,18,31,.92) 30%, rgba(20,18,31,.35)), url(art/cata_${k}.webp)` } },
           h('span', { class: 'cata-emoji' }, open ? c.emoji : '🔒'),
           h('span', { class: 'cata-text' }, h('b', {}, c.name), h('small', {}, open ? c.hint : S.CATA_ORDER.filter(x => !meta.cata.includes(x)).indexOf(k) === 0 ? 'Win a run to unlock' : 'Win another run to unlock')),
           b ? h('span', { class: 'cata-best' }, h('span', { class: 'stars' }, stars(b.stars)), h('small', {}, b.pts + ' pts')) : null);
@@ -80,7 +80,7 @@ function showIntro() {
   const c = cata(), r = S.ruler(st);
   app.className = 'screen-intro';
   app.replaceChildren(h('div', { class: 'intro' },
-    h('div', { class: 'big-emoji' }, c.emoji), h('h2', {}, c.name), h('p', {}, c.blurb),
+    h('div', { class: 'hero', style: { backgroundImage: `url(art/cata_${st.cata}.webp)` } }, h('h2', {}, `${c.emoji} ${c.name}`)), h('p', {}, c.blurb),
     h('p', { class: 'hint' }, '💡 ', c.hint),
     h('div', { class: 'meter-wrap' }, threatMeter(0)),
     h('div', { class: 'founder' }, portrait(r.genes, r.hue, { w: 110, h: 96, crown: true }),
@@ -279,7 +279,7 @@ function showEnd() {
   if (st.people.length) stages.push({ title: 'Today', genes: S.avgGenes(st.people), hue: avgHue(st.people) });
   app.className = 'screen-end';
   app.replaceChildren(h('div', { class: 'end' },
-    h('div', { class: 'big-emoji' }, st.won ? '🏆' : '💀'),
+    h('div', { class: 'hero' + (st.won ? '' : ' dim'), style: { backgroundImage: `url(art/cata_${st.cata}.webp)` } }, h('div', { class: 'big-emoji' }, st.won ? '🏆' : '💀')),
     h('h2', {}, st.won ? `Your people survived ${cata().name}!` : `Your people were lost in generation ${st.gen}.`),
     st.won ? h('div', { class: 'stars big' }, stars(sc.stars)) : null,
     h('div', { class: 'score' }, h('b', {}, `${sc.pts} points`), h('div', { class: 'mute small' },
@@ -327,7 +327,7 @@ const scene = (() => {
   function setEnv(e) {
     env = { ...e };
     const n = Math.round(1 + Math.max(0, e.pred) * 6);
-    while (beasts.length < n) { const s = spot(Math.floor(Math.random() * 4) - 1, 9); beasts.push({ x: s.x, y: s.y, tx: s.x, ty: s.y, walk: 0, face: 1, wait: 0 }); }
+    while (beasts.length < n) { const s = spot(Math.floor(Math.random() * 4) - 1, 9); beasts.push({ x: s.x, y: s.y, tx: s.x, ty: s.y, walk: 0, face: 1, wait: 0, kind: Math.random() < (st.cata === 'beasts' ? 0.4 : 0.2) ? 'mammoth' : 'wolf' }); }
     beasts.length = n;
     bgKey = '';
   }
@@ -449,7 +449,7 @@ const scene = (() => {
     ctx.drawImage(bg, 0, 0, W, H);
     const s = Math.max(0.6, tile().tw / 15);
     const list = [...ents.values()].sort((a, b) => a.y - b.y);
-    for (const b of beasts) drawBeast(ctx, b.x, b.y, s * 0.8, b.face, b.walk);
+    for (const b of [...beasts].sort((a, c) => a.y - c.y)) drawBeast(ctx, b.x, b.y, s * 0.8, b.face, b.walk, b.kind);
     for (const e of list) {
       const g = e.baby ? e.p.genes : e.p.genes;
       if (!e.own) { ctx.fillStyle = 'rgba(0,0,0,.18)'; }
@@ -469,7 +469,11 @@ const scene = (() => {
     // labels
     ctx.font = '600 11px system-ui';
     const labels = [[campPos(-1), 'Your people'], ...st.rivals.filter(tr => tr.people.length).map(tr => [campPos(tr.id), cap(tr.name)])];
-    for (const [c, txt] of labels) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(txt, c.x + 1, c.y + tile().th * 3.6 + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, c.x, c.y + tile().th * 3.6); }
+    for (const [c, txt] of labels) {
+      const ly = c.y + tile().th * 3.4, w = ctx.measureText(txt).width + 12;
+      ctx.fillStyle = 'rgba(20,18,31,.62)'; ctx.beginPath(); ctx.roundRect(c.x - w / 2, ly - 11, w, 15, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, c.x, ly);
+    }
   }
   function frame(now) {
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;

@@ -1,6 +1,6 @@
 // God of Geo — drawing: creatures whose bodies show their genes, and the little world map.
 import { Rng } from './sim.js';
-import { art, drawArtCreature } from './art.js';
+import { art, drawArtCreature, sprite } from './art.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -116,7 +116,7 @@ export function makeWorld(seed) {
     const tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
     return lerp(lerp(g[iy][ix], g[iy][ix + 1], sx), lerp(g[iy + 1][ix], g[iy + 1][ix + 1], sx), sy);
   };
-  const elev = [], tree = [], rock = [];
+  const elev = [], tree = [], rock = [], reed = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const u = x / (COLS - 1), v = y / (ROWS - 1);
     let e = 0.65 * sample(g1, u, v, 6) + 0.35 * sample(g2, u, v, 11);
@@ -124,6 +124,7 @@ export function makeWorld(seed) {
     elev.push(e);
     tree.push(r.next() < 0.17 ? r.next() : -1);
     rock.push(r.next() < 0.05);
+    reed.push(r.next() < 0.3);
   }
   const home = { x: COLS * 0.36, y: ROWS * 0.5 };
   const rivals = [{ x: COLS * 0.84, y: ROWS * 0.27 }, { x: COLS * 0.8, y: ROWS * 0.74 }, { x: COLS * 0.58, y: ROWS * 0.13 }];
@@ -135,7 +136,7 @@ export function makeWorld(seed) {
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     for (const c of [home, ...rivals]) { const d = Math.hypot(x - c.x, y - c.y); if (d < 4) elev[y * COLS + x] = Math.max(elev[y * COLS + x], 0.75 - d * 0.04); }
   }
-  return { cols: COLS, rows: ROWS, elev, tree, rock, home, rivals, seed };
+  return { cols: COLS, rows: ROWS, elev, tree, rock, reed, home, rivals, seed };
 }
 
 /** Paint the world for this generation's conditions. env: { cold, heat, flood, pred } */
@@ -183,6 +184,15 @@ export function isWater(world, env, px, py, W, H) {
 }
 
 export function drawCamp(ctx, x, y, s, hue, label) {
+  if (art.img.camp) {
+    sprite(ctx, 'camp', x, y + 6 * s, 46 * s);
+    // a banner in the people's colour
+    ctx.save(); ctx.translate(x + 15 * s, y - 14 * s);
+    ctx.strokeStyle = '#5b3d24'; ctx.lineWidth = 1.4 * s; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -14 * s); ctx.stroke();
+    ctx.fillStyle = `hsl(${hue},65%,55%)`; ctx.beginPath(); ctx.moveTo(0, -14 * s); ctx.lineTo(9 * s, -11 * s); ctx.lineTo(0, -8 * s); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    return;
+  }
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = `hsl(${hue},35%,30%)`;
   for (const [dx, dy] of [[-12, -4], [10, -6], [0, 6]]) {
@@ -193,7 +203,13 @@ export function drawCamp(ctx, x, y, s, hue, label) {
   ctx.restore();
 }
 
-export function drawBeast(ctx, x, y, s, face, walk) {
+export function drawBeast(ctx, x, y, s, face, walk, kind = 'wolf') {
+  if (art.img[kind]) {
+    const bob = Math.abs(Math.sin(walk * Math.PI * 2)) * 1.2 * s;
+    ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, y + 1, (kind === 'mammoth' ? 16 : 11) * s, 2.5 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    sprite(ctx, kind, x, y - bob, (kind === 'mammoth' ? 46 : 30) * s, face);
+    return;
+  }
   ctx.save(); ctx.translate(x, y); ctx.scale(face * s, s);
   ctx.fillStyle = '#3b3431';
   const sw = Math.sin(walk * Math.PI * 2) * 3;
@@ -252,15 +268,13 @@ function drawWorldArt(ctx, W, H, world, env, t) {
   // trees and rocks, back to front
   for (let y = 0; y < world.rows; y++) for (let x = 0; x < world.cols; x++) {
     const i = y * world.cols + x, e = world.elev[i];
-    if (e < seaLevel + 0.05) continue;
     const cx = (x + 0.5) * tw, cy = (y + 0.85) * th;
-    if (world.tree[i] >= 0 && world.tree[i] > dry * 1.1) {
-      const im = art.img[e > snowLine || cold > 0.7 ? 'snowy_pine' : 'pine_tree'];
-      const hgt = th * (1.6 + world.tree[i] * 0.6), wid = hgt;
-      ctx.drawImage(im, cx - wid / 2, cy - hgt * 0.92, wid, hgt);
-    } else if (world.rock[i]) {
-      ctx.fillStyle = '#8f8b84'; ctx.beginPath(); ctx.ellipse(cx, cy - 2, tw * 0.32, th * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(cx - tw * 0.08, cy - 4, tw * 0.15, th * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-    }
+    if (e < seaLevel + 0.12 && e >= seaLevel && world.reed?.[i] && dry < 0.6 && cold < 0.6) { sprite(ctx, 'reeds', cx, cy, th * 1.5); continue; }
+    if (e < seaLevel + 0.05) continue;
+    if (world.tree[i] >= 0) {
+      const alive = world.tree[i] > dry * 1.1;
+      const name = !alive ? 'dead_tree' : e > snowLine || cold > 0.7 ? 'snowy_pine' : 'pine_tree';
+      sprite(ctx, name, cx, cy, th * (1.6 + world.tree[i] * 0.6) * (alive ? 1 : 0.9));
+    } else if (world.rock[i]) sprite(ctx, 'boulder', cx, cy, th * 1.2);
   }
 }

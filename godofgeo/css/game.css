@@ -89,3 +89,10 @@ h3 { margin: 10px 0 2px; font-size: 15px; color: var(--mute); text-transform: up
 .guide-row { display: flex; gap: 8px; align-items: center; background: var(--panel2); border-radius: 12px; padding: 6px 8px; border: 2px solid transparent; }
 .guide-row.key { border-color: var(--gold); }
 .guide-pics { display: flex; flex: none; } .guide-text { display: flex; flex-direction: column; gap: 2px; }
+
+.cata { background-size: cover; background-position: center right; min-height: 84px; }
+.cata.locked { filter: grayscale(1); }
+.hero { height: 190px; border-radius: 18px; background-size: cover; background-position: center; display: flex; align-items: flex-end; justify-content: center; padding: 12px; box-shadow: inset 0 -70px 50px -20px rgba(20,18,31,.85); }
+.hero h2 { color: #fff; text-shadow: 0 2px 8px #000a; }
+.hero.dim { filter: grayscale(.7) brightness(.7); }
+.hero .big-emoji { align-self: center; filter: drop-shadow(0 4px 10px #000a); }
