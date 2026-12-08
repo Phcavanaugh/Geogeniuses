@@ -34,7 +34,8 @@ function h(tag, attrs = {}, ...kids) {
 const app = document.getElementById('app');
 const pct = x => Math.round(x * 100) + '%';
 /** Cards that have a painting (the rest show their emoji until their art arrives). */
-const CARD_ART = new Set(['breed', 'hand', 'exodus', 'fire', 'hunt', 'winter', 'manna', 'storm', 'plague', 'prophet']);
+const CARD_ART = new Set(['breed', 'hand', 'exodus', 'fire', 'hunt', 'winter', 'manna', 'storm', 'plague', 'prophet',
+  'cave', 'comet', 'raidCard', 'wedding', 'grove', 'fishCard', 'strangers', 'twins', 'volcano', 'elders']);
 const cardPic = (key, cls = 'card-pic') => CARD_ART.has(key) ? h('img', { class: cls, src: `art/card_${key}.webp`, alt: '' }) : null;
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
