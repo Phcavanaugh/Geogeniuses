@@ -1,0 +1,7 @@
+{
+  "name": "god-of-geo",
+  "private": true,
+  "type": "module",
+  "description": "God of Geo — guide a people through 8 generations. Static site, no build step.",
+  "scripts": { "test": "node --test tests/*.test.mjs", "balance": "node tools/balance.mjs 200" }
+}
