@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2a1f">
 <title>Christmas List 2026</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600;700;800&display=swap">
@@ -76,7 +77,20 @@ ul.items{list-style:none;margin:0;padding:6px 0}
 .mini.del{color:var(--red-2)}
 
 .empty{padding:22px 18px 24px;text-align:center;color:var(--muted)}
-.empty .big{font-size:34px;margin-bottom:4px}
+.pick-head{text-align:center}
+.spot{display:block;width:110px;height:110px;margin:0 auto 8px}
+.hero-art{display:block;width:120px;height:120px;margin:12px auto -6px}
+img.ic,svg.ic{width:18px;height:18px;vertical-align:-3px;flex:none}
+.tab{display:flex;align-items:center;justify-content:center;gap:7px}
+.tile{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--cream);flex:none}
+.tile img{width:20px;height:20px}
+.tag.g svg.ic{width:13px;height:13px;vertical-align:-2px}
+.mini.del{display:inline-grid;place-items:center;padding:6px 8px}
+.mini.del img.ic{width:16px;height:16px}
+.toast{display:flex;align-items:center;gap:8px}
+.toast img.ic{width:20px;height:20px}
+.note{display:flex;align-items:center;justify-content:center;gap:8px}
+.note img.ic{width:22px;height:22px;background:var(--cream);border-radius:7px;padding:2px}
 
 form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf8f1}
 .field{display:block;margin-bottom:10px}
@@ -111,7 +125,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
   </header>
 
   <main id="app"><div class="loading" style="color:#cfe0d6">Loading…</div></main>
-  <p class="note" id="note" hidden>🤫 You'll never see what's been bought from your own list.</p>
+  <p class="note" id="note" hidden><img class="ic" src="img/icon-secret.png" alt=""> You'll never see what's been bought from your own list.</p>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -132,8 +146,9 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
   const safeUrl = (u) => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (e) { return ""; } };
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return "link"; } };
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const CHECK_G = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   let toastT;
-  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+  function toast(msg, ic) { const t = $("toast"); t.innerHTML = (ic ? `<img class="ic" src="img/icon-${ic}.png" alt="">` : "") + esc(msg); t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
 
   // ---------- server ----------
   async function get(params) {
@@ -164,7 +179,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
   function renderPicker() {
     S.me = null; $("meBtn").hidden = true; $("note").hidden = true;
     const groups = ["Adults", "Kids"].concat([...new Set(S.people.map((p) => p.group))].filter((g) => g !== "Adults" && g !== "Kids"));
-    app.innerHTML = `<h1>Who are you? 🎄</h1><p class="sub">Tap your name to see who you're shopping for and to make your own list.</p>` +
+    app.innerHTML = `<div class="pick-head"><img class="hero-art" src="img/hero-tree.png" alt=""><h1>Who are you?</h1><p class="sub">Tap your name to see who you're shopping for and to make your own list.</p></div>` +
       groups.map((g) => {
         const ps = S.people.filter((p) => p.group === g).map((p) => p.name).sort((a, b) => a.localeCompare(b));
         if (!ps.length) return "";
@@ -191,8 +206,8 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
   // ---------- main ----------
   function render() {
     if (!S.me) return;
-    const tabs = [["person", "🎁 My person"], ["mine", "📝 My list"], ["all", "👀 Everyone"]];
-    let html = `<div class="tabs" role="tablist">` + tabs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join("") + `</div>`;
+    const tabs = [["person", "gift", "My person"], ["mine", "list", "My list"], ["all", "everyone", "Everyone"]];
+    let html = `<div class="tabs" role="tablist">` + tabs.map(([k, ic, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${S.tab === k}"><span class="tile"><img src="img/icon-${ic}.png" alt=""></span>${l}</button>`).join("") + `</div>`;
     if (S.tab === "person") html += personView();
     if (S.tab === "mine") html += mineView();
     if (S.tab === "all") html += allView();
@@ -211,7 +226,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
   function shopList(owner) {
     // removed items are only shown to the person who already bought them
     const items = listOf(owner).filter((it) => !it.removed || it.boughtBy === S.me);
-    if (!items.length) return `<div class="empty"><div class="big">🦌</div><b>${esc(owner)}</b> hasn't added anything yet.<br>Check back soon!</div>`;
+    if (!items.length) return `<div class="empty"><img class="spot" src="img/empty-reindeer.png" alt=""><b>${esc(owner)}</b> hasn't added anything yet.<br>Check back soon!</div>`;
     return `<ul class="items">` + items.map((it) => {
       const mine = it.boughtBy === S.me, other = it.boughtBy && !mine;
       const link = safeUrl(it.link);
@@ -219,14 +234,14 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
         <button class="check" data-buy="${esc(it.id)}" aria-label="${mine ? "Uncheck" : other ? "Already bought" : "Mark as bought"}: ${esc(it.text)}" ${other ? "disabled" : ""}>${CHECK}</button>
         <div class="body"><div class="t">${esc(it.text)}</div>
           ${it.details ? `<div class="d">${esc(it.details)}</div>` : ""}
-          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>` : ""}
-          ${mine ? `<div><span class="tag g">✓ You got this</span>${it.removed ? ` <span class="tag r">${esc(owner)} took it off their list</span>` : ""}</div>` : other ? `<div><span class="tag x">Already bought</span></div>` : ""}
+          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><img class="ic" src="img/icon-link.png" alt=""> ${esc(host(link))}</a>` : ""}
+          ${mine ? `<div><span class="tag g">${CHECK_G} You got this</span>${it.removed ? ` <span class="tag r">${esc(owner)} took it off their list</span>` : ""}</div>` : other ? `<div><span class="tag x">Already bought</span></div>` : ""}
         </div></li>`;
     }).join("") + `</ul>`;
   }
 
   function personView() {
-    if (!S.recipient) return `<div class="card"><div class="empty"><div class="big">🎄</div>No one's assigned to you yet.</div></div>`;
+    if (!S.recipient) return `<div class="card"><div class="empty"><img class="spot" src="img/empty-tree.png" alt="">No one's assigned to you yet.</div></div>`;
     const items = listOf(S.recipient).filter((it) => !it.removed);
     const left = items.filter((it) => !it.boughtBy).length;
     return `<div class="card"><div class="hero"><div class="k">You're shopping for</div><div class="who">${esc(S.recipient)}</div>
@@ -245,11 +260,11 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
       const link = safeUrl(it.link);
       return `<li class="item"><div class="body"><div class="t">${esc(it.text)}</div>
           ${it.details ? `<div class="d">${esc(it.details)}</div>` : ""}
-          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>` : ""}</div>
-        <div class="row-actions"><button class="mini" data-edit="${esc(it.id)}">Edit</button><button class="mini del" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}">✕</button></div></li>`;
+          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><img class="ic" src="img/icon-link.png" alt=""> ${esc(host(link))}</a>` : ""}</div>
+        <div class="row-actions"><button class="mini" data-edit="${esc(it.id)}">Edit</button><button class="mini del" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}"><img class="ic" src="img/icon-remove.png" alt=""></button></div></li>`;
     }).join("");
     return `<div class="card"><div class="plain-head"><h2>My wish list</h2><p>${items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} on your list.` : "Add what you'd love to get this year."}</p></div>
-      ${items.length ? `<ul class="items">${rows}</ul>` : `<div class="empty"><div class="big">✍️</div>Nothing yet. Add your first idea below.</div>`}
+      ${items.length ? `<ul class="items">${rows}</ul>` : `<div class="empty"><img class="spot" src="img/empty-writing.png" alt="">Nothing yet. Add your first idea below.</div>`}
       <form class="add">
         <label class="field"><span>What do you want?</span><input name="text" maxlength="200" placeholder="e.g. Cozy slippers" required autocomplete="off"></label>
         <button type="button" class="more">+ Add a link or details</button>
@@ -294,7 +309,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
     if (it.boughtBy && !undo) return;
     const prev = it.boughtBy;
     it.boughtBy = undo ? "" : S.me; render();
-    if (!undo) toast("🎁 Checked off: " + it.text);
+    if (!undo) toast("Checked off: " + it.text, "gift");
     try { await post({ action: undo ? "unbuy" : "buy", id }); }
     catch (e) { it.boughtBy = prev; render(); toast(e.message); refresh(); }
   }
@@ -306,7 +321,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
     S.items.push(temp);
     form.reset(); app.querySelectorAll("form.add [name]").forEach((el) => el.value = "");
     const x = form.querySelector(".extra"); if (x) x.hidden = true;
-    render(); toast("Added to your list ✨");
+    render(); toast("Added to your list", "sparkle");
     const box = app.querySelector("form.add [name=text]"); if (box) box.focus();
     try { const r = await post({ action: "add", text, link, details }); temp.id = r.id; render(); }
     catch (e) { S.items = S.items.filter((i) => i !== temp); render(); toast(e.message); }
