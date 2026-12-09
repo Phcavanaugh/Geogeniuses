@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a1f">
+<title>Christmas List 2026</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --pine:#0f2a1f; --pine-2:#163a2b; --pine-3:#1f4a37; --cream:#fbf6ec; --paper:#fffdf8; --ink:#1d2a24; --muted:#6b7a72;
+  --red:#c8323c; --red-2:#a3242d; --gold:#e8b74a; --green:#2f8f5b; --line:#e7dfcf;
+  --display:"Fraunces",Georgia,serif; --body:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--pine);color:var(--ink);font-family:var(--body);-webkit-text-size-adjust:100%}
+body{background:radial-gradient(1200px 600px at 50% -200px,#24573f 0%,var(--pine) 60%) fixed}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:0 14px max(40px,env(safe-area-inset-bottom))}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(14px,env(safe-area-inset-top)) 2px 10px;color:var(--cream)}
+.brand{font:800 19px/1.1 var(--display);letter-spacing:-.01em}
+.brand small{display:block;font:600 11px/1.4 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--gold);opacity:.9}
+.me{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 12px 4px 4px;font-weight:700;font-size:14px;color:var(--cream)}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font:800 13px/1 var(--body);color:#fff;flex:none}
+
+h1{font:800 30px/1.1 var(--display);color:var(--cream);margin:18px 2px 6px;letter-spacing:-.015em}
+.sub{color:#cfe0d6;margin:0 2px 18px;font-size:15px}
+.group-label{font:700 12px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:20px 2px 10px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.name-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--cream);font-weight:700;font-size:16px;text-align:left}
+.name-btn:hover{background:rgba(255,255,255,.12)}
+
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:14px;margin:6px 0 14px;position:sticky;top:6px;z-index:5;backdrop-filter:blur(8px)}
+.tab{border:0;background:none;color:#cfe0d6;padding:10px 4px;border-radius:10px;font-weight:700;font-size:14px}
+.tab[aria-selected="true"]{background:var(--cream);color:var(--pine)}
+
+.card{background:var(--paper);border-radius:18px;box-shadow:0 12px 30px rgba(0,0,0,.25);overflow:hidden}
+.card + .card{margin-top:12px}
+.hero{padding:18px 18px 14px;background:linear-gradient(135deg,var(--red) 0%,var(--red-2) 100%);color:#fff;position:relative}
+.hero::after{content:"";position:absolute;right:18px;top:0;bottom:0;width:14px;background:var(--gold);opacity:.9}
+.hero .k{font:700 12px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.hero .who{font:800 34px/1.05 var(--display);margin-top:6px}
+.hero .hint{font-size:14px;opacity:.9;margin-top:6px;padding-right:30px}
+.plain-head{padding:16px 18px 6px}
+.plain-head h2{font:800 22px/1.15 var(--display);margin:0}
+.plain-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+
+ul.items{list-style:none;margin:0;padding:6px 0}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 18px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.check{flex:none;width:30px;height:30px;border-radius:9px;border:2px solid #b9c4bd;background:#fff;display:grid;place-items:center;margin-top:1px;transition:.15s}
+.check svg{width:18px;height:18px;opacity:0}
+.item.mine-bought .check{background:var(--green);border-color:var(--green)}
+.item.mine-bought .check svg{opacity:1}
+.item.other-bought .check{background:#e9ece9;border-color:#d4dad6;cursor:not-allowed}
+.item.other-bought .check svg{opacity:.5}
+.body{flex:1;min-width:0}
+.t{font-weight:700;font-size:16px;line-height:1.3;word-wrap:break-word}
+.item.other-bought .t,.item.mine-bought .t{text-decoration:line-through;text-decoration-color:rgba(0,0,0,.35)}
+.d{color:var(--muted);font-size:14px;margin-top:3px;white-space:pre-wrap;word-wrap:break-word}
+.lnk{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:13.5px;font-weight:700;color:var(--red-2);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
+.tag.g{background:#e3f3ea;color:#1f6b43}
+.tag.x{background:#eef0ee;color:#5d6b63}
+.tag.r{background:#fde8e9;color:var(--red-2)}
+.row-actions{display:flex;gap:6px;flex:none}
+.mini{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;color:var(--ink)}
+.mini.del{color:var(--red-2)}
+
+.empty{padding:22px 18px 24px;text-align:center;color:var(--muted)}
+.empty .big{font-size:34px;margin-bottom:4px}
+
+form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf8f1}
+.field{display:block;margin-bottom:10px}
+.field span{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.field input,.field textarea{width:100%;padding:11px 12px;border:1px solid #d9d0bd;border-radius:12px;background:#fff;font-size:16px}
+.field textarea{resize:vertical;min-height:56px}
+.more{background:none;border:0;padding:0;color:var(--red-2);font-weight:700;font-size:14px;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15.5px;background:var(--red);color:#fff;box-shadow:0 3px 0 var(--red-2)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--red-2)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+
+.picker{display:flex;flex-wrap:wrap;gap:6px;padding:14px 18px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--pine);border-color:var(--pine);color:var(--cream)}
+.chip-label{width:100%;font:700 11px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
+
+.note{color:#cfe0d6;font-size:13px;text-align:center;margin:14px 8px 0}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:#1d2a24;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .25s;z-index:20;max-width:90vw}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.loading{padding:28px;text-align:center;color:var(--muted)}
+.setup{background:var(--paper);border-radius:18px;padding:20px;margin-top:20px}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <div class="brand"><small>The family</small>Christmas List 2026</div>
+    <button class="me" id="meBtn" hidden aria-label="Switch person"><span class="av" id="meAv"></span><span id="meName"></span></button>
+  </header>
+
+  <main id="app"><div class="loading" style="color:#cfe0d6">Loading…</div></main>
+  <p class="note" id="note" hidden>🤫 You'll never see what's been bought from your own list.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  const API = (window.XMAS_API || "").trim();
+  const LS_ME = "xmas2026:me";
+  const S = { people: [], me: null, recipient: null, items: [], tab: "person", browse: null, editing: null, loaded: false };
+  const $ = (id) => document.getElementById(id);
+  const app = $("app");
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const COLORS = ["#c8323c", "#2f8f5b", "#d08a1c", "#2c6e9e", "#8a4fb0", "#b0533a", "#1f7a75", "#a33b6b"];
+  const color = (n) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+  const av = (n) => `<span class="av" style="background:${color(n)}">${esc(n[0] || "?")}</span>`;
+  const safeUrl = (u) => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (e) { return ""; } };
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return "link"; } };
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  let toastT;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+
+  // ---------- server ----------
+  async function get(params) {
+    const r = await fetch(API + "?" + new URLSearchParams(params));
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || "Something went wrong.");
+    return j;
+  }
+  async function post(body) {
+    const r = await fetch(API, { method: "POST", body: JSON.stringify(Object.assign({ name: S.me }, body)) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || "Something went wrong.");
+    return j;
+  }
+  async function loadItems() { S.items = (await get({ action: "items" })).items || []; S.loaded = true; }
+
+  // ---------- start ----------
+  async function start() {
+    if (!API) {
+      app.innerHTML = `<div class="setup"><h2 style="font-family:var(--display);margin:0 0 8px">Almost ready</h2><p>This list isn't connected to its Google Sheet yet. Paste the Apps Script web app URL into <b>christmaslist2026/config.js</b>.</p></div>`;
+      return;
+    }
+    try {
+      S.people = (await get({ action: "people" })).people || [];
+    } catch (e) { app.innerHTML = `<div class="setup">Couldn't load names. Check your connection and refresh.</div>`; return; }
+    const saved = localStorage.getItem(LS_ME);
+    if (saved && S.people.some((p) => p.name === saved)) choose(saved); else renderPicker();
+  }
+
+  function renderPicker() {
+    S.me = null; $("meBtn").hidden = true; $("note").hidden = true;
+    const groups = ["Adults", "Kids"].concat([...new Set(S.people.map((p) => p.group))].filter((g) => g !== "Adults" && g !== "Kids"));
+    app.innerHTML = `<h1>Who are you? 🎄</h1><p class="sub">Tap your name to see who you're shopping for and to make your own list.</p>` +
+      groups.map((g) => {
+        const ps = S.people.filter((p) => p.group === g).map((p) => p.name).sort((a, b) => a.localeCompare(b));
+        if (!ps.length) return "";
+        return `<div class="group-label">${esc(g)}</div><div class="names">` +
+          ps.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("") + `</div>`;
+      }).join("");
+    app.querySelectorAll(".name-btn").forEach((b) => b.onclick = () => choose(b.dataset.name));
+  }
+
+  async function choose(name) {
+    S.me = name; localStorage.setItem(LS_ME, name);
+    $("meAv").outerHTML = `<span class="av" id="meAv" style="background:${color(name)}">${esc(name[0])}</span>`;
+    $("meName").textContent = name; $("meBtn").hidden = false;
+    S.tab = "person"; S.browse = null; S.editing = null;
+    app.innerHTML = `<div class="loading" style="color:#cfe0d6">Loading your lists…</div>`;
+    try {
+      const [rec] = await Promise.all([get({ action: "recipient", name }), loadItems()]);
+      S.recipient = rec.recipient || null;
+    } catch (e) { app.innerHTML = `<div class="setup">Couldn't load the lists. Check your connection and refresh.</div>`; return; }
+    render();
+  }
+  $("meBtn").onclick = () => { localStorage.removeItem(LS_ME); renderPicker(); };
+
+  // ---------- main ----------
+  function render() {
+    if (!S.me) return;
+    const tabs = [["person", "🎁 My person"], ["mine", "📝 My list"], ["all", "👀 Everyone"]];
+    let html = `<div class="tabs" role="tablist">` + tabs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join("") + `</div>`;
+    if (S.tab === "person") html += personView();
+    if (S.tab === "mine") html += mineView();
+    if (S.tab === "all") html += allView();
+    // keep any half-typed text in the add form across re-renders
+    const draft = {}; app.querySelectorAll("form.add [name]").forEach((el) => draft[el.name] = el.value);
+    const moreOpen = !!app.querySelector("form.add .extra:not([hidden])");
+    app.innerHTML = html;
+    app.querySelectorAll("form.add [name]").forEach((el) => { if (draft[el.name]) el.value = draft[el.name]; });
+    if (moreOpen || draft.link || draft.details) { const x = app.querySelector("form.add .extra"); if (x) { x.hidden = false; const m = app.querySelector(".more"); if (m) m.hidden = true; } }
+    $("note").hidden = S.tab !== "mine";
+    wire();
+  }
+
+  const listOf = (owner) => S.items.filter((it) => it.owner === owner).sort((a, b) => a.added - b.added);
+
+  function shopList(owner) {
+    // removed items are only shown to the person who already bought them
+    const items = listOf(owner).filter((it) => !it.removed || it.boughtBy === S.me);
+    if (!items.length) return `<div class="empty"><div class="big">🦌</div><b>${esc(owner)}</b> hasn't added anything yet.<br>Check back soon!</div>`;
+    return `<ul class="items">` + items.map((it) => {
+      const mine = it.boughtBy === S.me, other = it.boughtBy && !mine;
+      const link = safeUrl(it.link);
+      return `<li class="item ${mine ? "mine-bought" : ""} ${other ? "other-bought" : ""}">
+        <button class="check" data-buy="${esc(it.id)}" aria-label="${mine ? "Uncheck" : other ? "Already bought" : "Mark as bought"}: ${esc(it.text)}" ${other ? "disabled" : ""}>${CHECK}</button>
+        <div class="body"><div class="t">${esc(it.text)}</div>
+          ${it.details ? `<div class="d">${esc(it.details)}</div>` : ""}
+          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>` : ""}
+          ${mine ? `<div><span class="tag g">✓ You got this</span>${it.removed ? ` <span class="tag r">${esc(owner)} took it off their list</span>` : ""}</div>` : other ? `<div><span class="tag x">Already bought</span></div>` : ""}
+        </div></li>`;
+    }).join("") + `</ul>`;
+  }
+
+  function personView() {
+    if (!S.recipient) return `<div class="card"><div class="empty"><div class="big">🎄</div>No one's assigned to you yet.</div></div>`;
+    const items = listOf(S.recipient).filter((it) => !it.removed);
+    const left = items.filter((it) => !it.boughtBy).length;
+    return `<div class="card"><div class="hero"><div class="k">You're shopping for</div><div class="who">${esc(S.recipient)}</div>
+      <div class="hint">${items.length ? `${left} of ${items.length} still up for grabs. Check things off when you buy them. ${esc(S.recipient)} won't see.` : "Their list is empty so far."}</div></div>
+      ${shopList(S.recipient)}</div>`;
+  }
+
+  function mineView() {
+    const items = listOf(S.me).filter((it) => !it.removed);
+    const rows = items.map((it) => {
+      if (S.editing === it.id) return `<li class="item" style="display:block"><form class="edit" data-id="${esc(it.id)}">
+          <label class="field"><span>Item</span><input name="text" maxlength="200" value="${esc(it.text)}" required></label>
+          <label class="field"><span>Link (optional)</span><input name="link" inputmode="url" maxlength="500" value="${esc(it.link)}" placeholder="https://"></label>
+          <label class="field"><span>Size, color, details (optional)</span><textarea name="details" maxlength="400">${esc(it.details)}</textarea></label>
+          <div class="btn-row"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn">Save</button></div></form></li>`;
+      const link = safeUrl(it.link);
+      return `<li class="item"><div class="body"><div class="t">${esc(it.text)}</div>
+          ${it.details ? `<div class="d">${esc(it.details)}</div>` : ""}
+          ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>` : ""}</div>
+        <div class="row-actions"><button class="mini" data-edit="${esc(it.id)}">Edit</button><button class="mini del" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}">✕</button></div></li>`;
+    }).join("");
+    return `<div class="card"><div class="plain-head"><h2>My wish list</h2><p>${items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} on your list.` : "Add what you'd love to get this year."}</p></div>
+      ${items.length ? `<ul class="items">${rows}</ul>` : `<div class="empty"><div class="big">✍️</div>Nothing yet. Add your first idea below.</div>`}
+      <form class="add">
+        <label class="field"><span>What do you want?</span><input name="text" maxlength="200" placeholder="e.g. Cozy slippers" required autocomplete="off"></label>
+        <button type="button" class="more">+ Add a link or details</button>
+        <div class="extra" hidden>
+          <label class="field"><span>Link (optional)</span><input name="link" inputmode="url" maxlength="500" placeholder="https://" autocomplete="off"></label>
+          <label class="field"><span>Size, color, details (optional)</span><textarea name="details" maxlength="400" placeholder="Women's M, navy"></textarea></label>
+        </div>
+        <button class="btn" style="width:100%">Add to my list</button>
+      </form></div>`;
+  }
+
+  function allView() {
+    const others = S.people.filter((p) => p.name !== S.me);
+    const groups = [...new Set(others.map((p) => p.group))];
+    const count = (n) => listOf(n).filter((it) => !it.removed).length;
+    let html = `<div class="card"><div class="plain-head"><h2>Everyone's lists</h2><p>Picking up something extra? Check it off so no one doubles up.</p></div><div class="picker">` +
+      groups.map((g) => `<div class="chip-label">${esc(g)}</div>` + others.filter((p) => p.group === g).map((p) => p.name).sort((a, b) => a.localeCompare(b))
+        .map((n) => `<button class="chip" data-browse="${esc(n)}" aria-pressed="${S.browse === n}">${esc(n)} <span style="opacity:.55">${count(n)}</span></button>`).join("")).join("") + `</div></div>`;
+    if (S.browse) html += `<div class="card"><div class="plain-head"><h2>${esc(S.browse)}'s list</h2></div>${shopList(S.browse)}</div>`;
+    return html;
+  }
+
+  // ---------- actions ----------
+  function wire() {
+    app.querySelectorAll(".tab").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; S.editing = null; render(); refresh(); });
+    app.querySelectorAll("[data-browse]").forEach((b) => b.onclick = () => { S.browse = b.dataset.browse; render(); });
+    app.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => toggleBuy(b.dataset.buy));
+    app.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { S.editing = b.dataset.edit; render(); const i = app.querySelector("form.edit input"); if (i) i.focus(); });
+    app.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => removeItem(b.dataset.del));
+    app.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => { S.editing = null; render(); });
+    const more = app.querySelector(".more");
+    if (more) more.onclick = () => { more.hidden = true; app.querySelector("form.add .extra").hidden = false; app.querySelector("form.add [name=link]").focus(); };
+    const add = app.querySelector("form.add");
+    if (add) add.onsubmit = (e) => { e.preventDefault(); addItem(add); };
+    const ed = app.querySelector("form.edit");
+    if (ed) ed.onsubmit = (e) => { e.preventDefault(); saveEdit(ed); };
+  }
+
+  async function toggleBuy(id) {
+    const it = S.items.find((x) => x.id === id); if (!it) return;
+    const undo = it.boughtBy === S.me;
+    if (it.boughtBy && !undo) return;
+    const prev = it.boughtBy;
+    it.boughtBy = undo ? "" : S.me; render();
+    if (!undo) toast("🎁 Checked off: " + it.text);
+    try { await post({ action: undo ? "unbuy" : "buy", id }); }
+    catch (e) { it.boughtBy = prev; render(); toast(e.message); refresh(); }
+  }
+
+  async function addItem(form) {
+    const text = form.text.value.trim(); if (!text) return;
+    const link = form.link.value.trim(), details = form.details.value.trim();
+    const temp = { id: "tmp" + Date.now(), owner: S.me, text, link, details, added: Date.now(), boughtBy: "", removed: false };
+    S.items.push(temp);
+    form.reset(); app.querySelectorAll("form.add [name]").forEach((el) => el.value = "");
+    const x = form.querySelector(".extra"); if (x) x.hidden = true;
+    render(); toast("Added to your list ✨");
+    const box = app.querySelector("form.add [name=text]"); if (box) box.focus();
+    try { const r = await post({ action: "add", text, link, details }); temp.id = r.id; render(); }
+    catch (e) { S.items = S.items.filter((i) => i !== temp); render(); toast(e.message); }
+  }
+
+  async function saveEdit(form) {
+    const it = S.items.find((x) => x.id === form.dataset.id); if (!it) return;
+    const before = { text: it.text, link: it.link, details: it.details };
+    const next = { text: form.text.value.trim(), link: form.link.value.trim(), details: form.details.value.trim() };
+    if (!next.text) return;
+    Object.assign(it, next); S.editing = null; render();
+    try { await post(Object.assign({ action: "edit", id: it.id }, next)); toast("Saved"); }
+    catch (e) { Object.assign(it, before); render(); toast(e.message); }
+  }
+
+  async function removeItem(id) {
+    const it = S.items.find((x) => x.id === id); if (!it) return;
+    if (!confirm(`Take "${it.text}" off your list?`)) return;
+    it.removed = true; render();
+    try { await post({ action: "remove", id }); toast("Removed"); }
+    catch (e) { it.removed = false; render(); toast(e.message); }
+  }
+
+  let refreshing = false;
+  async function refresh() {
+    if (!S.me || refreshing || S.editing) return;
+    const active = document.activeElement;
+    if (active && /INPUT|TEXTAREA/.test(active.tagName) && active.value) return;
+    refreshing = true;
+    try { await loadItems(); if (!S.editing) render(); } catch (e) {} finally { refreshing = false; }
+  }
+  setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
+
+  // ---------- snow ----------
+  (function snow() {
+    const c = $("snow"), x = c.getContext("2d");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let W, H, flakes = [];
+    const size = () => { W = c.width = innerWidth * devicePixelRatio; H = c.height = innerHeight * devicePixelRatio; c.style.width = innerWidth + "px"; c.style.height = innerHeight + "px"; };
+    size(); addEventListener("resize", size);
+    for (let i = 0; i < 70; i++) flakes.push({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + .6, s: Math.random() * .4 + .15, d: Math.random() * 6 });
+    (function tick(t) {
+      x.clearRect(0, 0, W, H); x.fillStyle = "rgba(255,255,255,.7)";
+      for (const f of flakes) {
+        f.y += f.s / 600; if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+        const px = (f.x + Math.sin(t / 2400 + f.d) * .01) * W, py = f.y * H;
+        x.beginPath(); x.arc(px, py, f.r * devicePixelRatio, 0, 7); x.fill();
+      }
+      requestAnimationFrame(tick);
+    })(0);
+  })();
+
+  start();
+})();
+</script>
+</body>
+</html>
