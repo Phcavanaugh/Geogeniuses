@@ -114,6 +114,74 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
 .toast.show{transform:translateX(-50%) translateY(0)}
 .loading{padding:28px;text-align:center;color:var(--muted)}
 .setup{background:var(--paper);border-radius:18px;padding:20px;margin-top:20px}
+
+/* ---------- Buttons ---------- */
+button{-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease,background .15s ease,color .15s ease,border-color .15s ease}
+
+/* Name picker: cream gift tags */
+.names{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.name-btn{position:relative;gap:12px;padding:12px 14px 12px 30px;border:0;border-radius:6px 16px 16px 6px;background:var(--cream);color:var(--pine);
+  font-size:16.5px;box-shadow:0 2px 0 #d8ccb2,0 8px 18px rgba(0,0,0,.22)}
+.name-btn::before{content:"";position:absolute;left:11px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--pine);box-shadow:inset 0 0 0 2px var(--gold)}
+.name-btn:hover{background:#fff;transform:translateY(-1px)}
+.name-btn:active{transform:translateY(1px);box-shadow:0 1px 0 #d8ccb2,0 4px 10px rgba(0,0,0,.2)}
+
+/* Ornament avatars */
+.av{position:relative;width:30px;height:30px;box-shadow:inset -4px -5px 0 rgba(0,0,0,.16),inset 3px 3px 0 rgba(255,255,255,.22);margin-top:4px}
+.av::before{content:"";position:absolute;top:-5px;left:50%;width:10px;height:6px;margin-left:-5px;border-radius:2px 2px 1px 1px;background:var(--gold);box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.me{padding:4px 14px 4px 6px;background:var(--cream);color:var(--pine);border:0;box-shadow:0 2px 0 #d8ccb2}
+.me:active{transform:translateY(1px)}
+.me .av{width:26px;height:26px;font-size:12px}
+
+/* Tabs */
+.tabs{padding:5px;border-radius:16px;background:rgba(0,0,0,.3);box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+.tab{flex-direction:column;gap:4px;padding:9px 4px 8px;border-radius:12px;font-size:13px;letter-spacing:.01em}
+.tab .tile{width:30px;height:30px;border-radius:9px;box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.tab .tile img{width:22px;height:22px}
+.tab:hover:not([aria-selected="true"]){color:#fff}
+.tab[aria-selected="true"]{box-shadow:0 2px 0 #d8ccb2,0 6px 14px rgba(0,0,0,.25)}
+.tab[aria-selected="true"] .tile{background:#f1e7d3;box-shadow:none}
+
+/* Primary button: red with a gold ribbon edge */
+.btn{border-radius:14px;padding:14px 20px;font-size:16px;letter-spacing:.01em;
+  background:linear-gradient(180deg,#d43c46 0%,var(--red) 55%,#b92a34 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 var(--red-2),0 8px 16px rgba(163,36,45,.3)}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 var(--red-2),0 3px 8px rgba(163,36,45,.25)}
+.btn.wide{width:100%;position:relative;overflow:hidden}
+.btn.wide::after{content:"";position:absolute;top:0;bottom:0;right:22px;width:10px;background:var(--gold);opacity:.95;box-shadow:inset 1px 0 0 rgba(0,0,0,.1)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:0 3px 0 #e2d8c4}
+.btn.ghost:active{box-shadow:0 1px 0 #e2d8c4}
+
+/* "Add a link or details" */
+.more{display:inline-flex;align-items:center;gap:8px;border:1.5px dashed #d9c7a5;border-radius:999px;padding:7px 14px 7px 8px;background:#fff;color:var(--red-2);font-size:14px}
+.more .plus{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;line-height:1}
+.more:hover{border-color:var(--red)}
+
+/* Check boxes */
+.check{width:34px;height:34px;border-radius:10px;border:2px solid #c9d2cc;background:#fff;box-shadow:0 2px 0 #e3e8e4}
+.check:hover:not(:disabled){border-color:var(--green)}
+.check:active:not(:disabled){transform:scale(.92)}
+.item.mine-bought .check{box-shadow:0 2px 0 #1f6b43;animation:pop .28s ease}
+@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+
+/* Edit / remove */
+.row-actions{gap:8px;align-items:center}
+.mini{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;box-shadow:0 2px 0 #ece4d4}
+.mini:hover{border-color:#cdbf9f}
+.mini:active{transform:translateY(2px);box-shadow:none}
+.mini svg.ic{width:15px;height:15px}
+.mini.del{width:36px;padding:0;justify-content:center;border-radius:50%;background:#fff5f5;border-color:#f3d3d5;box-shadow:0 2px 0 #f0dcdd}
+.mini.del:hover{background:#fde8e9;border-color:var(--red)}
+
+/* Everyone chips: gift tags with a count badge */
+.picker{gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border:1.5px solid var(--line);border-radius:999px;background:#fff;box-shadow:0 2px 0 #ece4d4}
+.chip:hover{border-color:#cdbf9f}
+.chip:active{transform:translateY(2px);box-shadow:none}
+.chip .count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#f1ebdd;color:var(--muted);font-size:12.5px;font-weight:800}
+.chip[aria-pressed="true"]{background:var(--pine);border-color:var(--pine);color:var(--cream);box-shadow:0 2px 0 #071a12}
+.chip[aria-pressed="true"] .count{background:var(--gold);color:var(--pine)}
 </style>
 </head>
 <body>
@@ -261,18 +329,18 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
       return `<li class="item"><div class="body"><div class="t">${esc(it.text)}</div>
           ${it.details ? `<div class="d">${esc(it.details)}</div>` : ""}
           ${link ? `<a class="lnk" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><img class="ic" src="img/icon-link.png" alt=""> ${esc(host(link))}</a>` : ""}</div>
-        <div class="row-actions"><button class="mini" data-edit="${esc(it.id)}">Edit</button><button class="mini del" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}"><img class="ic" src="img/icon-remove.png" alt=""></button></div></li>`;
+        <div class="row-actions"><button class="mini" data-edit="${esc(it.id)}" aria-label="Edit ${esc(it.text)}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Edit</span></button><button class="mini del" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}"><img class="ic" src="img/icon-remove.png" alt=""></button></div></li>`;
     }).join("");
     return `<div class="card"><div class="plain-head"><h2>My wish list</h2><p>${items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} on your list.` : "Add what you'd love to get this year."}</p></div>
       ${items.length ? `<ul class="items">${rows}</ul>` : `<div class="empty"><img class="spot" src="img/empty-writing.png" alt="">Nothing yet. Add your first idea below.</div>`}
       <form class="add">
         <label class="field"><span>What do you want?</span><input name="text" maxlength="200" placeholder="e.g. Cozy slippers" required autocomplete="off"></label>
-        <button type="button" class="more">+ Add a link or details</button>
+        <button type="button" class="more"><span class="plus">+</span> Add a link or details</button>
         <div class="extra" hidden>
           <label class="field"><span>Link (optional)</span><input name="link" inputmode="url" maxlength="500" placeholder="https://" autocomplete="off"></label>
           <label class="field"><span>Size, color, details (optional)</span><textarea name="details" maxlength="400" placeholder="Women's M, navy"></textarea></label>
         </div>
-        <button class="btn" style="width:100%">Add to my list</button>
+        <button class="btn wide">Add to my list</button>
       </form></div>`;
   }
 
@@ -282,7 +350,7 @@ form.add{padding:14px 18px 18px;border-top:1px solid var(--line);background:#fbf
     const count = (n) => listOf(n).filter((it) => !it.removed).length;
     let html = `<div class="card"><div class="plain-head"><h2>Everyone's lists</h2><p>Picking up something extra? Check it off so no one doubles up.</p></div><div class="picker">` +
       groups.map((g) => `<div class="chip-label">${esc(g)}</div>` + others.filter((p) => p.group === g).map((p) => p.name).sort((a, b) => a.localeCompare(b))
-        .map((n) => `<button class="chip" data-browse="${esc(n)}" aria-pressed="${S.browse === n}">${esc(n)} <span style="opacity:.55">${count(n)}</span></button>`).join("")).join("") + `</div></div>`;
+        .map((n) => `<button class="chip" data-browse="${esc(n)}" aria-pressed="${S.browse === n}"><span>${esc(n)}</span><span class="count">${count(n)}</span></button>`).join("")).join("") + `</div></div>`;
     if (S.browse) html += `<div class="card"><div class="plain-head"><h2>${esc(S.browse)}'s list</h2></div>${shopList(S.browse)}</div>`;
     return html;
   }
