@@ -2,7 +2,8 @@
 // Each round the god plans (trait management with a few gift points, then spends mana on powers),
 // then a whole generation (10-30 years) plays out with no divine help, then the next round.
 import type { Sim } from './sim';
-import { BUCKETS, BUCKET_BY, bucketStats, applyBlessing } from '../genetics/buckets';
+import { BUCKETS, BUCKET_BY, bucketStats, applyBlessing, decreeScore, decreeName } from '../genetics/buckets';
+import { TI } from '../genetics/genetics';
 import { Rng } from '../rng';
 import { CAUSE_TO_BUCKET } from './selection';
 import { yearReport, rivalGods, godOf, type YearReport } from './simple';
@@ -18,13 +19,25 @@ export const GEN_CFG = {
   manaMax: 300,
   /** Choices offered when making a world. */
   lengths: [10, 20, 30],
+  /** Checkpoint mode: how far ahead the god can set the next checkpoint. */
+  epochLengths: [1, 5, 10, 20],
+  /** Checkpoint mode: gift points earned by the stretch of years just finished (longer waits earn more). */
+  epochPoints: { 1: 1, 5: 2, 10: 3, 20: 4 } as Record<number, number>,
+  /** Points at the very first checkpoint. */
+  epochFirst: 3,
 };
+
+/** A sterilization decree: anyone whose score on the target is below the threshold cannot have children. */
+export interface Decree { target: string; threshold: number }
+export interface DecreeResult extends Decree { affected: number; blocked: number }
 
 export interface GenLast {
   round: number; years: number; popStart: number; pop: number; births: number; deaths: number;
   causes: [string, number][]; fed: number; health: number; happiness: number;
   /** How each gift's average moved during the generation (evolution, not the god). */
   change: number[]; mana: number;
+  /** The decree that was in force, and what it did. */
+  decree?: DecreeResult;
 }
 export interface GenState {
   /** The generation being planned or played (1 = the founders' generation). */
@@ -42,22 +55,66 @@ export interface GenState {
   /** Every change a god made between generations. */
   log: { round: number; civ: number; action: 'widen' | 'trade'; bucket: string; from?: string }[];
   manaGained: number;
+  /** Checkpoint mode (no watching, the god picks the length of each stretch). */
+  epochs?: boolean;
+  /** Gift points each civilization started this checkpoint with. */
+  pointsMax?: number;
+  /** Decrees set for the coming stretch, per civilization. */
+  decrees?: Record<number, Decree>;
+  decreeStats?: Record<number, { affected: number; blocked: number }>;
 }
 
 const playerCivs = (sim: Sim) => sim.civs.filter(c => c.alive && godOf(c) === 'player');
 
-export function initGenerations(sim: Sim, years: number) {
+export function initGenerations(sim: Sim, years: number, epochs = false) {
   sim.options.generations = years;
-  sim.gen = { round: 1, years, planning: true, startYear: sim.year, startTick: sim.tick, nudges: {}, snap: {}, popStart: {}, last: {}, log: [], manaGained: 0 };
+  if (epochs) { sim.options.epochs = true; if (!GEN_CFG.epochLengths.includes(years)) years = 10; }
+  sim.gen = { round: 1, years, planning: true, startYear: sim.year, startTick: sim.tick, nudges: {}, snap: {}, popStart: {}, last: {}, log: [], manaGained: 0,
+    epochs, decrees: {}, decreeStats: {} };
   beginPlanning(sim);
 }
 
 function beginPlanning(sim: Sim) {
   const g = sim.gen!;
   g.planning = true;
-  g.nudges = Object.fromEntries(playerCivs(sim).map(c => [c.id, GEN_CFG.nudges]));
+  const pts = g.epochs ? (g.round === 1 ? GEN_CFG.epochFirst : GEN_CFG.epochPoints[g.years] ?? 2) : GEN_CFG.nudges;
+  g.pointsMax = pts;
+  g.nudges = Object.fromEntries(playerCivs(sim).map(c => [c.id, pts]));
   // rival gods make their changes now, exactly when the player does
-  rivalGods(sim, GEN_CFG.nudges);
+  rivalGods(sim, pts);
+}
+
+/** Checkpoint mode: choose how many years until the next checkpoint. */
+export function setEpochLength(sim: Sim, years: number): boolean {
+  const g = sim.gen;
+  if (!g || !g.epochs || !g.planning || !GEN_CFG.epochLengths.includes(years)) return false;
+  g.years = years; sim.options.generations = years;
+  return true;
+}
+
+/** Everyone's score on a decree target, lowest first (for the planning screen's preview). */
+export function decreeScores(sim: Sim, civ: number, target: string): { scores: number[]; adults: number[] } {
+  const pop = sim.people.filter(p => p.civ === civ);
+  const scores = pop.map(p => Math.round(decreeScore(p.p, target) * 10) / 10).sort((a, b) => a - b);
+  const adults = pop.filter(p => sim.isAdult(p)).map(p => Math.round(decreeScore(p.p, target) * 10) / 10).sort((a, b) => a - b);
+  return { scores, adults };
+}
+
+/** Issue (or with threshold null, lift) a sterilization decree for the coming stretch. */
+export function setDecree(sim: Sim, civ: number, target: string | null, threshold: number | null): { ok: boolean; message: string } {
+  const g = sim.gen, c = sim.civs[civ];
+  if (!g || !g.planning) return { ok: false, message: 'Decrees can only be made at a checkpoint.' };
+  if (!c || !c.alive || godOf(c) !== 'player') return { ok: false, message: 'You do not guide these people.' };
+  g.decrees ??= {};
+  if (!target || threshold == null) {
+    if (!g.decrees[civ]) return { ok: false, message: 'No decree to lift.' };
+    delete g.decrees[civ];
+    return { ok: true, message: 'Decree lifted.' };
+  }
+  const known = target.startsWith('t:') ? TI[target.slice(2)] != null : !!BUCKET_BY[target.slice(2)];
+  if (!known) return { ok: false, message: 'Unknown gift or trait.' };
+  g.decrees[civ] = { target, threshold: Math.max(0, Math.min(100, Math.round(threshold))) };
+  return { ok: true, message: `Decree issued: nobody below ${g.decrees[civ].threshold} ${decreeName(target)} may have children.` };
 }
 
 /** True once the current generation has run its full length. */
@@ -83,7 +140,14 @@ export function startGeneration(sim: Sim) {
     g.snap[c.id] = bucketStats(pop).map(b => b.mean);
     g.popStart[c.id] = pop.length;
   }
-  sim.logEvent(0, 'generation', `Generation ${g.round} begins.`, true);
+  g.decreeStats = {};
+  for (const [k, d] of Object.entries(g.decrees ?? {})) {
+    const civ = +k, c = sim.civs[civ];
+    const affected = sim.people.filter(p => p.civ === civ && decreeScore(p.p, d.target) < d.threshold).length;
+    g.decreeStats[civ] = { affected, blocked: 0 };
+    if (c) sim.logEvent(civ, 'decree', `The gods decreed that ${affected} of ${c.name} below ${d.threshold} ${decreeName(d.target)} may not have children for ${g.years} year${g.years === 1 ? '' : 's'}.`, true);
+  }
+  sim.logEvent(0, 'generation', g.epochs ? `${g.years} year${g.years === 1 ? '' : 's'} begin to unfold.` : `Generation ${g.round} begins.`, true);
   return true;
 }
 
@@ -92,7 +156,8 @@ export function endGeneration(sim: Sim) {
   const g = sim.gen;
   if (!g || g.planning) return;
   const years = sim.years.filter(y => y.year >= g.startYear);
-  const gained = sim.god.unlimited ? 0 : Math.round(GEN_CFG.manaPerFaith * sim.god.regen);
+  // in checkpoint mode faith pays out in proportion to the years that passed (a 20-year stretch pays what a generation does)
+  const gained = sim.god.unlimited ? 0 : Math.round(GEN_CFG.manaPerFaith * sim.god.regen * (g.epochs ? g.years / 20 : 1));
   for (const c of sim.civs) {
     const mine = years.filter(y => y.civ === c.id);
     const pop = sim.people.filter(p => p.civ === c.id);
@@ -111,10 +176,14 @@ export function endGeneration(sim: Sim) {
       fed: mine.length ? fed / n : 1, health: mine.length ? health / n : 1, happiness: mine.length ? happy / n : 0.5,
       change: now.map((v, i) => Math.round((v - snap[i]) * 10) / 10), mana: gained,
     };
+    const d = g.decrees?.[c.id];
+    if (d) g.last[c.id].decree = { ...d, affected: g.decreeStats?.[c.id]?.affected ?? 0, blocked: g.decreeStats?.[c.id]?.blocked ?? 0 };
   }
   sim.god.mana = Math.min(GEN_CFG.manaMax, sim.god.mana + gained);
   g.manaGained = gained;
-  sim.logEvent(0, 'generation', `Generation ${g.round} has ended.`, true);
+  sim.logEvent(0, 'generation', g.epochs ? `Checkpoint: year ${sim.year}.` : `Generation ${g.round} has ended.`, true);
+  // a decree lasts only for the stretch it was made for; the planning screen offers to renew it
+  g.decrees = {}; g.decreeStats = {};
   g.round++;
   beginPlanning(sim);
 }
@@ -153,6 +222,13 @@ export interface GenReport extends YearReport {
   /** Changes made this round (by the player or a rival god). */
   madeThisRound: { action: string; bucket: string; from?: string }[];
   manaGained: number;
+  epochs: boolean;
+  pointsMax: number;
+  lengths: number[];
+  /** Decree set for the coming stretch, if any. */
+  decree: Decree | null;
+  /** The last stretch's decree and its effect, if there was one. */
+  lastDecree: DecreeResult | null;
 }
 
 export function genReports(sim: Sim): GenReport[] {
@@ -165,7 +241,7 @@ export function genReports(sim: Sim): GenReport[] {
       r.births = last.births; r.deaths = last.deaths; r.causes = last.causes;
       r.fed = last.fed; r.health = last.health; r.happiness = last.happiness;
       r.buckets.forEach((b, i) => { b.change = last.change[i] ?? 0; });
-      r.omens = omensFor(last);
+      r.omens = omensFor(last, g.epochs ? 'since the last checkpoint' : 'this generation');
     } else {
       r.popBefore = r.pop; r.births = 0; r.deaths = 0; r.causes = [];
       r.buckets.forEach(b => { b.change = 0; });
@@ -175,22 +251,24 @@ export function genReports(sim: Sim): GenReport[] {
     r.nudges = g.nudges[c.id] ?? 0;
     r.madeThisRound = g.log.filter(l => l.civ === c.id && l.round === g.round).map(l => ({ action: l.action, bucket: l.bucket, from: l.from }));
     r.manaGained = g.manaGained;
+    r.epochs = !!g.epochs; r.pointsMax = g.pointsMax ?? GEN_CFG.nudges; r.lengths = GEN_CFG.epochLengths;
+    r.decree = g.decrees?.[c.id] ?? null; r.lastDecree = last?.decree ?? null;
     return r;
   });
 }
 
-function omensFor(l: GenLast) {
+function omensFor(l: GenLast, when: string) {
   const out: { bucket: string; text: string }[] = [];
   const seen = new Set<string>();
   for (const [k, n] of l.causes) {
     const m = CAUSE_TO_BUCKET[k];
     if (!m || n < 1 || seen.has(m[0])) continue;
-    seen.add(m[0]); out.push({ bucket: m[0], text: `${n} died of ${k} this generation. ${m[1]}` });
+    seen.add(m[0]); out.push({ bucket: m[0], text: `${n} died of ${k} ${when}. ${m[1]}` });
     if (out.length >= 2) break;
   }
   if (l.fed < 0.6 && !seen.has('hardy')) { seen.add('hardy'); out.push({ bucket: 'hardy', text: 'People went hungry. Hardier bodies need less food.' }); }
   if (l.pop < l.popStart && l.fed > 0.7 && !seen.has('family')) out.push({ bucket: 'family', text: 'There was food to spare but the village shrank. More Family would grow it.' });
-  if (!out.length) out.push({ bucket: 'mind', text: 'A good generation. Mind speeds up new technology.' });
+  if (!out.length) out.push({ bucket: 'mind', text: 'Good years. Mind speeds up new technology.' });
   return out.slice(0, 3);
 }
 

@@ -16,6 +16,12 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
   children inherit it) or add variety (spreads people out around the average). Each civilization is guided by
   you, a rival computer god (answers its people's top prayer each year), or no god (evolution only). Detailed mode is unchanged.
 
+- **Checkpoint mode** (simple mode, the default under "Time"): nobody is shown moving. At each checkpoint the god spends
+  gift points, uses powers, may issue a **sterilization decree** (pick a gift or a single trait and a line; until the next
+  checkpoint nobody below it can have children, and those barred are unhappier), and picks when the next checkpoint comes:
+  1, 5, 10 or 20 years later. Longer stretches earn more gift points (1/2/3/4) and mana. The years are then simulated
+  straight through and the next checkpoint shows what changed. See `shared/sim/generations.ts` and `client/generations.ts`.
+
 - **Generations mode** (simple mode, chosen under "Time"): play in rounds. Before each generation you spend 3 gift points
   (more variety in a gift, or strengthen one gift by taking from another) and your mana; then 10/20/30 years play out on
   their own and you get a generation report. See `shared/sim/generations.ts`.
