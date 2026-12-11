@@ -12,6 +12,7 @@ import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 import { yearReports, rivalGods } from '../shared/sim/simple';
+import { gameReport } from '../shared/sim/report';
 import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG, setEpochLength, setDecree, decreeScores } from '../shared/sim/generations';
 
 // Generations mode: when a generation has run its course, stop for the next round's planning.
@@ -99,7 +100,7 @@ function startSkip(years: number, stopOnBig: boolean) {
   speed = 0; sim.recordTrails = false;
   const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
   let end = sim.tick + Math.round(years * tpy);
-  if (sim.gen) { if (sim.gen.planning) return; end = Math.min(end, generationEndTick(sim)); }
+  if (sim.gen) { if (sim.gen.planning) return; end = Math.min(end, generationEndTick(sim) + 1); }
   skip = { start: sim.tick, end, ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '' };
   skipSlice();
 }
@@ -188,6 +189,7 @@ self.onmessage = (e: MessageEvent) => {
         break;
       }
       case 'decreeScores': if (sim) post({ type: 'decreeScores', req: m.req, ...decreeScores(sim, m.civ, m.target) }); break;
+      case 'gameReport': if (sim) post({ type: 'gameReport', req: m.req, text: gameReport(sim, m.version) }); break;
       case 'genStart': if (sim && startGeneration(sim)) { awaitingBlessing = false; carry = 0; } sendFrame(); post({ type: 'genStarted', req: m.req }); break;
       case 'report': if (sim) post({ type: 'report', req: m.req, reports: yearReports(sim), year: sim.year }); break;
       case 'bless': {

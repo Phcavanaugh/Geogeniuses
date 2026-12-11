@@ -1,7 +1,7 @@
 // Generations mode: instead of time stopping every year, the game is played in rounds.
 // Each round the god plans (trait management with a few gift points, then spends mana on powers),
 // then a whole generation (10-30 years) plays out with no divine help, then the next round.
-import type { Sim } from './sim';
+import { TECHS, ERAS, type Sim } from './sim';
 import { BUCKETS, BUCKET_BY, bucketStats, applyBlessing, decreeScore, decreeName } from '../genetics/buckets';
 import { TI } from '../genetics/genetics';
 import { Rng } from '../rng';
@@ -62,7 +62,27 @@ export interface GenState {
   /** Decrees set for the coming stretch, per civilization. */
   decrees?: Record<number, Decree>;
   decreeStats?: Record<number, { affected: number; blocked: number }>;
+  /** What was planned at the checkpoint that started the current stretch (for the game report). */
+  pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number };
+  /** One entry per finished stretch: what the gods did and what happened (for the game report). */
+  history?: Stretch[];
 }
+
+export interface StretchCiv {
+  civ: number; name: string; god: string; popStart: number; pop: number; births: number; deaths: number;
+  causes: [string, number][]; fed: number; health: number; happiness: number;
+  gifts: { key: string; mean: number; change: number; sd: number }[];
+  favoured: string[]; techsGained: string[]; era: string; settlements: number; decree?: DecreeResult;
+}
+export interface Stretch {
+  round: number; fromYear: number; toYear: number; years: number;
+  plan: { civ: number; actions: string[] }[];
+  civs: StretchCiv[];
+  events: string[];
+  manaBefore: number; manaGained: number; manaAfter: number;
+}
+const REPORT_KINDS = new Set(['war', 'peace', 'alliance', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood', 'drought', 'wildfire', 'tech', 'era',
+  'migration', 'founding', 'abandoned', 'destroyed', 'raremutation', 'deed', 'milestone', 'agriculture', 'battle', 'breach', 'trade', 'contact']);
 
 const playerCivs = (sim: Sim) => sim.civs.filter(c => c.alive && godOf(c) === 'player');
 
@@ -120,7 +140,8 @@ export function setDecree(sim: Sim, civ: number, target: string | null, threshol
 /** True once the current generation has run its full length. */
 export function generationOver(sim: Sim): boolean {
   const g = sim.gen;
-  return !!g && !g.planning && sim.year - g.startYear >= g.years;
+  // one tick past the boundary, so the last year's births, deaths and causes have been recorded
+  return !!g && !g.planning && sim.tick > generationEndTick(sim);
 }
 
 /** The tick at which the current generation ends. */
@@ -140,6 +161,17 @@ export function startGeneration(sim: Sim) {
     g.snap[c.id] = bucketStats(pop).map(b => b.mean);
     g.popStart[c.id] = pop.length;
   }
+  // remember what was planned at this checkpoint (everything done while planning happens at this one tick)
+  const plan: { civ: number; actions: string[] }[] = [];
+  for (const c of sim.civs) {
+    const actions = g.log.filter(l => l.civ === c.id && l.round === g.round)
+      .map(l => l.action === 'trade' ? `gift: +${BUCKET_BY[l.bucket].name} from ${BUCKET_BY[l.from!].name}` : `gift: more variety in ${BUCKET_BY[l.bucket].name}`);
+    for (const e of sim.events) if (e.t === sim.tick && (e.kind === 'power' || e.kind === 'deed') && e.civ === c.id) actions.push(`${e.kind}: ${e.text}`);
+    const d = g.decrees?.[c.id];
+    if (d) actions.push(`decree: no children below ${d.threshold} ${decreeName(d.target)}`);
+    if (actions.length) plan.push({ civ: c.id, actions });
+  }
+  g.pending = { fromYear: sim.year, plan, techs: Object.fromEntries(sim.civs.map(c => [c.id, [...c.techs]])), manaBefore: Math.round(sim.god.mana) };
   g.decreeStats = {};
   for (const [k, d] of Object.entries(g.decrees ?? {})) {
     const civ = +k, c = sim.civs[civ];
@@ -179,14 +211,48 @@ export function endGeneration(sim: Sim) {
     const d = g.decrees?.[c.id];
     if (d) g.last[c.id].decree = { ...d, affected: g.decreeStats?.[c.id]?.affected ?? 0, blocked: g.decreeStats?.[c.id]?.blocked ?? 0 };
   }
+  const manaBefore = g.pending?.manaBefore ?? Math.round(sim.god.mana);
   sim.god.mana = Math.min(GEN_CFG.manaMax, sim.god.mana + gained);
   g.manaGained = gained;
+  recordStretch(sim, manaBefore, gained);
   sim.logEvent(0, 'generation', g.epochs ? `Checkpoint: year ${sim.year}.` : `Generation ${g.round} has ended.`, true);
   // a decree lasts only for the stretch it was made for; the planning screen offers to renew it
   g.decrees = {}; g.decreeStats = {};
   g.round++;
   beginPlanning(sim);
 }
+
+/** Add the finished stretch to the history used by the game report. */
+function recordStretch(sim: Sim, manaBefore: number, gained: number) {
+  const g = sim.gen!;
+  const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
+  const pend = g.pending;
+  const civs: StretchCiv[] = [];
+  for (const c of sim.civs) {
+    const l = g.last[c.id];
+    if (!l || (l.popStart === 0 && l.pop === 0)) continue; // long gone
+    const stats = bucketStats(sim.people.filter(p => p.civ === c.id));
+    const sel = sim.selection[c.id];
+    const had = new Set(pend?.techs[c.id] ?? []);
+    civs.push({
+      civ: c.id, name: c.name, god: godOf(c), popStart: l.popStart, pop: l.pop, births: l.births, deaths: l.deaths, causes: l.causes,
+      fed: r2(l.fed), health: r2(l.health), happiness: r2(l.happiness),
+      gifts: BUCKETS.map((b, i) => ({ key: b.key, mean: stats[i].mean, change: l.change[i] ?? 0, sd: stats[i].sd })),
+      favoured: (sel?.top ?? []).map(t => BUCKET_BY[t.key]?.name ?? t.key),
+      techsGained: c.techs.filter(k => !had.has(k)).map(k => TECHS.find(t => t.key === k)?.name ?? k),
+      era: ERAS[sim.era(c)] ?? '', settlements: sim.settlements.filter(s => s.civ === c.id && s.members.length).length, decree: l.decree,
+    });
+  }
+  const events = sim.events.filter(e => e.t >= g.startTick && e.important && REPORT_KINDS.has(e.kind))
+    .map(e => `y${Math.floor(e.t / tpy)}: ${e.text}`);
+  const ev = events.length > 30 ? [...events.slice(0, 15), `… ${events.length - 30} more …`, ...events.slice(-15)] : events;
+  g.history ??= [];
+  g.history.push({ round: g.round, fromYear: pend?.fromYear ?? g.startYear, toYear: sim.year, years: g.years, plan: pend?.plan ?? [], civs, events: ev,
+    manaBefore, manaGained: gained, manaAfter: Math.round(sim.god.mana) });
+  if (g.history.length > 300) g.history.splice(0, g.history.length - 300);
+  g.pending = undefined;
+}
+const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export type NudgeAction = 'widen' | 'trade';
 /**

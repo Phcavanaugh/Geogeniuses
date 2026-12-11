@@ -29,6 +29,8 @@ export interface PlanOpts {
   setLength?: (years: number) => Promise<{ ok: boolean; reports: GenReport[] }>;
   decree?: (civ: number, target: string | null, threshold: number | null) => Promise<{ ok: boolean; message: string; reports: GenReport[] }>;
   decreeScores?: (civ: number, target: string) => Promise<{ scores: number[]; adults: number[] }>;
+  /** Open the copyable game report. */
+  report?: () => void;
 }
 
 /**
@@ -204,6 +206,7 @@ export function openGenPanel(reports: GenReport[], opts: PlanOpts): Promise<Plan
         r.manaGained && !r.first ? h('span', { class: 'mute', style: { fontSize: '12px', alignSelf: 'center' } }, `+${r.manaGained} from your people's faith`) : null));
       if (r.epochs) {
         f.appendChild(h('button', { class: 'btn', style: { fontSize: '18px' }, onclick: () => finish('fast') }, `Run ${yrs(r.years)} ▶`));
+        if (opts.report && !r.first) f.appendChild(h('button', { class: 'btn small dark', onclick: () => opts.report!() }, 'Game report (copy to share)'));
         f.appendChild(h('div', { class: 'mute', style: { fontSize: '12px' } }, `The world is simulated for ${yrs(r.years)} with no gifts or powers, then you get the next checkpoint.`));
       } else {
         f.appendChild(h('div', { class: 'row wrap', style: { gap: '8px' } },
