@@ -43,6 +43,35 @@ Full per-run table: `harness-results.md`.
   cold survival and work output in harder scenarios.
 - **Diversity holds**: gene SD stays at 0.99–1.06× the founders' (narrow founders gain variance: 1.84×).
 
+## Checkpoint games (December 2026 balance pass)
+`npx tsx tools/checkpoint-game.ts [seed] [years] [size] [stretch]` plays a whole Checkpoints game headless with a scripted
+player (tech grants, fertility, a Mind decree on the bottom tenth) against a sensible and a nurturing rival god and a
+godless people, then prints the same game report the game makes. Set `DEBUG_FROM=<year>` for per-village food lines.
+
+Changes made after a 180-year report where every rival died out and the player's people starved by the thousand:
+- **Rival gods play by the player's rules** (`shared/sim/simple.ts`): at checkpoints they strengthen a gift at the
+  cost of another (what killed their people, or their temperament's favourite), add variety with the last point,
+  issue a bottom-tenth decree (not the nurturing or trickster gods), and earn and spend their own mana on tech grants,
+  fertility, feasts, harvests and peace when behind, shrinking, hungry or losing a war.
+- **War** (`diplomacy.ts`, `sim.json > diplomacy`): no war declared by a people under 20, none against a people under 12,
+  nobody attacks a stronger people (ratio under 0.8), attacking a much weaker one (2.5x) is a quarter as likely, angers
+  everyone else and tires the attacker sooner; truces last 25 years (was 15).
+- **The last couple** (`Sim.lastOfPair`): the last person of each sex who can have children survives anything but old
+  age and the god's own destruction (meteor, lightning, earthquake, eruption), as long as someone of the other sex can
+  too. A people down to 8 gathers in one village so the survivors can pair up.
+- **Fair starts** (`Sim.pickStarts`): all starting places are chosen together so the weakest is as good as possible and
+  none is more than 35% better; the score now counts only reachable food and how much of the area is near water
+  (sites with water at one edge were starving in year one). Founders bring 120 days of food.
+- **Food logistics** (`Sim.foodMonthly`, `sim.json > logistics`): each village's food trend is tracked over about a year.
+  A warning event fires when stores will run out within 12 months, conception slows as that gets close, and once a
+  people has the wheel, carts (more with roads, railways, modern transport, robotics) move food from villages with
+  plenty to villages that are short; overseas only once they have navigation. Villages of fewer than 6 no longer count
+  toward the village limit, which rises by 2 per era after Medieval.
+- **Mana** (`powers.ts`): at a checkpoint a power can be used again, at double the last price each time.
+- **Report**: lowest and highest population within a stretch, the worst year's fed level, the share of days spent
+  hungry, mana at the checkpoint and how much was spent, each power's price, rival gods' mana, repeated events shown
+  once with a count, and up to 150 events per stretch.
+
 ## Performance
 Single-thread throughput is about 750,000 person-ticks per second in Node 22 (harness tick rates per run are
 in the report). In the browser the worker reports the speed actually achieved; on a 2020-era laptop 32× is

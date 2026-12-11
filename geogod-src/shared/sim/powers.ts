@@ -17,14 +17,27 @@ export const MANA_MAX: number = (powerCfg as any).manaMax;
 export interface PowerCmd { key: string; tile?: number; civ?: number; person?: number }
 export interface PowerResult { ok: boolean; message: string; changedTerrain?: boolean }
 
-export function powerAvailability(sim: Sim, key: string): { ok: boolean; why?: string; readyInDays?: number } {
+/**
+ * What a power costs right now. At a checkpoint (or between generations) a power can be used more than once,
+ * but every extra use in the same checkpoint costs twice as much as the last one.
+ */
+export function powerCost(sim: Sim, key: string): number {
+  const def = POWER_BY[key];
+  if (!def) return 0;
+  const uses = sim.gen?.planning ? (sim.gen.powerUses?.[key] ?? 0) : 0;
+  return def.mana * Math.pow(2, uses);
+}
+
+export function powerAvailability(sim: Sim, key: string): { ok: boolean; why?: string; readyInDays?: number; cost?: number } {
   const def = POWER_BY[key];
   if (!def) return { ok: false, why: 'Unknown power' };
   if (sim.gen && !sim.gen.planning) return { ok: false, why: 'Between generations' };
-  const ready = sim.god.cooldowns[key] ?? 0;
-  if (ready > sim.day) return { ok: false, why: 'Recharging', readyInDays: ready - sim.day };
-  if (!sim.god.unlimited && sim.god.mana < def.mana) return { ok: false, why: 'Not enough mana' };
-  return { ok: true };
+  const cost = powerCost(sim, key);
+  // checkpoints and generations use rising prices instead of recharge times
+  const ready = sim.gen ? 0 : sim.god.cooldowns[key] ?? 0;
+  if (ready > sim.day) return { ok: false, why: 'Recharging', readyInDays: ready - sim.day, cost };
+  if (!sim.god.unlimited && sim.god.mana < cost) return { ok: false, why: 'Not enough mana', cost };
+  return { ok: true, cost };
 }
 
 function tilesIn(sim: Sim, center: number, r: number): number[] {
@@ -180,10 +193,12 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     }
     default: return { ok: false, message: 'Not implemented' };
   }
-  if (!sim.god.unlimited) sim.god.mana -= def.mana;
+  const cost = powerCost(sim, def.key);
+  if (!sim.god.unlimited) sim.god.mana -= cost;
   sim.god.cooldowns[def.key] = sim.day + def.cooldown;
+  if (sim.gen?.planning) { sim.gen.powerUses ??= {}; sim.gen.powerUses[def.key] = (sim.gen.powerUses[def.key] ?? 0) + 1; }
   if (sim.terrainDirty.size) sim.refreshTerrain();
-  log(`Divine power — ${def.name}: ${msg}`);
+  log(`Divine power — ${def.name}${sim.god.unlimited ? '' : ` (${cost} mana)`}: ${msg}`);
   void BUILDINGS;
   return { ok: true, message: msg, changedTerrain: terrain };
 }

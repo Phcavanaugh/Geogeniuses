@@ -31,6 +31,8 @@ export type SimCfg = typeof simCfg;
 export const BUILDINGS: Record<string, any> = Object.fromEntries((buildingCfg as any).buildings.map((b: any) => [b.key, b]));
 export interface TechDef { key: string; name: string; era: number; cost: number; requires: string[]; effects: Record<string, number>; unlocks: string[]; desc: string }
 export const TECHS: TechDef[] = (techCfg as any).techs;
+/** Deaths the god causes on purpose: these can kill anyone, even a people's last couple. */
+const DIVINE_DEATHS = new Set(['meteor', 'lightning', 'earthquake', 'eruption', 'smite']);
 export const TECH_BY: Record<string, TechDef> = Object.fromEntries(TECHS.map(t => [t.key, t]));
 export const ERAS: string[] = (techCfg as any).eras;
 const ADD_EFFECTS = new Set(['fireWarmth', 'coldComfort', 'quarry', 'farmDrought']);
@@ -90,7 +92,7 @@ export class Sim {
   dirty = new Set<number>();
   // per-year counters
   yr = { births: 0, deaths: 0, causes: {} as Record<string, number>, deathAges: [] as number[] };
-  yrByCiv: Record<number, { births: number; deaths: number; causes: Record<string, number>; ages: number[] }> = {};
+  yrByCiv: Record<number, { births: number; deaths: number; causes: Record<string, number>; ages: number[]; hungry?: number; days?: number }> = {};
   milestones: Record<string, boolean> = {};
   records = { oldest: 0 };
   // chunk index
@@ -102,6 +104,8 @@ export class Sim {
   road!: Uint8Array;
   burning: number[] = [];
   terrainDirty = new Set<number>();
+  /** Where each civilization starts (chosen together, for fairness). */
+  startPlan?: number[];
   god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number>, regen: 0 as number, piety: 0 as number };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
   options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean; generations?: number; epochs?: boolean } = { disasters: true };
@@ -152,6 +156,7 @@ export class Sim {
     s.options.disasters = opts.disasters !== false;
     s.options.simple = !!opts.simple;
     const used: number[] = [];
+    s.startPlan = s.pickStarts(opts.civs.length);
     opts.civs.forEach((c, i) => s.foundCiv(c, i, used));
     s.rebuildChunks();
     spawnInitialAnimals(s);
@@ -233,33 +238,82 @@ export class Sim {
     }
   }
 
-  pickStart(used: number[]): number {
+  /** How good a place is to start a people: wild food, wood, room to grow, farmland, and a long growing season. */
+  startScore(i: number): number {
+    const w = this.world, n = w.w * w.h, x = i % w.w, y = (i / w.w) | 0;
+    let food = 0, wood = 0, land = 0;
+    for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) {
+      const j = (y + dy) * w.w + (x + dx);
+      if (j < 0 || j >= n) continue;
+      // only food the founders can walk to counts (not food across the water)
+      const here = isWalkable(w, j) && w.landmass[j] === w.landmass[i];
+      if (here) { food += w.food[j]; wood += Math.min(w.wood[j], 20); land++; }
+    }
+    // prefer long growing seasons: cold sites get much shorter wild-food years
+    const warm = Math.max(0.3, Math.min(1, (w.temperature[i] + 2) / 16));
+    // water close to where people will live and work: with water at only one edge, people spend their days walking to drink
+    let wet = 0;
+    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const j = (y + dy) * w.w + (x + dx); if (j >= 0 && j < n && w.drinkDist[j] <= 2) wet++; }
+    const water = Math.max(0.2, Math.min(1, wet / 140));
+    return (food + wood * 0.2 + land * 0.5 + agriSuitability(w, i) * 0.3) * warm * water;
+  }
+
+  /**
+   * Starting places for every civilization at once, chosen to be fair: the weakest start is made as good as
+   * it can be (instead of the first people taking the best spot and the last getting what is left).
+   */
+  pickStarts(count: number): number[] {
     const w = this.world, n = w.w * w.h, r = this.rng.world;
-    let best = -1, bestScore = -1;
+    const cands: { i: number; s: number }[] = [];
     for (let k = 0; k < 4000; k++) {
       const i = r.int(n);
       if (!isWalkable(w, i) || w.terrain[i] === T.River || w.terrain[i] === T.Mountain || w.terrain[i] === T.Volcanic || w.terrain[i] === T.Beach) continue;
       if (w.drinkDist[i] > 3) continue;
       const x = i % w.w, y = (i / w.w) | 0;
       if (x < 8 || y < 8 || x > w.w - 9 || y > w.h - 9) continue;
-      if (used.some(u => this.dist(u, i) < w.w / 3.2)) continue;
-      let food = 0, wood = 0, land = 0;
-      for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) {
-        const j = (y + dy) * w.w + (x + dx);
-        if (j < 0 || j >= n) continue;
-        food += w.food[j]; wood += Math.min(w.wood[j], 20); if (isWalkable(w, j) && w.landmass[j] === w.landmass[i]) land++;
-      }
-      // prefer long growing seasons: cold sites get much shorter wild-food years
-      const warm = Math.max(0.3, Math.min(1, (w.temperature[i] + 2) / 16));
-      const s = (food + wood * 0.2 + land * 0.5 + agriSuitability(w, i) * 0.3) * warm;
-      if (s > bestScore) { bestScore = s; best = i; }
+      cands.push({ i, s: this.startScore(i) });
     }
-    if (best < 0) for (let i = 0; i < n; i++) if (isWalkable(w, i)) { best = i; break; }
-    return best;
+    cands.sort((a, b) => b.s - a.s || a.i - b.i);
+    if (!cands.length) { let f = 0; while (f < n && !isWalkable(w, f)) f++; return Array(count).fill(f); }
+    if (count === 1) return [cands[0].i];
+    // the highest bar every people can clear, for a given spacing (binary search over the sorted list)
+    const fits = (bar: number, cap: number, spacing: number, fromTop: boolean): number[] | null => {
+      const ok = cands.filter(c => c.s >= bar && c.s <= cap);
+      const out: number[] = [];
+      for (const c of fromTop ? ok : [...ok].reverse()) {
+        if (out.some(u => this.dist(u, c.i) < spacing)) continue;
+        out.push(c.i);
+        if (out.length === count) return out;
+      }
+      return null;
+    };
+    const barFor = (spacing: number) => {
+      let lo = 0, hi = cands.length - 1, best = -1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (fits(cands[mid].s, Infinity, spacing, false)) { best = mid; hi = mid - 1; } else lo = mid + 1; }
+      return best < 0 ? -1 : cands[best].s;
+    };
+    // keep peoples far apart if the land allows good starts for all; move them closer if it doesn't
+    let pick: { spacing: number; bar: number } | null = null;
+    for (const spacing of [w.w / 3.2, w.w / 4, w.w / 5]) {
+      const bar = barFor(spacing);
+      if (bar < 0) continue;
+      if (!pick || bar > pick.bar) pick = { spacing, bar };
+      if (bar >= 0.6 * cands[0].s) break;
+    }
+    if (pick) {
+      // nobody gets a start much better than the weakest one: good sites first, but no more than 35% above the bar
+      const got = fits(pick.bar, pick.bar * 1.35, pick.spacing, true) ?? fits(pick.bar, Infinity, pick.spacing, false);
+      if (got) return got;
+    }
+    // tiny worlds: just spread them out
+    const out: number[] = [];
+    for (const c of cands) { if (out.length === count) break; if (!out.some(u => this.dist(u, c.i) < 8)) out.push(c.i); }
+    while (out.length < count) out.push(cands[0].i);
+    return out;
   }
 
   foundCiv(setup: CivSetup, civId: number, used: number[]) {
-    const start = this.pickStart(used); used.push(start);
+    const start = this.startPlan?.[civId] ?? this.pickStarts(1)[0]; used.push(start);
     const civ: Civ = { id: civId, name: setup.name, color: setup.color, flag: setup.flag, spec: setup.spec, founded: this.tick,
       alive: true, extinctAt: -1, births: 0, deaths: 0, founderStats: [], knowledge: 0, techs: [], research: null, buffs: {}, god: setup.god ?? 'player', temper: setup.temper };
     this.civs.push(civ);
@@ -274,6 +328,9 @@ export class Sim {
       this.lifeEvent(p, 'founder');
     }
     civ.founderStats = this.traitStats(this.people.filter(p => p.civ === civId));
+    // founders arrive with provisions for a season, so a slow first year isn't a death sentence
+    const prov = setup.founders * (this.cfg.foundingProvisionDays ?? 120);
+    st.store.food += prov; this.ledger.foodProvisions = (this.ledger.foodProvisions ?? 0) + prov;
     this.logEvent(civId, 'founding', `${setup.name} founded ${st.name} with ${setup.founders} settlers.`, true);
     this.updateOwnership(st);
   }
@@ -394,6 +451,8 @@ export class Sim {
     for (const st of this.settlements) st.members.length = 0;
     for (const p of this.people) this.settlements[p.settlement]?.members.push(p.id);
     for (const p of this.people) this.personDaily(p);
+    // how many person-days were spent with the body's food store nearly empty (averages of the survivors hide famines)
+    for (const p of this.people) { const yc = this.civYr(p.civ); yc.days = (yc.days ?? 0) + 1; if (p.reserve < 0.1 * this.maxReserve(p)) yc.hungry = (yc.hungry ?? 0) + 1; }
     if (this.people.some(p => p.health <= 0)) this.people = this.people.filter(p => p.health > 0);
     for (const st of this.settlements) this.settlementDaily(st);
     if (d % 3 === 0) this.rebuildChunks();
@@ -401,6 +460,7 @@ export class Sim {
     animalsDaily(this);
     if (d % 10 === 0) this.roadsUpdate();
     if (d % this.cfg.diplomacy.checkEveryDays === 0 && this.civs.length > 1) diplomacyMonthly(this);
+    if (d % 30 === 15) this.foodMonthly();
     // mana is the worship of the god's own people: the more devout they are, the faster it refills
     this.god.regen = this.manaRegen();
     // in generations mode mana is paid out once per generation instead (see generations.ts)
@@ -593,8 +653,10 @@ export class Sim {
   }
 
   die(p: Person, cause: string) {
-    if (p.health > 0) p.health = 0;
     if ((p as any)._dead) return;
+    // the last couple who can have children survives anything but old age and the god's own hand
+    if (!DIVINE_DEATHS.has(cause) && cause !== 'old age' && this.lastOfPair(p)) { p.health = Math.max(p.health, 0.3 * p.maxHealth); return; }
+    if (p.health > 0) p.health = 0;
     (p as any)._dead = true;
     p.health = Math.min(p.health, 0);
     const st = this.settlements[p.settlement];
@@ -687,16 +749,27 @@ export class Sim {
 
   /**
    * Hunger and thirst can't wipe a people out. Once someone is weak (below 20% health), they stop losing
-   * health to hunger or thirst if they are the last of their sex in their civilization who can still have
-   * children (now or when grown). So at worst a couple is always left to start again.
+   * health to hunger or thirst if they are one half of their people's last couple who can have children.
    */
   lastHope(p: Person): boolean {
     if (p.health > 0.2 * p.maxHealth) return false;
+    return this.lastOfPair(p);
+  }
+
+  /**
+   * True if p is the last person of their sex in their civilization who can still have children (now or when
+   * grown) and someone of the other sex can too. Such a person survives anything but old age and the god's
+   * own destruction, so at worst a couple who can start again is always left.
+   */
+  lastOfPair(p: Person): boolean {
     if (this.ageYears(p) > this.fertileYears(p)) return false;
+    let other = false;
     for (const o of this.people) {
-      if (o !== p && o.civ === p.civ && o.sex === p.sex && o.health > 0 && this.ageYears(o) <= this.fertileYears(o)) return false;
+      if (o === p || o.civ !== p.civ || o.health <= 0 || (o as any)._dead || this.ageYears(o) > this.fertileYears(o)) continue;
+      if (o.sex === p.sex) return false;
+      other = true;
     }
-    return true;
+    return other;
   }
 
   /** True if civilization `civ` has at most n living people (stops counting early). */
@@ -734,11 +807,13 @@ export class Sim {
     for (const cid of f.children) { const ch = this.byId.get(cid); if (ch && this.isInfant(ch)) deps++; }
     const depF = Math.max(0.2, 1 - rc.dependentPenalty * deps * (1.2 - 0.6 * this.tr(f, tDrive)));
     const blessed = (this.civs[f.civ].buffs.fertility ?? 0) > this.tick ? 1.6 : 1;
+    // lean times ahead: when a village is eating through its stores, fewer babies are conceived
+    const outlook = this.settlements[f.settlement]?.outlook ?? 1;
     const full = this.people.length >= this.cfg.population.hardCapPerWorld ? 0 : 1; // performance cap per world
     // demographic transition: families get smaller as a civilization develops
     const devF = DEV_FERTILITY[Math.min(DEV_FERTILITY.length - 1, this.era(this.civs[f.civ]))];
     const fit = fitMul(f, sel, ss) * fitMul(m, sel, ss);
-    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF * fit;
+    const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF * fit * outlook;
     if (r.chance(pr)) {
       // a sterilization decree: anyone below the line cannot have children until the next checkpoint
       const bf = this.barred(f), bm = !bf && this.barred(m);
@@ -1024,7 +1099,9 @@ export class Sim {
 
   migrationCheck(st: Settlement, members: Person[]) {
     const mc = this.cfg.migration, r = this.rng.behavior;
-    if (this.settlements.filter(x => x.civ === st.civ && x.members.length > 0).length >= mc.maxSettlementsPerCiv) return;
+    // only real villages count toward the limit (not a few stragglers), and advanced peoples can run more of them
+    const realVillages = this.settlements.filter(x => x.civ === st.civ && x.members.length >= mc.minGroup).length;
+    if (realVillages >= mc.maxSettlementsPerCiv + (mc.extraSettlementsPerEra ?? 0) * Math.max(0, this.era(this.civs[st.civ]) - 3)) return;
     const adults = members.filter(p => this.isAdult(p));
     const loyalty = adults.reduce((a, p) => a + this.tr(p, tLoy), 0) / Math.max(1, adults.length);
     const crowded = members.length > mc.crowdedPop + (loyalty - 0.5) * 2 * mc.crowdedPopLoyaltySpan;
@@ -2342,9 +2419,66 @@ export class Sim {
     if (b.type === 'well') this.terrainDirty.add(b.tile);
   }
 
+  /**
+   * Monthly food logistics. Each village's food trend is tracked so that (1) the god is warned when a village is
+   * eating through its stores, (2) fewer babies are conceived where food is running out, and (3) peoples with carts
+   * move food from villages with plenty to villages that are short (by boat to overseas villages once they can sail).
+   */
+  foodMonthly() {
+    const lc = this.cfg.logistics ?? {}, tpy = this.cfg.daysPerYear * this.cfg.ticksPerDay;
+    for (const c of this.civs) {
+      if (!c.alive) continue;
+      const sts = this.settlements.filter(s => s.civ === c.id && s.members.length > 0);
+      for (const st of sts) {
+        const delta = st.store.food - (st.lastFood ?? st.store.food);
+        // smoothed over about a year, so ordinary winters don't count as shortages
+        st.foodTrend = st.foodTrend == null ? delta : 0.88 * st.foodTrend + 0.12 * delta;
+        const monthsLeft = st.foodTrend < 0 ? st.store.food / -st.foodTrend : Infinity;
+        // only big villages hold back on babies: small ones live off the land and their stores swing a lot
+        st.outlook = st.members.length < (lc.outlookMinPop ?? 40) ? 1 : Math.max(lc.minOutlook ?? 0.25, Math.min(1, monthsLeft / (lc.outlookMonths ?? 18)));
+        if (monthsLeft < (lc.warnMonths ?? 12) && st.members.length >= (lc.warnMinPop ?? 30) && (st.warnedUntil ?? 0) < this.tick) {
+          st.warnedUntil = this.tick + tpy;
+          const m = Math.max(1, Math.round(monthsLeft));
+          this.logEvent(c.id, 'shortage', `${st.name} (${st.members.length} people) is eating more than it grows: at this rate its food runs out in about ${m} month${m === 1 ? '' : 's'}.`, true);
+        }
+      }
+      // carts, roads, railways and modern transport move more food further
+      const moves = ['wheel', 'stone_roads', 'railways', 'modern_transport', 'robotics'].filter(t => c.techs.includes(t)).length;
+      if (moves > 0 && sts.length > 1) {
+        const share = Math.min(0.5, (lc.sharePerTech ?? 0.08) * moves);
+        const daysOf = (s: Settlement) => s.store.food / Math.max(1, s.members.length);
+        const needy = sts.filter(s => daysOf(s) < (lc.needDays ?? 90) || (s.outlook ?? 1) < 0.7).sort((a, b) => daysOf(a) - daysOf(b));
+        const rich = sts.filter(s => daysOf(s) > (lc.spareDays ?? 240) && (s.outlook ?? 1) >= 1);
+        for (const to of needy) for (const from of rich) {
+          const w = this.world;
+          if (w.landmass[from.center] !== w.landmass[to.center] && this.boatLevel(c.id) < 2) continue;
+          const spare = from.store.food - (lc.spareDays ?? 240) * from.members.length;
+          const want = (lc.targetDays ?? 180) * to.members.length - to.store.food;
+          if (spare <= 0 || want <= 0) continue;
+          const amt = Math.min(spare * share, want);
+          from.store.food -= amt; to.store.food += amt;
+        }
+      }
+      for (const st of sts) st.lastFood = st.store.food;
+    }
+  }
+
   checkCivs() {
     for (const c of this.civs) {
       if (!c.alive) continue;
+      // a people down to its last few gathers in one village, so the survivors can find each other
+      if (this.civPopAtMost(c.id, 8)) {
+        const sts = this.settlements.filter(s => s.civ === c.id && s.members.length > 0);
+        if (sts.length > 1) {
+          const main = sts.reduce((a, b) => (b.members.length > a.members.length ? b : a));
+          for (const p of this.people) if (p.civ === c.id && p.settlement !== main.id) {
+            if (p.home >= 0) { const h = this.buildings[p.home]; h.residents = h.residents.filter(x => x !== p.id); p.home = -1; }
+            const t = this.randomNear(main.center, 2);
+            p.x = this.tx(t) + 0.5; p.y = this.ty(t) + 0.5; p.settlement = main.id;
+            p.job = 0 as any; p.act = 0 as any; p.actTicks = 0; p.pathFor = -1;
+          }
+        }
+      }
       if (!this.people.some(p => p.civ === c.id)) {
         c.alive = false; c.extinctAt = this.tick;
         for (const r of Object.values(this.relations)) if ((r.a === c.id || r.b === c.id) && r.state === 'war') r.state = 'none';
@@ -2381,7 +2515,7 @@ export class Sim {
         housing, homeless: pop.filter(p => p.home < 0 && this.isAdult(p)).length,
         avgHappiness: round2(avg(pop.map(p => p.happiness))), avgHealth: round2(avg(pop.map(p => p.health / p.maxHealth))),
         avgFed: round2(avg(pop.map(p => p.fed))), farms: this.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
-        lifeExp: round1(avg(yc.ages)), traits: this.traitStats(pop), causes: { ...yc.causes },
+        lifeExp: round1(avg(yc.ages)), traits: this.traitStats(pop), causes: { ...yc.causes }, hungry: round2((yc.hungry ?? 0) / Math.max(1, yc.days ?? 0)),
       });
     }
     for (const c of this.civs) {

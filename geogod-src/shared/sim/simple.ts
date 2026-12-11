@@ -1,9 +1,12 @@
 // Simple mode: the end-of-year report the god reads before choosing a nudge.
-import { ERAS, type Sim } from './sim';
-import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans, BlessAction } from '../genetics/buckets';
-import type { CivGod, GodTemper } from './types';
+import { ERAS, TECH_BY, type Sim } from './sim';
+import { BUCKETS, BUCKET_BY, bucketStats, bucketFromMeans, BlessAction, applyBlessing, decreeScore } from '../genetics/buckets';
+import type { Civ, CivGod, GodTemper, Person } from './types';
 import { Rng } from '../rng';
-import { getRel } from './diplomacy';
+import { getRel, enemiesOf, strength } from './diplomacy';
+import { TI } from '../genetics/genetics';
+import powerCfg from '../config/powers.json';
+const POWER_CFG = powerCfg as any;
 import { CAUSE_TO_BUCKET } from './selection';
 
 export const godOf = (c: { god?: CivGod }): CivGod => c.god ?? 'player';
@@ -18,40 +21,99 @@ export const TEMPERS: Record<GodTemper, { name: string; blurb: string; buckets: 
 };
 export const TEMPER_KEYS = Object.keys(TEMPERS) as GodTemper[];
 
+/** How a rival god's powers cost and recharge (the same prices the player pays). */
+export const RIVAL_POWERS: Record<string, { mana: number; years: number }> = {
+  grant_tech: { mana: 60, years: 1 }, fertility: { mana: 30, years: 1 }, feast: { mana: 25, years: 1 }, bless_harvest: { mana: 20, years: 1 }, encourage_peace: { mana: 30, years: 1 },
+};
+/** Which gift a temperament likes to strengthen, and which it is happy to give up for it. */
+const TEMPER_TRADE: Record<GodTemper, { raise: string[]; spend: string[] }> = {
+  sensible: { raise: ['mind', 'health', 'family', 'hardy'], spend: ['work', 'brawn', 'heart'] },
+  nurturing: { raise: ['health', 'family', 'heart'], spend: ['brawn', 'work'] },
+  warlike: { raise: ['brawn', 'hardy'], spend: ['heart', 'mind'] },
+  scholarly: { raise: ['mind', 'work'], spend: ['brawn', 'heart'] },
+  trickster: { raise: [], spend: [] },
+};
+
+/** A rival civilization's mana income for `years` years (from its own people's devotion, like the player's). */
+export function rivalManaIncome(sim: Sim, civ: number, years: number) {
+  let sum = 0, n = 0;
+  for (const p of sim.people) if (p.civ === civ && sim.isAdult(p)) { sum += p.p[TI.spirituality] / 100; n++; }
+  const piety = n ? sum / n : 0;
+  const regen = POWER_CFG.manaRegenBase + POWER_CFG.manaRegenFaith * Math.pow(piety, 1.5);
+  // the same payout the player gets in checkpoint mode (≈50 per 10 years at average devotion)
+  return 200 * regen * years / 20;
+}
+
 /**
  * The computer gods. They act only at the moments the player is offered a blessing (so skipping ahead
- * or blessing every few years gives them no extra turns), and like the player they can only add variety
- * to a gift: nature then chooses. Their temperament decides which gift, plus a small deed of their own.
- * Deterministic (uses only the report and a seeded stream), so replays and saves stay identical.
+ * or blessing every few years gives them no extra turns). They play by the player's rules: in checkpoint
+ * and generations mode they spend gift points (strengthening one gift at the cost of another, or adding
+ * variety), spend their own mana on the same powers at the same prices, and may issue a decree.
+ * Their temperament decides what they care about. Deterministic (uses only the report and a seeded stream).
  */
-export function rivalGods(sim: Sim, times = 1) {
+export function rivalGods(sim: Sim, times = 1, years = 1) {
+  const g = sim.gen;
   for (const c of sim.civs) {
     if (!c.alive || godOf(c) !== 'rival') continue;
-    if (!sim.gen && sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
+    if (!g && sim.blessings.some(b => b.civ === c.id && b.year === sim.year)) continue;
     const r = yearReport(sim, c.id);
     if (!r.alive) continue;
     const temper: GodTemper = c.temper ?? 'sensible';
     const rng = new Rng(sim.seed, `rival:${sim.year}:${c.id}`);
-    const prefer = TEMPERS[temper].buckets;
+    const pop = sim.people.filter(p => p.civ === c.id);
+    const mean = (k: string) => r.buckets.find(b => b.key === k)!.mean;
+    // what this people needs most: what killed them, else hunger, else the temperament's favourite, else their weakest gift
+    const need = (allowOmen = true): string => {
+      const omen = r.omens.find(o => o.bucket !== 'mind' || r.omens.length === 1)?.bucket;
+      const pref = TEMPER_TRADE[temper].raise;
+      if (temper === 'trickster') return r.buckets[rng.int(r.buckets.length)].key;
+      // a god sticks with its plan for a while instead of chasing every omen; a serious threat changes it
+      const serious = allowOmen && omen && pref.includes(omen) && r.deaths > 0 && r.causes.some(([k, n]) => CAUSE_TO_BUCKET[k]?.[0] === omen && n >= Math.max(3, r.deaths * 0.25));
+      if (serious) return omen!;
+      if (c.godFocus && pref.includes(c.godFocus) && rng.chance(0.75)) return c.godFocus;
+      if (pref.length) return [...pref].sort((a, b) => mean(a) - mean(b))[0];
+      if (omen) return omen;
+      return [...r.buckets].sort((a, b) => a.mean - b.mean)[0].key;
+    };
     const used = new Set<string>();
+    let raised: string | null = null;
     for (let k = 0; k < times; k++) {
+      // checkpoint/generations: most points go into strengthening one gift; the last one adds variety
+      if (g && k < Math.max(1, times - 1)) {
+        const up: string = raised ?? need();
+        const spendPref = TEMPER_TRADE[temper].spend.filter(x => x !== up);
+        const pool = (spendPref.length ? spendPref : r.buckets.map(b => b.key).filter(x => x !== up && x !== 'family' && x !== 'health'));
+        const from = [...pool].sort((a, b) => mean(b) - mean(a))[0];
+        applyBlessing(pop, up, 'raise', new Rng(sim.seed, `rtrade:${sim.tick}:${c.id}:${k}`), p => sim.maxHealthFor(p.p), 3);
+        applyBlessing(pop, from, 'lower', new Rng(sim.seed, `rtrade2:${sim.tick}:${c.id}:${k}`), p => sim.maxHealthFor(p.p), 3);
+        g.log.push({ round: g.round, civ: c.id, action: 'trade', bucket: up, from });
+        raised = up; used.add(up); c.godFocus = up;
+        continue;
+      }
       const left = r.buckets.filter(b => !used.has(b.key));
       if (!left.length) break;
-      let bucket: string;
-      const fav = left.filter(b => prefer.includes(b.key));
-      const omen = r.omens.find(o => !used.has(o.bucket))?.bucket;
-      if (temper === 'trickster') bucket = left[rng.int(left.length)].key;
-      else if (fav.length) bucket = [...fav].sort((a, b) => a.sd - b.sd)[0].key; // the favourite gift with least variety left
-      else bucket = omen ?? [...left].sort((a, b) => a.sd - b.sd)[0].key;
+      const want = raised && !used.has(raised) ? raised : need(!!g);
+      const bucket = temper === 'trickster' ? left[rng.int(left.length)].key : (!used.has(want) ? want : [...left].sort((a, b) => a.sd - b.sd)[0].key);
       used.add(bucket);
       sim.bless(c.id, bucket, 'widen');
-      if (sim.gen) sim.gen.log.push({ round: sim.gen.round, civ: c.id, action: 'widen', bucket });
+      if (g) g.log.push({ round: g.round, civ: c.id, action: 'widen', bucket });
     }
+    if (pop.length) sim.bucketSnap[c.id] = bucketStats(pop).map(x => x.mean);
+
+    // decrees: every temperament but the nurturing one weeds out the bottom tenth of the gift it is building
+    if (g && raised && temper !== 'nurturing' && temper !== 'trickster') {
+      const adults = pop.filter(p => sim.isAdult(p)).map(p => decreeScore(p.p, 'b:' + raised)).sort((a, b) => a - b);
+      if (adults.length >= 30) { g.decrees ??= {}; g.decrees[c.id] = { target: 'b:' + raised, threshold: Math.round(adults[Math.floor(adults.length * 0.1)]) }; }
+    }
+
+    // mana and powers
+    c.godMana = Math.min(POWER_CFG.manaMax * (g ? 3 : 1), (c.godMana ?? 0) + rivalManaIncome(sim, c.id, years));
+    rivalPowers(sim, c, r, temper, pop);
+
     // a deed in character, now and then
     if (!rng.chance(0.35)) continue;
     const others = sim.civs.filter(o => o.alive && o.id !== c.id);
-    if (temper === 'nurturing') { const st = sim.settlements.filter(s => s.civ === c.id && s.members.length)[0]; if (st) { st.store.food += 40 * st.members.length; sim.logEvent(c.id, 'deed', `Their god sends ${c.name} a great feast.`, true); } }
-    else if (temper === 'scholarly') { c.knowledge += 60; sim.logEvent(c.id, 'deed', `Their god grants ${c.name} a flash of insight.`, true); }
+    if (temper === 'scholarly') { c.knowledge += 60; sim.logEvent(c.id, 'deed', `Their god grants ${c.name} a flash of insight.`, true); }
     else if (temper === 'warlike' && others.length) {
       const o = others[rng.int(others.length)], rel = getRel(sim, c.id, o.id); rel.opinion = Math.max(-100, rel.opinion - 35);
       sim.logEvent(c.id, 'deed', `Their god fills ${c.name} with anger towards ${o.name}.`, true);
@@ -61,6 +123,58 @@ export function rivalGods(sim: Sim, times = 1) {
       sim.logEvent(o.id, 'deed', `A trickster god spoils some of ${o.name}'s food stores.`, true);
     }
   }
+}
+
+/** A rival god spends its mana where its people need it most. */
+function rivalPowers(sim: Sim, c: Civ, r: YearReport, temper: GodTemper, pop: Person[]) {
+  const ready = c.godReady ??= {};
+  const leader = Math.max(...sim.civs.filter(o => o.alive).map(o => o.techs.length));
+  const biggest = Math.max(...sim.civs.filter(o => o.alive).map(o => sim.people.filter(p => p.civ === o.id).length));
+  const enemies = enemiesOf(sim, c.id);
+  const weakerAtWar = enemies.some(e => strength(sim, c.id) < 0.8 * strength(sim, e));
+  const sts = sim.settlements.filter(s => s.civ === c.id && s.members.length);
+  const wants: Record<string, boolean> = {
+    encourage_peace: weakerAtWar,
+    feast: r.fed < 0.8 || r.causes.some(([k, n]) => k === 'starvation' && n >= 2),
+    bless_harvest: r.fed < 0.85 && sim.buildings.some(b => b.civ === c.id && b.type === 'farm' && b.complete && b.stage === 1),
+    fertility: r.pop < r.popBefore || r.pop < 0.6 * biggest,
+    grant_tech: leader - c.techs.length >= 2 || temper === 'scholarly',
+  };
+  const order: Record<GodTemper, string[]> = {
+    sensible: ['encourage_peace', 'feast', 'fertility', 'grant_tech', 'bless_harvest'],
+    nurturing: ['feast', 'fertility', 'encourage_peace', 'bless_harvest', 'grant_tech'],
+    warlike: ['fertility', 'feast', 'grant_tech', 'bless_harvest', 'encourage_peace'],
+    scholarly: ['grant_tech', 'encourage_peace', 'feast', 'fertility', 'bless_harvest'],
+    trickster: ['fertility', 'grant_tech', 'feast', 'encourage_peace', 'bless_harvest'],
+  };
+  for (const key of order[temper]) {
+    const def = RIVAL_POWERS[key];
+    if (!wants[key] || (c.godMana ?? 0) < def.mana || (ready[key] ?? 0) > sim.year) continue;
+    let text = '';
+    if (key === 'grant_tech') {
+      const t = c.research ?? sim.chooseResearch(c);
+      if (!t) continue;
+      c.knowledge += TECH_BY[t].cost; sim.learnTech(c, t); text = `Their god grants ${c.name} ${TECH_BY[t].name}.`;
+    } else if (key === 'fertility') {
+      if ((c.buffs.fertility ?? 0) > sim.tick) continue;
+      c.buffs.fertility = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; text = `Their god blesses ${c.name} with children.`;
+    } else if (key === 'feast') {
+      const st = [...sts].sort((a, b) => a.store.food / Math.max(1, a.members.length) - b.store.food / Math.max(1, b.members.length))[0];
+      if (!st) continue;
+      st.store.food += 300; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + 300; text = `Their god sends ${c.name} of ${st.name} a great feast.`;
+    } else if (key === 'bless_harvest') {
+      let k = 0;
+      for (const b of sim.buildings) if (b.civ === c.id && b.type === 'farm' && b.complete && b.stage === 1) { b.growth = sim.cfg.farm.growDays; b.stage = 2; sim.dirty.add(b.tile); k++; }
+      if (!k) continue;
+      text = `Their god ripens ${k} of ${c.name}${c.name.endsWith('s') ? "'" : "'s"} fields overnight.`;
+    } else if (key === 'encourage_peace') {
+      for (const e of enemies) { const rel = getRel(sim, c.id, e); rel.opinion = Math.min(100, rel.opinion + 40); rel.weariness = 1e6; }
+      text = `Their god fills ${c.name} with a longing for peace.`;
+    }
+    c.godMana = (c.godMana ?? 0) - def.mana; ready[key] = sim.year + def.years;
+    sim.logEvent(c.id, 'deed', `${text} (${def.mana} mana)`, true);
+  }
+  void pop;
 }
 
 

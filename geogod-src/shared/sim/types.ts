@@ -90,6 +90,8 @@ export interface Settlement {
   protectedUntil?: number; // recently conquered: can't change hands again yet
   /** Tick when the last resident left; its land was given up. Cleared if people move back. */
   abandoned?: number;
+  /** Food logistics (updated monthly): store at the last check, smoothed monthly change, and the birth outlook (0.25-1). */
+  lastFood?: number; foodTrend?: number; outlook?: number; warnedUntil?: number;
 }
 
 export interface Civ {
@@ -108,6 +110,11 @@ export interface Civ {
   lastAttacked?: number;
   /** Landmasses this civilization's people have set foot on. */
   discovered?: number[];
+  /** Rival gods only: their own mana, and the year each of their powers is ready again. */
+  godMana?: number;
+  godReady?: Record<string, number>;
+  /** Rival gods only: the gift they are building up. */
+  godFocus?: string;
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }
@@ -118,11 +125,13 @@ export interface YearStat {
   year: number; civ: number; pop: number; births: number; deaths: number; adults: number; children: number;
   food: number; wood: number; housing: number; homeless: number; avgHappiness: number; avgHealth: number;
   avgFed: number; farms: number; lifeExp: number; traits: TraitStat[]; causes: Record<string, number>;
+  /** Share of person-days spent hungry this year. */
+  hungry?: number;
 }
 
 /** Food/wood conservation ledger — tested so nothing is created from nothing. */
 export interface Ledger {
-  foodHarvested: number; foodDivine?: number; foodEaten: number; foodSpoiled: number; foodLost: number; foodBirth: number;
+  foodHarvested: number; foodDivine?: number; /** Food the founders brought with them. */ foodProvisions?: number; foodEaten: number; foodSpoiled: number; foodLost: number; foodBirth: number;
   woodChopped: number; woodUsed: number; woodLost: number;
 }
 

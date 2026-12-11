@@ -87,7 +87,7 @@ function sendFrame() {
     civs: civSummary(sim), eventsCount: sim.events.length,
     gen: sim.gen ? { round: sim.gen.round, years: sim.gen.years, planning: sim.gen.planning, into: sim.year - sim.gen.startYear, nudges: sim.gen.nudges, epochs: !!sim.gen.epochs, startYear: sim.gen.startYear } : null,
     god: { mana: sim.god.mana, max: sim.gen ? GEN_CFG.manaMax : MANA_MAX, unlimited: sim.god.unlimited, regen: sim.god.regen, piety: sim.god.piety,
-      powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
+      powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0, cost: a.cost ?? p.mana }]; })) },
     animals,
   }, trails ? [people.buffer, animals.buffer, trails.buffer] : [people.buffer, animals.buffer]);
 }

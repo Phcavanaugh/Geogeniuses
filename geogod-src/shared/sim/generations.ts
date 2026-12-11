@@ -63,7 +63,11 @@ export interface GenState {
   decrees?: Record<number, Decree>;
   decreeStats?: Record<number, { affected: number; blocked: number }>;
   /** What was planned at the checkpoint that started the current stretch (for the game report). */
-  pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number };
+  pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number; manaOpen?: number; godMana?: Record<number, number> };
+  /** Powers used at the current checkpoint (each extra use of the same power costs double). */
+  powerUses?: Record<string, number>;
+  /** Mana when the current checkpoint opened (before the player spent any). */
+  manaOpen?: number;
   /** One entry per finished stretch: what the gods did and what happened (for the game report). */
   history?: Stretch[];
 }
@@ -73,6 +77,14 @@ export interface StretchCiv {
   causes: [string, number][]; fed: number; health: number; happiness: number;
   gifts: { key: string; mean: number; change: number; sd: number }[];
   favoured: string[]; techsGained: string[]; era: string; settlements: number; decree?: DecreeResult;
+  /** Lowest and highest year-end population during the stretch, and when. */
+  low?: { pop: number; year: number }; high?: { pop: number; year: number };
+  /** The hungriest year: average fed and the year. */
+  worstFed?: { fed: number; year: number };
+  /** Share of person-days spent hungry over the stretch, and in its worst year. */
+  hungry?: number; hungryWorst?: { share: number; year: number };
+  /** Rival gods: mana left after this checkpoint's spending. */
+  godMana?: number;
 }
 export interface Stretch {
   round: number; fromYear: number; toYear: number; years: number;
@@ -80,9 +92,11 @@ export interface Stretch {
   civs: StretchCiv[];
   events: string[];
   manaBefore: number; manaGained: number; manaAfter: number;
+  /** Mana the player had when the checkpoint opened (before spending). */
+  manaOpen?: number;
 }
 const REPORT_KINDS = new Set(['war', 'peace', 'alliance', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood', 'drought', 'wildfire', 'tech', 'era',
-  'migration', 'founding', 'abandoned', 'destroyed', 'raremutation', 'deed', 'milestone', 'agriculture', 'battle', 'breach', 'trade', 'contact']);
+  'migration', 'founding', 'shortage', 'abandoned', 'destroyed', 'raremutation', 'deed', 'milestone', 'agriculture', 'battle', 'breach', 'trade', 'contact']);
 
 const playerCivs = (sim: Sim) => sim.civs.filter(c => c.alive && godOf(c) === 'player');
 
@@ -99,9 +113,11 @@ function beginPlanning(sim: Sim) {
   g.planning = true;
   const pts = g.epochs ? (g.round === 1 ? GEN_CFG.epochFirst : GEN_CFG.epochPoints[g.years] ?? 2) : GEN_CFG.nudges;
   g.pointsMax = pts;
+  g.manaOpen = Math.round(sim.god.mana);
+  g.powerUses = {};
   g.nudges = Object.fromEntries(playerCivs(sim).map(c => [c.id, pts]));
-  // rival gods make their changes now, exactly when the player does
-  rivalGods(sim, pts);
+  // rival gods make their changes now, exactly when the player does (and are paid for the years just played)
+  rivalGods(sim, pts, g.round === 1 ? 0 : g.years);
 }
 
 /** Checkpoint mode: choose how many years until the next checkpoint. */
@@ -171,7 +187,8 @@ export function startGeneration(sim: Sim) {
     if (d) actions.push(`decree: no children below ${d.threshold} ${decreeName(d.target)}`);
     if (actions.length) plan.push({ civ: c.id, actions });
   }
-  g.pending = { fromYear: sim.year, plan, techs: Object.fromEntries(sim.civs.map(c => [c.id, [...c.techs]])), manaBefore: Math.round(sim.god.mana) };
+  g.pending = { fromYear: sim.year, plan, techs: Object.fromEntries(sim.civs.map(c => [c.id, [...c.techs]])), manaBefore: Math.round(sim.god.mana), manaOpen: g.manaOpen,
+    godMana: Object.fromEntries(sim.civs.filter(c => godOf(c) === 'rival').map(c => [c.id, Math.round(c.godMana ?? 0)])) };
   g.decreeStats = {};
   for (const [k, d] of Object.entries(g.decrees ?? {})) {
     const civ = +k, c = sim.civs[civ];
@@ -234,7 +251,17 @@ function recordStretch(sim: Sim, manaBefore: number, gained: number) {
     const stats = bucketStats(sim.people.filter(p => p.civ === c.id));
     const sel = sim.selection[c.id];
     const had = new Set(pend?.techs[c.id] ?? []);
+    const ys = sim.years.filter(y => y.civ === c.id && y.year >= g.startYear);
+    let low: { pop: number; year: number } | undefined, high: { pop: number; year: number } | undefined, worstFed: { fed: number; year: number } | undefined;
+    let hd = 0, hn = 0, hungryWorst: { share: number; year: number } | undefined;
+    for (const y of ys) {
+      if (y.hungry != null) { hd += y.hungry * y.pop; hn += y.pop; if (!hungryWorst || y.hungry > hungryWorst.share) hungryWorst = { share: y.hungry, year: y.year + 1 }; }
+      if (!low || y.pop < low.pop) low = { pop: y.pop, year: y.year + 1 };
+      if (!high || y.pop > high.pop) high = { pop: y.pop, year: y.year + 1 };
+      if (y.pop > 0 && (!worstFed || y.avgFed < worstFed.fed)) worstFed = { fed: r2(y.avgFed), year: y.year + 1 };
+    }
     civs.push({
+      low, high, worstFed, godMana: pend?.godMana?.[c.id], hungry: hn ? r2(hd / hn) : undefined, hungryWorst,
       civ: c.id, name: c.name, god: godOf(c), popStart: l.popStart, pop: l.pop, births: l.births, deaths: l.deaths, causes: l.causes,
       fed: r2(l.fed), health: r2(l.health), happiness: r2(l.happiness),
       gifts: BUCKETS.map((b, i) => ({ key: b.key, mean: stats[i].mean, change: l.change[i] ?? 0, sd: stats[i].sd })),
@@ -243,12 +270,21 @@ function recordStretch(sim: Sim, manaBefore: number, gained: number) {
       era: ERAS[sim.era(c)] ?? '', settlements: sim.settlements.filter(s => s.civ === c.id && s.members.length).length, decree: l.decree,
     });
   }
-  const events = sim.events.filter(e => e.t >= g.startTick && e.important && REPORT_KINDS.has(e.kind))
-    .map(e => `y${Math.floor(e.t / tpy)}: ${e.text}`);
-  const ev = events.length > 30 ? [...events.slice(0, 15), `… ${events.length - 30} more …`, ...events.slice(-15)] : events;
+  // the same thing in the same year (a dry year felt by every people, a village's famine noted again) is shown once with a count
+  const events: string[] = [], at = new Map<string, number>(), times: number[] = [];
+  for (const e of sim.events) {
+    if (e.t < g.startTick || !e.important || !REPORT_KINDS.has(e.kind)) continue;
+    const line = `y${Math.floor(e.t / tpy)}: ${e.text}`;
+    const k = at.get(line);
+    if (k != null) { times[k]++; continue; }
+    at.set(line, events.length); events.push(line); times.push(1);
+  }
+  const all = events.map((l, i) => (times[i] > 1 ? `${l} (x${times[i]})` : l));
+  const MAX = 150;
+  const ev = all.length > MAX ? [...all.slice(0, MAX / 2), `… ${all.length - MAX} more …`, ...all.slice(-MAX / 2)] : all;
   g.history ??= [];
   g.history.push({ round: g.round, fromYear: pend?.fromYear ?? g.startYear, toYear: sim.year, years: g.years, plan: pend?.plan ?? [], civs, events: ev,
-    manaBefore, manaGained: gained, manaAfter: Math.round(sim.god.mana) });
+    manaBefore, manaGained: gained, manaAfter: Math.round(sim.god.mana), manaOpen: pend?.manaOpen });
   if (g.history.length > 300) g.history.splice(0, g.history.length - 300);
   g.pending = undefined;
 }
