@@ -76,6 +76,8 @@ export interface Building {
 }
 
 export interface Settlement {
+  /** Day until which nobody looks for room for a new field (none was found). */
+  noFarmSiteUntil?: number;
   id: number; civ: number; name: string; center: number; founded: number;
   store: { food: number; wood: number; stone: number };
   buildings: number[];

@@ -40,6 +40,10 @@ export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 const DEV_FERTILITY = [1, 1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.38];
 /** Road levels: traffic (footsteps over the last ~10 days, decaying) needed to wear a road in, and to keep it. */
 const ROAD_BUILD = 45, ROAD_KEEP = 6;
+/** Days between updates of each map tile's plants, snow and soil (tiles take turns, so the work is spread out). */
+const ENV_STRIDE = 3;
+/** Days a village waits before looking again for room for a new field after finding none. */
+const FARM_SITE_RETRY_DAYS = 5;
 /** Railways (once discovered): traffic to lay track on a road, and below which it is torn up again. */
 const RAIL_BUILD = 140, RAIL_KEEP = 50;
 /** How much less happy a sterilized adult becomes (they resent the decree). */
@@ -126,6 +130,8 @@ export class Sim {
   animals: Animal[] = [];
   /** When true (watch mode), each person records the points they walked through this tick, for smooth honest animation. */
   recordTrails = false;
+  /** Goal tiles that A* recently failed to reach, with the tick until which they are treated as unreachable (saved with the game so a reload continues identically). */
+  pathFail = new Map<number, number>();
   nextAnimalId = 1;
   animalCaps: Record<number, number> = {};
   /** Health damage by source this year (balancing diagnostics). */
@@ -407,29 +413,32 @@ export class Sim {
   environmentDaily() {
     const w = this.world, n = w.w * w.h, so = this.seasonOff() + this.tempAnom, rain = this.rain, fm = this.mods.forageMul;
     const fc = this.cfg.food;
-    for (let i = 0; i < n; i++) {
+    // each tile is updated every ENV_STRIDE days with ENV_STRIDE days' worth of change (a third of the work, the same result)
+    const K = ENV_STRIDE, winterKeep = Math.pow(1 - fc.winterTileDecayPerDay, K);
+    for (let i = this.day % K; i < n; i += K) {
       const def = TERRAIN[w.terrain[i]];
       const temp = w.temperature[i] + so;
       if (def.forageMax > 0 && w.building[i] < 0) {
-        if (temp < -6 && !def.water) w.food[i] *= 1 - fc.winterTileDecayPerDay;
+        if (temp < -6 && !def.water) w.food[i] *= winterKeep;
         else {
           // winter still offers a little (roots, game, fish under ice); warmth and rain drive real growth
           const warmth = def.water ? Math.max(0.35, Math.min(1, (temp + 2) / 12)) : Math.max(0.12, Math.min(1, (temp - 3) / 10));
           const g = def.forageRegrow * (def.water ? 1 : rain) * warmth * (temp > 38 ? 0.5 : 1);
-          w.food[i] += g * (def.forageMax * (def.water ? this.mods.fishMul : fm) - w.food[i]);
+          const q = 1 - Math.min(1, g); // K days of regrowth: 1 - q^K (K = 3)
+          w.food[i] += (1 - q * q * q) * (def.forageMax * (def.water ? this.mods.fishMul : fm) - w.food[i]);
         }
       }
       if (def.woodMax > 0 && w.wood[i] < def.woodMax && w.building[i] < 0 && temp > 3) {
         const before = w.wood[i] > def.woodMax * 0.5;
-        w.wood[i] = Math.min(def.woodMax, w.wood[i] + this.cfg.wood.regrowPerDay * def.woodMax * 20 * (0.05 + w.wood[i] / def.woodMax));
+        w.wood[i] = Math.min(def.woodMax, w.wood[i] + K * this.cfg.wood.regrowPerDay * def.woodMax * 20 * (0.05 + w.wood[i] / def.woodMax));
         if (before !== w.wood[i] > def.woodMax * 0.5) this.dirty.add(i);
       }
       if (!def.water) {
         const snowy = w.snow[i] > 50;
-        if (temp < -1) w.snow[i] = Math.min(100, w.snow[i] + 8); else if (w.snow[i] > 0) w.snow[i] = Math.max(0, w.snow[i] - 10);
+        if (temp < -1) w.snow[i] = Math.min(100, w.snow[i] + 8 * K); else if (w.snow[i] > 0) w.snow[i] = Math.max(0, w.snow[i] - 10 * K);
         if (snowy !== w.snow[i] > 50) this.dirty.add(i);
         const base = def.fertility;
-        if (w.fertility[i] < base && w.building[i] < 0) w.fertility[i] += this.cfg.farm.fertilityRecoverPerDay;
+        if (w.fertility[i] < base && w.building[i] < 0) w.fertility[i] += K * this.cfg.farm.fertilityRecoverPerDay;
       }
     }
     // farm growth
@@ -1821,7 +1830,7 @@ export class Sim {
     let best = -1, bv = kind === 'food' ? 0.3 : 1;
     for (let y = cy; y < Math.min(w.h, cy + CH); y++) for (let x = cx; x < Math.min(w.w, cx + CH); x++) {
       const j = y * w.w + x;
-      if (w.building[j] >= 0) continue;
+      if (w.building[j] >= 0 || w.wall[j] === 1) continue; // nothing to gather under a wall
       const v = (kind === 'food' ? w.food[j] : w.wood[j]) * (this.claim[j] > this.tick ? 0.15 : 1);
       if (v > bv && this.standFor(j) >= 0) { bv = v; best = j; }
     }
@@ -1876,9 +1885,12 @@ export class Sim {
     // make a new plot if under target
     const perPlot = this.cfg.farm.yield * this.sEff(st.id).farmYield * 0.75;
     const target = foodDays > 150 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
-    if (plots.length < target && sowSeason(st.center) && this.knows(this.civs[st.civ], 'agriculture') && st.members.length >= this.cfg.settlement.farmMinPopulation) {
+    if (plots.length < target && sowSeason(st.center) && this.knows(this.civs[st.civ], 'agriculture') && st.members.length >= this.cfg.settlement.farmMinPopulation
+      && !((st.noFarmSiteUntil ?? 0) > this.day)) {
       if (check) return {} as Building;
       const site = this.findSite(st, 'farm');
+      // no room for another field: stop looking for a few days so farmers gather food instead of trying again and again
+      if (site < 0) st.noFarmSiteUntil = this.day + FARM_SITE_RETRY_DAYS;
       if (site >= 0) {
         const b = this.placeBuilding('farm', site, st.civ, st.id);
         if (!this.milestones['farm' + st.civ]) { this.milestones['farm' + st.civ] = true; this.logEvent(st.civ, 'agriculture', `${p.name} plants the first farm of ${this.civs[st.civ].name}.`, true, p.id); }
@@ -1908,7 +1920,13 @@ export class Sim {
         p.voyage = undefined;
         if (here === p.stand || lineClear(w, here, p.stand)) p.path = [];
         else {
-          const found = findPath(w, here, p.stand);
+          // a different landmass can't be walked to: skip the (expensive, doomed) search and plan a boat trip
+          const otherLand = w.landmass[here] >= 0 && w.landmass[p.stand] >= 0 && w.landmass[here] !== w.landmass[p.stand];
+          // a goal on a wall (or behind a gate closed to them), or one that recently proved unreachable, isn't searched for again
+          const blocked = !otherLand && (!passable(w, p.stand) || (this.pathFail.get(p.stand) ?? -1) > this.tick);
+          if (blocked) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; }
+          const found = otherLand ? null : findPath(w, here, p.stand);
+          if (!found && !otherLand) { if (this.pathFail.size > 4000) this.pathFail.clear(); this.pathFail.set(p.stand, this.tick + this.cfg.ticksPerDay); }
           if (found) p.path = found;
           else {
             // across the water? take a boat if this people can build one that reaches
