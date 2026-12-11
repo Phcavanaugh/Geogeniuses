@@ -118,7 +118,16 @@ export class Sim {
   selection: Record<number, Selection> = {};
   scenario(): any { return SCENARIOS.find(x => x.key === this.options.scenario) ?? SCENARIOS[0]; }
   /** Combined scenario × difficulty multipliers. */
+  // the multipliers are read constantly (every tile, every person); worked out again only when scenario or difficulty change
+  private modsMemo: { sc: string | undefined; df: string | undefined; v: ReturnType<Sim['computeMods']> } | null = null;
   get mods() {
+    const m = this.modsMemo, sc = this.options.scenario, df = this.options.difficulty;
+    if (m && m.sc === sc && m.df === df) return m.v;
+    const v = this.computeMods();
+    this.modsMemo = { sc, df, v };
+    return v;
+  }
+  private computeMods() {
     const sc = this.scenario().sim ?? {}, df = DIFFICULTY[this.options.difficulty ?? 'normal'] ?? DIFFICULTY.normal;
     return {
       forageMul: (sc.forageMul ?? 1) * (df.forageMul ?? 1), farmYieldMul: (sc.farmYieldMul ?? 1) * (df.farmYieldMul ?? 1),
@@ -127,7 +136,12 @@ export class Sim {
       seasonAmp: sc.seasonAmp ?? 1, predatorMul: sc.predatorMul ?? 1,
     };
   }
-  seasonOff() { return seasonalOffset(this.dayOfYear) * this.mods.seasonAmp; }
+  private seasonMemo = { day: -1, v: 0 };
+  seasonOff() {
+    const d = this.dayOfYear, m = this.seasonMemo;
+    if (m.day !== d) { m.day = d; m.v = seasonalOffset(d); }
+    return m.v * this.mods.seasonAmp;
+  }
   stoneCache: Record<number, { day: number; tiles: number[] }> = {};
   effCache = new Map<number, Record<string, number>>();
   relations: Record<string, Relation> = {};
@@ -475,30 +489,34 @@ export class Sim {
     const fc = this.cfg.food;
     // each tile is updated every ENV_STRIDE days with ENV_STRIDE days' worth of change (a third of the work, the same result)
     const K = ENV_STRIDE, winterKeep = Math.pow(1 - fc.winterTileDecayPerDay, K);
+    // (locals for the arrays and constants: the same arithmetic in the same order, without repeated lookups)
+    const terrain = w.terrain, temperature = w.temperature, building = w.building, food = w.food, wood = w.wood, snow = w.snow, fertility = w.fertility;
+    const fishMul = this.mods.fishMul, woodK = K * this.cfg.wood.regrowPerDay, fertK = K * this.cfg.farm.fertilityRecoverPerDay, dirty = this.dirty;
     for (let i = this.day % K; i < n; i += K) {
-      const def = TERRAIN[w.terrain[i]];
-      const temp = w.temperature[i] + so;
-      if (def.forageMax > 0 && w.building[i] < 0) {
-        if (temp < -6 && !def.water) w.food[i] *= winterKeep;
+      const def = TERRAIN[terrain[i]];
+      const temp = temperature[i] + so;
+      const free = building[i] < 0;
+      if (def.forageMax > 0 && free) {
+        if (temp < -6 && !def.water) food[i] *= winterKeep;
         else {
           // winter still offers a little (roots, game, fish under ice); warmth and rain drive real growth
           const warmth = def.water ? Math.max(0.35, Math.min(1, (temp + 2) / 12)) : Math.max(0.12, Math.min(1, (temp - 3) / 10));
           const g = def.forageRegrow * (def.water ? 1 : rain) * warmth * (temp > 38 ? 0.5 : 1);
           const q = 1 - Math.min(1, g); // K days of regrowth: 1 - q^K (K = 3)
-          w.food[i] += (1 - q * q * q) * (def.forageMax * (def.water ? this.mods.fishMul : fm) - w.food[i]);
+          food[i] += (1 - q * q * q) * (def.forageMax * (def.water ? fishMul : fm) - food[i]);
         }
       }
-      if (def.woodMax > 0 && w.wood[i] < def.woodMax && w.building[i] < 0 && temp > 3) {
-        const before = w.wood[i] > def.woodMax * 0.5;
-        w.wood[i] = Math.min(def.woodMax, w.wood[i] + K * this.cfg.wood.regrowPerDay * def.woodMax * 20 * (0.05 + w.wood[i] / def.woodMax));
-        if (before !== w.wood[i] > def.woodMax * 0.5) this.dirty.add(i);
+      const woodMax = def.woodMax;
+      if (woodMax > 0 && wood[i] < woodMax && free && temp > 3) {
+        const before = wood[i] > woodMax * 0.5;
+        wood[i] = Math.min(woodMax, wood[i] + woodK * woodMax * 20 * (0.05 + wood[i] / woodMax));
+        if (before !== wood[i] > woodMax * 0.5) dirty.add(i);
       }
       if (!def.water) {
-        const snowy = w.snow[i] > 50;
-        if (temp < -1) w.snow[i] = Math.min(100, w.snow[i] + 8 * K); else if (w.snow[i] > 0) w.snow[i] = Math.max(0, w.snow[i] - 10 * K);
-        if (snowy !== w.snow[i] > 50) this.dirty.add(i);
-        const base = def.fertility;
-        if (w.fertility[i] < base && w.building[i] < 0) w.fertility[i] += K * this.cfg.farm.fertilityRecoverPerDay;
+        const sn = snow[i], snowy = sn > 50;
+        if (temp < -1) snow[i] = Math.min(100, sn + 8 * K); else if (sn > 0) snow[i] = Math.max(0, sn - 10 * K);
+        if (snowy !== snow[i] > 50) dirty.add(i);
+        if (fertility[i] < def.fertility && free) fertility[i] += fertK;
       }
     }
     // farm growth
@@ -1255,7 +1273,7 @@ export class Sim {
       if (hp > 0) {
         st.wall.gates[g] = hp - (2 + 6 * combatPower(this, p));
         if (st.wall.gates[g] <= 0) {
-          st.wall.gates[g] = 0; this.world.wall[g] = 3;
+          st.wall.gates[g] = 0; this.world.wall[g] = 3; this.pathCache.clear();
           this.logEvent(p.civ, 'breach', `Raiders of ${this.civs[p.civ].name} break down the gate of ${st.name}!`, true, p.id);
         } else { p.actTicks = Math.max(p.actTicks, 3); return; } // keep battering
       }
@@ -1416,7 +1434,7 @@ export class Sim {
 
   /** After terrain edits: rebuild landmasses, water access, shorelines. */
   refreshTerrain() {
-    this.coastCache.clear(); this.seaReach.clear();
+    this.coastCache.clear(); this.seaReach.clear(); this.voyageCache.clear(); this.pathCache.clear();
     const wells = this.buildings.filter(b => b.type === 'well' && b.complete && !(b as any).destroyed).map(b => b.tile);
     computeLandmass(this.world); computeDrinkField(this.world, wells);
     this.initIndexes(); this.rebuildChunks();
@@ -1768,12 +1786,13 @@ export class Sim {
       if (best >= 0 && bd < 2 && gates[best] === undefined) gates[best] = Sim.GATE_HP[level];
     }
     for (const i of tiles) { w.wall[i] = gates[i] !== undefined ? 2 : 1; w.wallCiv[i] = st.civ; }
+    this.pathCache.clear();
     st.wall = { level, tiles, gates };
   }
   clearWall(st: Settlement) {
     if (!st.wall) return;
     for (const i of st.wall.tiles) if (this.world.wallCiv[i] === st.civ || this.world.wallCiv[i] < 0) { this.world.wall[i] = 0; this.world.wallCiv[i] = -1; }
-    st.wall = undefined;
+    st.wall = undefined; this.pathCache.clear();
   }
   /** Is this settlement's wall closed all the way round (no broken gate)? */
   wallIntact(st: Settlement): boolean { return !!st.wall && Object.values(st.wall.gates).every(hp => hp > 0); }
@@ -1786,9 +1805,9 @@ export class Sim {
       const i = +k, hp = wl.gates[i];
       if (hp >= max) continue;
       wl.gates[i] = Math.min(max, hp + max * 0.06);
-      if (hp <= 0 && wl.gates[i] >= max * 0.5) { this.world.wall[i] = 2; this.logEvent(st.civ, 'gate_mended', `The broken gate of ${st.name} is rebuilt.`, false); }
+      if (hp <= 0 && wl.gates[i] >= max * 0.5) { this.world.wall[i] = 2; this.pathCache.clear(); this.logEvent(st.civ, 'gate_mended', `The broken gate of ${st.name} is rebuilt.`, false); }
     }
-    for (const i of wl.tiles) this.world.wallCiv[i] = st.civ;
+    for (const i of wl.tiles) if (this.world.wallCiv[i] !== st.civ) { this.world.wallCiv[i] = st.civ; this.pathCache.clear(); }
   }
   /** The nearest gate of a walled enemy settlement still standing, and a tile just outside it to attack from. */
   siegePoint(p: Person, st: Settlement): [number, number] | null {
@@ -2002,7 +2021,7 @@ export class Sim {
           // a goal on a wall (or behind a gate closed to them), or one that recently proved unreachable, isn't searched for again
           const blocked = !otherLand && (!passable(w, p.stand) || (this.pathFail.get(p.stand) ?? -1) > this.tick);
           if (blocked) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; }
-          const found = otherLand ? null : findPath(w, here, p.stand);
+          const found = otherLand ? null : this.cachedPath(p.civ, here, p.stand);
           if (!found && !otherLand) { if (this.pathFail.size > 4000) this.pathFail.clear(); this.pathFail.set(p.stand, this.tick + this.cfg.ticksPerDay); }
           if (found) p.path = found;
           else {
@@ -2010,7 +2029,7 @@ export class Sim {
             const v = this.planVoyage(p.civ, here, p.stand);
             if (!v) { p.path = []; p.stuck = 99; p.actTicks = 0; p.act = Act.Idle; return false; } // unreachable
             p.voyage = { launch: v.launch, land: v.land, phase: 0, to: p.stand };
-            p.path = here === v.launch ? [] : (findPath(w, here, v.launch) ?? []);
+            p.path = here === v.launch ? [] : (this.cachedPath(p.civ, here, v.launch) ?? []);
             p.actTicks = Math.max(p.actTicks, 40);
           }
         }
@@ -2037,6 +2056,23 @@ export class Sim {
       }
     }
     return false;
+  }
+
+  /** Paths already found, by start, goal and traveller's people. A path depends only on the terrain, the walls and gates,
+   * and (for gates) who is at war: every change to those clears this cache, and while terrain edits are still waiting
+   * to be applied it isn't used. Callers get their own copy, since they consume it. */
+  pathCache = new Map<number, number[] | null>();
+  cachedPath(civ: number, from: number, to: number): number[] | null {
+    const w = this.world;
+    if (this.terrainDirty.size) return findPath(w, from, to);
+    const key = (from * w.w * w.h + to) * 64 + civ;
+    let r = this.pathCache.get(key);
+    if (r === undefined) {
+      r = findPath(w, from, to);
+      if (this.pathCache.size > 60000) this.pathCache.clear();
+      this.pathCache.set(key, r);
+    }
+    return r ? r.slice() : null;
   }
 
   // ---------- seafaring ----------
@@ -2086,15 +2122,35 @@ export class Sim {
     return v;
   }
   /** The best launch and landing points for crossing from one landmass to another, within boat range. */
+  /** The k tiles of a list nearest to a tile, nearest first (ties by tile index): the same as sorting the whole list
+   * by that order and taking the first k, without copying or sorting the list. */
+  nearestTiles(list: number[], to: number, k: number): number[] {
+    const W = this.world.w, tx = to % W, ty = Math.floor(to / W);
+    const outT: number[] = [], outD: number[] = [];
+    for (let j = 0; j < list.length; j++) {
+      const t = list[j], dx = (t % W) - tx, dy = Math.floor(t / W) - ty, d = Math.sqrt(dx * dx + dy * dy);
+      let i = outT.length;
+      if (i === k) { const ld = outD[k - 1]; if (d > ld || (d === ld && t > outT[k - 1])) continue; i--; }
+      else { outT.push(t); outD.push(d); }
+      while (i > 0 && (outD[i - 1] > d || (outD[i - 1] === d && outT[i - 1] > t))) { outT[i] = outT[i - 1]; outD[i] = outD[i - 1]; i--; }
+      outT[i] = t; outD[i] = d;
+    }
+    return outT;
+  }
+  voyageCache = new Map<string, { launch: number; land: number } | null>();
   planVoyage(civ: number, from: number, to: number): { launch: number; land: number } | null {
     const w = this.world, la = w.landmass[from], lb = w.landmass[to];
     if (la < 0 || lb < 0 || la === lb) return null;
-    const range = Sim.BOAT_RANGE[this.boatLevel(civ)]; if (!range) return null;
-    const A = [...this.coastOf(la)].sort((x, y) => this.dist(x, to) - this.dist(y, to) || x - y).slice(0, 24);
+    const lvl = this.boatLevel(civ), range = Sim.BOAT_RANGE[lvl]; if (!range) return null;
+    // the answer depends only on boat range, the two tiles and the coastlines (cleared with them in refreshTerrain)
+    const key = lvl + ':' + from + ':' + to;
+    const hit = this.voyageCache.get(key);
+    if (hit !== undefined) return hit ? { launch: hit.launch, land: hit.land } : null;
+    const A = this.nearestTiles(this.coastOf(la), to, 24);
     const Bc = this.coastOf(lb);
     let best: { launch: number; land: number } | null = null, bs = Infinity;
     for (const a of A) {
-      const B = [...Bc].sort((x, y) => this.dist(x, a) - this.dist(y, a) || x - y).slice(0, 8);
+      const B = this.nearestTiles(Bc, a, 8);
       for (const b of B) {
         const sea = this.dist(a, b); if (sea > range) continue;
         const sc = this.dist(from, a) + sea * 1.5 + this.dist(b, to); if (sc >= bs) continue;
@@ -2102,6 +2158,8 @@ export class Sim {
         bs = sc; best = { launch: a, land: b };
       }
     }
+    if (this.voyageCache.size > 20000) this.voyageCache.clear();
+    this.voyageCache.set(key, best ? { launch: best.launch, land: best.land } : null);
     return best;
   }
   /** Walk to the launch point, sail straight across, then walk on. Returns true on reaching the goal. */
@@ -2121,7 +2179,7 @@ export class Sim {
       if (v.phase === 0) { v.phase = 1; p.path = []; continue; }
       if (v.phase === 1) {
         v.phase = 2; this.discover(p, w.landmass[v.land]);
-        p.path = v.land === v.to ? [] : (findPath(w, v.land, v.to) ?? []);
+        p.path = v.land === v.to ? [] : (this.cachedPath(p.civ, v.land, v.to) ?? []);
         continue;
       }
       p.voyage = undefined; p.pathFor = p.stand; return true;
@@ -2481,7 +2539,7 @@ export class Sim {
       }
       if (!this.people.some(p => p.civ === c.id)) {
         c.alive = false; c.extinctAt = this.tick;
-        for (const r of Object.values(this.relations)) if ((r.a === c.id || r.b === c.id) && r.state === 'war') r.state = 'none';
+        for (const r of Object.values(this.relations)) if ((r.a === c.id || r.b === c.id) && r.state === 'war') { r.state = 'none'; this.pathCache.clear(); }
         this.logEvent(c.id, 'extinction', `${c.name} has died out after ${Math.floor((this.tick - c.founded) / (this.cfg.ticksPerDay * this.cfg.daysPerYear))} years.`, true);
       }
     }

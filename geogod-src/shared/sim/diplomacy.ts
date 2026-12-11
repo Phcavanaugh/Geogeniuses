@@ -174,14 +174,14 @@ export function diplomacyMonthly(sim: Sim) {
 }
 
 export function declareWar(sim: Sim, rel: Relation, X: Civ, Y: Civ) {
-  rel.state = 'war'; rel.since = sim.tick; rel.weariness = 0; rel.deaths = [0, 0];
+  rel.state = 'war'; rel.since = sim.tick; rel.weariness = 0; rel.deaths = [0, 0]; sim.pathCache.clear(); // gates now open to different people
   const text = `${X.name} declare war on ${Y.name}!`;
   sim.logEvent(X.id, 'war', text, true);
   for (const s of sim.settlements) if ((s.civ === X.id || s.civ === Y.id) && s.members.length) sim.assignJobs(s, s.members.map(id => sim.byId.get(id)!).filter(Boolean));
 }
 
 export function makePeace(sim: Sim, rel: Relation, loser: Civ | null) {
-  rel.state = 'peace'; rel.since = sim.tick; rel.weariness = 0;
+  rel.state = 'peace'; rel.since = sim.tick; rel.weariness = 0; sim.pathCache.clear();
   rel.truceUntil = sim.tick + sim.cfg.diplomacy.truceYears * sim.cfg.daysPerYear * sim.cfg.ticksPerDay;
   rel.opinion = Math.max(rel.opinion, -10);
   const A = sim.civs[rel.a], B = sim.civs[rel.b];
