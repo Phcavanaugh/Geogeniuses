@@ -441,8 +441,8 @@ export class Sim {
     for (const st of this.settlements) st.members.length = 0;
     for (const p of this.people) this.settlements[p.settlement]?.members.push(p.id);
     for (const p of this.people) this.personDaily(p);
-    // how many person-days were spent hungry (averages of the survivors hide famines)
-    for (const p of this.people) { const yc = this.civYr(p.civ); yc.days = (yc.days ?? 0) + 1; if (p.fed < 0.35) yc.hungry = (yc.hungry ?? 0) + 1; }
+    // how many person-days were spent with the body's food store nearly empty (averages of the survivors hide famines)
+    for (const p of this.people) { const yc = this.civYr(p.civ); yc.days = (yc.days ?? 0) + 1; if (p.reserve < 0.1 * this.maxReserve(p)) yc.hungry = (yc.hungry ?? 0) + 1; }
     if (this.people.some(p => p.health <= 0)) this.people = this.people.filter(p => p.health > 0);
     for (const st of this.settlements) this.settlementDaily(st);
     if (d % 3 === 0) this.rebuildChunks();

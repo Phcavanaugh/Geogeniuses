@@ -7,6 +7,8 @@ import { simpleSpec } from '../shared/genetics/buckets';
 import { generationOver, endGeneration, startGeneration, setDecree, decreeScores, setEpochLength, genNudge } from '../shared/sim/generations';
 import { applyPower, powerAvailability } from '../shared/sim/powers';
 import { gameReport } from '../shared/sim/report';
+import { saveSim, loadSim } from '../shared/sim/serialize';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 
 const seed = process.argv[2] || 'fjord-6596', years = +(process.argv[3] || 180), size = +(process.argv[4] || 128), stretch = +(process.argv[5] || 10);
 const civs = [
@@ -15,7 +17,10 @@ const civs = [
   { name: 'Sunhollow', color: 0xe0c030, flag: 2, spec: simpleSpec({}), founders: 20, god: 'rival' as const, temper: 'nurturing' as const },
   { name: 'Mossborn', color: 0x30a050, flag: 3, spec: simpleSpec({}), founders: 20, god: 'none' as const },
 ];
-const sim = Sim.create({ seed, size, simple: true, generations: stretch, epochs: true, civs, disasters: true });
+// SNAP=<file>: resume from it if it exists, and save after every stretch (long games survive restarts)
+const snap = process.env.SNAP;
+const sim = snap && existsSync(snap) ? loadSim(readFileSync(snap, 'utf8')) : Sim.create({ seed, size, simple: true, generations: stretch, epochs: true, civs, disasters: true });
+const stopAt = Date.now() + (+(process.env.BUDGET_S || 1e9)) * 1000;
 const t0 = Date.now();
 const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
 while (sim.year < years) {
@@ -47,7 +52,8 @@ while (sim.year < years) {
   endGeneration(sim);
   const pops = sim.civs.map(c => sim.people.filter(p => p.civ === c.id).length);
   process.stderr.write(`y${sim.year} pops ${pops.join('/')} (${Math.round((Date.now() - t0) / 1000)}s)\n`);
-  if (!sim.people.length) break;
+  if (snap) writeFileSync(snap, saveSim(sim));
+  if (!sim.people.length || Date.now() > stopAt) break;
 }
 void tpy;
 console.log(gameReport(sim, 'harness'));
