@@ -28,6 +28,8 @@ let scene: WorldScene | null = null;
 let frame: any = null;
 let followId = -1;
 let current: { saveId: string; setup: any } | null = null;
+/** Checkpoint mode: nobody is shown moving; time only passes in simulated stretches between checkpoints. */
+let epochMode = false;
 const listeners: ((m: any) => void)[] = [];
 
 function startWorker() {
@@ -116,10 +118,10 @@ function defaultCiv(i: number): CivSetup {
   return { name: names[i] ?? 'People ' + (i + 1), color: CIV_COLORS[i], flag: i % 8, spec: defaultFounderSpec(), founders: 20, god: i === 0 ? 'player' : 'none' };
 }
 
-function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number }) {
+function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number; epochs?: boolean }) {
   clear(ui);
   const st: any = prev ?? { seed: randomSeed(), size: window.innerWidth < 700 ? 96 : 128, civs: [defaultCiv(0)], unlimited: false, disasters: true };
-  st.unlimited ??= false; st.disasters ??= true; st.simple ??= prefs.get('simpleMode', true); st.gens ??= prefs.get('gens', 0); st.scenario ??= 'standard'; st.difficulty ??= 'normal';
+  st.unlimited ??= false; st.disasters ??= true; st.simple ??= prefs.get('simpleMode', true); st.gens ??= prefs.get('gens', 0); st.epochs ??= prefs.get('epochs', true); st.scenario ??= 'standard'; st.difficulty ??= 'normal';
   const seed = h('input', { type: 'text', value: st.seed, oninput: () => { st.seed = seed.value.trim() || 'seed'; preview(); } });
   const size = h('select', { onchange: () => { st.size = +size.value; preview(); } }, ...SIZES.map(([v, l]) => h('option', { value: v, selected: v === st.size }, `${v}×${v} · ${l}`)));
   const prevImg = h('img', { class: 'px', style: { width: '100%', maxWidth: '320px', aspectRatio: '1', border: '3px solid #0b0e1c', display: 'block', margin: '0 auto', imageRendering: 'pixelated' } });
@@ -160,11 +162,14 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
         : 'All 46 traits, set one by one. Time runs freely; use divine powers whenever you like.'),
       st.simple ? h('b', {}, 'Time') : null,
       st.simple ? h('div', { class: 'row wrap' },
-        h('button', { class: 'btn small ' + (!st.gens ? 'on' : 'dark'), onclick: () => { st.gens = 0; prefs.set('gens', 0); showNewWorld(st); } }, 'Year by year'),
-        h('button', { class: 'btn small ' + (st.gens ? 'on' : 'dark'), onclick: () => { st.gens = prefs.get('gensLen', 20); prefs.set('gens', st.gens); showNewWorld(st); } }, 'Generations')) : null,
-      st.simple && st.gens ? h('div', { class: 'row wrap', style: { alignItems: 'center' } }, h('span', { class: 'mute' }, 'Each generation lasts'),
+        h('button', { class: 'btn small ' + (st.epochs ? 'on' : 'dark'), onclick: () => { st.epochs = true; prefs.set('epochs', true); showNewWorld(st); } }, 'Checkpoints'),
+        h('button', { class: 'btn small ' + (!st.epochs && !st.gens ? 'on' : 'dark'), onclick: () => { st.epochs = false; prefs.set('epochs', false); st.gens = 0; prefs.set('gens', 0); showNewWorld(st); } }, 'Year by year'),
+        h('button', { class: 'btn small ' + (!st.epochs && st.gens ? 'on' : 'dark'), onclick: () => { st.epochs = false; prefs.set('epochs', false); st.gens = prefs.get('gensLen', 20); prefs.set('gens', st.gens); showNewWorld(st); } }, 'Generations')) : null,
+      st.simple && st.gens && !st.epochs ? h('div', { class: 'row wrap', style: { alignItems: 'center' } }, h('span', { class: 'mute' }, 'Each generation lasts'),
         ...GEN_CFG.lengths.map(n => h('button', { class: 'btn small ' + (st.gens === n ? 'on' : 'dark'), onclick: () => { st.gens = n; prefs.set('gens', n); prefs.set('gensLen', n); showNewWorld(st); } }, n + ' years'))) : null,
-      st.simple ? h('p', { class: 'mute', style: { margin: 0 } }, st.gens
+      st.simple ? h('p', { class: 'mute', style: { margin: 0 } }, st.epochs
+        ? 'No watching. At each checkpoint you shape your people\'s gifts, use your powers, choose whether to issue a sterilization decree, and pick when the next checkpoint comes: 1, 5, 10 or 20 years later. Then the years are simulated and you see the results.'
+        : st.gens
         ? `Played in rounds. Before each generation you get ${GEN_CFG.nudges} gift points to shape your people and can spend your mana on divine powers. Then ${st.gens} years play out on their own, and you see what evolution did.`
         : 'Time stops at the end of each year so you can stir one gift. Use divine powers whenever you like.') : null),
     h('div', { class: 'panel card col' }, h('b', {}, 'Scenario'),
@@ -192,9 +197,9 @@ function toggleRow(label: string, get: () => boolean, set: (v: boolean) => void)
   return h('div', { class: 'row' }, h('span', { class: 'grow' }, label), b);
 }
 
-async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number }) {
+async function startNew(st: { seed: string; size: number; civs: CivSetup[]; unlimited?: boolean; disasters?: boolean; scenario?: string; difficulty?: string; simple?: boolean; gens?: number; epochs?: boolean }) {
   current = { saveId: newId(), setup: JSON.parse(JSON.stringify(st)) };
-  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty, simple: st.simple, generations: st.simple ? st.gens : 0 });
+  await enterGame({ type: 'new', seed: st.seed, size: st.size, civs: st.civs, unlimited: st.unlimited, disasters: st.disasters, scenario: st.scenario, difficulty: st.difficulty, simple: st.simple, generations: st.simple ? (st.epochs ? 10 : st.gens) : 0, epochs: !!(st.simple && st.epochs) });
 }
 async function loadSave(id: string) {
   const s = await saves.get(id);
@@ -221,12 +226,14 @@ async function enterGame(startMsg: any) {
   const worldP = once('world');
   worker!.postMessage(startMsg);
   const world = await worldP;
+  epochMode = !!world.epochs;
   await once('ready').catch(() => {});
   const overlays = { territory: prefs.get('territory', true), field: null as string | null, night: prefs.get('night', true) };
   const bridge: Bridge = {
     worker: worker!, overlays, watch: watchState,
     onPick: async (x, y, sx, sy) => {
       if (targeting) { scene?.drawTarget(sx, sy); useTargetedPower(x, y); return; }
+      if (epochMode) return;
       const r = await req({ type: 'pick', x, y, r: Math.max(0.9, 1.6 / (scene?.cameras.main.zoom ?? 2) * 2) });
       if (r.id >= 0) openPerson(r.id); else if (side.open && side.tab === 'person') side.close();
     },
@@ -254,6 +261,7 @@ async function enterGame(startMsg: any) {
   const firstFrame = await new Promise<any>(res => { const f = (m: any) => { if (m.type === 'frame') { listeners.splice(listeners.indexOf(f), 1); res(m); } }; listeners.push(f); });
   scene.centerOnTile(firstFrame.civs[0].center);
   if (firstFrame.gen?.planning) { const r = await req({ type: 'genReport' }); void showPlanning(r.reports); }
+  else if (epochMode && firstFrame.gen) finishGeneration(); // a checkpoint game saved mid-stretch: carry on to the next checkpoint
   else if (startMsg.type === 'new') { worker!.postMessage({ type: 'speed', speed: 1 }); hud.setSpeed(1); }
 }
 
@@ -369,7 +377,7 @@ function buildHud(world: any, bridge: Bridge) {
   const top = h('div', { class: 'hud-top' },
     chips,
     h('div', { class: 'clock panel' }, clockYr, clockSea),
-    h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), world.gens ? genChip : h('button', { class: 'btn small dark skipbtn', title: 'Skip ahead by years', onclick: () => openSkip(speed, setSpeed) }, '⏩ Skip'), meas));
+    world.epochs ? h('div', { class: 'speed panel' }, genChip) : h('div', { class: 'speed panel' }, ...spBtns, h('button', { class: 'btn small dark', title: 'Advance one day', onclick: () => { setSpeed(0); worker?.postMessage({ type: 'stepDay' }); } }, '+1d'), world.gens ? genChip : h('button', { class: 'btn small dark skipbtn', title: 'Skip ahead by years', onclick: () => openSkip(speed, setSpeed) }, '⏩ Skip'), meas));
   const fieldModes: (string | null)[] = [null, 'fertility', 'food', 'temperature'];
   const fieldNames = ['Map overlay: off', 'Overlay: soil fertility', 'Overlay: wild food', 'Overlay: temperature'];
   let fi = 0;
@@ -380,7 +388,7 @@ function buildHud(world: any, bridge: Bridge) {
     h('div', { class: 'row', style: { gap: '6px' } },
       h('button', { class: 'btn toolbtn dark', title: 'Zoom in', onclick: () => scene?.zoomBy(1.4) }, '+'),
       h('button', { class: 'btn toolbtn dark', title: 'Zoom out', onclick: () => scene?.zoomBy(1 / 1.4) }, '−'),
-      h('button', { class: 'btn toolbtn dark', title: 'Watch closely: zoom in and slow time', onclick: () => { watchAuto = true; watchSuppressed = false; prefs.set('watchAuto', true); const cam = scene?.cameras.main; if (cam && cam.zoom < WATCH_ZOOM) scene!.targetZoom = WATCH_ZOOM + 0.5; setTimeout(applySpeed, 400); } }, img(icon('eye', 3))),
+      world.epochs ? null : h('button', { class: 'btn toolbtn dark', title: 'Watch closely: zoom in and slow time', onclick: () => { watchAuto = true; watchSuppressed = false; prefs.set('watchAuto', true); const cam = scene?.cameras.main; if (cam && cam.zoom < WATCH_ZOOM) scene!.targetZoom = WATCH_ZOOM + 0.5; setTimeout(applySpeed, 400); } }, img(icon('eye', 3))),
       h('button', { class: 'btn toolbtn dark', title: 'Go home', onclick: () => {
         if (!frame) return;
         const sts = frame.civs[panelCiv]?.settlements ?? [];
@@ -462,7 +470,8 @@ function buildHud(world: any, bridge: Bridge) {
     }
     const seasons: Record<string, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
     clockYr.textContent = 'YEAR ' + f.year;
-    if (f.gen) genTxt.textContent = f.gen.planning ? `Gen ${f.gen.round} · plan` : `Gen ${f.gen.round} · ${Math.min(f.gen.years, f.gen.into + 1)}/${f.gen.years} ⏩`;
+    if (f.gen?.epochs) genTxt.textContent = f.gen.planning ? 'Checkpoint · plan' : `Running · ${Math.min(f.gen.years, f.gen.into)} of ${f.gen.years} yrs`;
+    else if (f.gen) genTxt.textContent = f.gen.planning ? `Gen ${f.gen.round} · plan` : `Gen ${f.gen.round} · ${Math.min(f.gen.years, f.gen.into + 1)}/${f.gen.years} ⏩`;
     clockSea.textContent = `${seasons[f.season]} · day ${f.dayOfYear % 90 + 1}`;
     const act = f.tps / 2;
     if (speed > 0) maxSeen = Math.max(maxSeen, act);
@@ -506,6 +515,16 @@ function drawPlanBar(reports: any[]) {
   const mine = reports.filter(r => r.god === 'player' && r.alive);
   const pts = mine.reduce((a, r) => a + r.nudges, 0);
   const round = reports[0]?.round ?? 1;
+  if (reports[0]?.epochs) {
+    const years = reports[0].years;
+    planBar.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
+      h('b', { class: 'grow' }, `Checkpoint · year ${reports[0].year + 1}`),
+      h('button', { class: 'btn small dark', onclick: () => void showPlanningNow() }, `Gifts & decrees${pts ? ` (${pts})` : ''}`),
+      h('button', { class: 'btn small dark', onclick: () => { if (!powersOpen) togglePowers(); } }, 'Powers'),
+      h('button', { class: 'btn small', onclick: () => void beginGeneration(true) }, `Run ${years} year${years === 1 ? '' : 's'} ▶`)));
+    if (!planBar.isConnected) ui.appendChild(planBar);
+    return;
+  }
   planBar.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', alignItems: 'center' } },
     h('b', { class: 'grow' }, `🌱 Planning generation ${round}`),
     h('button', { class: 'btn small dark', onclick: () => void showPlanningNow() }, `✨ Gifts${pts ? ` (${pts})` : ''}`),
@@ -524,6 +543,9 @@ async function showPlanning(reports: any[]) {
     res = await openGenPanel(reports, {
       mana: frame?.god?.mana ?? 0, unlimited: !!frame?.god?.unlimited,
       nudge: async (civ, action, bucket, from) => { const r = await req({ type: 'genNudge', civ, action, bucket, from }); if (r.reports?.length) drawPlanBar(r.reports); return r; },
+      setLength: async (years) => { const r = await req({ type: 'genLength', years }); if (r.reports?.length) drawPlanBar(r.reports); return r; },
+      decree: async (civ, target, threshold) => req({ type: 'decree', civ, target, threshold }),
+      decreeScores: async (civ, target) => req({ type: 'decreeScores', civ, target }),
     });
   } finally { planOpen = false; }
   if (!reports[0].planning) return;
@@ -545,10 +567,12 @@ function finishGeneration() {
   hud.setSpeed(0); skipping = true;
   const bar = h('div', { class: 'skip-fill' }), label = h('div', { class: 'muted' }, 'Starting…');
   let finished = false;
+  const ep = !!frame.gen.epochs, y0 = frame.gen.startYear ?? frame.year, y1 = y0 + frame.gen.years;
   const close = modal(h('div', { class: 'modal panel col skip-box' },
-    h('h2', {}, `Generation ${frame.gen.round} plays out…`), h('div', { class: 'skip-bar' }, bar), label,
-    h('button', { class: 'btn dark', onclick: () => worker?.postMessage({ type: 'skipCancel' }) }, 'Stop and watch'),
-  ), () => { if (!finished) worker?.postMessage({ type: 'skipCancel' }); });
+    h('h2', {}, ep ? `Simulating years ${y0}–${y1}…` : `Generation ${frame.gen.round} plays out…`), h('div', { class: 'skip-bar' }, bar), label,
+    ep ? h('div', { class: 'mute', style: { fontSize: '12px' } }, 'Your people live, farm, build, fight and have children. You will see what changed at the next checkpoint.')
+      : h('button', { class: 'btn dark', onclick: () => worker?.postMessage({ type: 'skipCancel' }) }, 'Stop and watch'),
+  ), () => { if (!finished && !ep) worker?.postMessage({ type: 'skipCancel' }); });
   const onMsg = (m: any) => {
     if (m.type === 'skipProgress') { bar.style.width = Math.round(100 * m.done / Math.max(1, m.total)) + '%'; label.textContent = `Year ${m.year}`; }
     else if (m.type === 'skipDone') {
@@ -590,6 +614,7 @@ let userSpeed = 1;
 const watchBar = h('div', { class: 'watchbar panel' });
 let watchSuppressed = false; // a main speed button was pressed while watching: stay fast until the player zooms back out
 function watchShouldBeOn() {
+  if (epochMode) return false;
   if (!scene || !watchAuto || userSpeed === 0) return false;
   const close = scene.cameras.main.zoom >= WATCH_ZOOM - 0.01 || followId >= 0;
   if (!close) watchSuppressed = false;

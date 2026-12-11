@@ -12,14 +12,14 @@ import techCfgJson from '../shared/config/techs.json';
 import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 import { yearReports, rivalGods } from '../shared/sim/simple';
-import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG } from '../shared/sim/generations';
+import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG, setEpochLength, setDecree, decreeScores } from '../shared/sim/generations';
 
 // Generations mode: when a generation has run its course, stop for the next round's planning.
 function genCheck() {
   if (!sim || !sim.gen || !generationOver(sim)) return false;
   endGeneration(sim);
   speed = 0; carry = 0;
-  if (!sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) { startGeneration(sim); return false; } // nobody to ask: carry straight on
+  if (!sim.gen.epochs && !sim.civs.some(c => c.alive && (c.god ?? 'player') === 'player')) { startGeneration(sim); return false; } // nobody to ask: carry straight on (checkpoint mode always stops)
   awaitingBlessing = true;
   post({ type: 'genReport', reports: genReports(sim) });
   return true;
@@ -50,7 +50,7 @@ const post = (m: any, transfer: Transferable[] = []) => (self as any).postMessag
 function sendStatic() {
   if (!sim) return;
   const w = sim.world;
-  post({ type: 'world', simple: !!sim.options.simple, gens: sim.gen ? sim.gen.years : 0, w: w.w, h: w.h, seed: sim.seed, terrain: w.terrain.slice(), waterDepth: w.waterDepth.slice(), temperature: w.temperature.slice(),
+  post({ type: 'world', simple: !!sim.options.simple, gens: sim.gen ? sim.gen.years : 0, epochs: !!sim.gen?.epochs, w: w.w, h: w.h, seed: sim.seed, terrain: w.terrain.slice(), waterDepth: w.waterDepth.slice(), temperature: w.temperature.slice(),
     civs: sim.civs.map(c => ({ id: c.id, name: c.name, color: c.color, flag: c.flag })) });
   sendTiles(true);
   sendFrame();
@@ -73,16 +73,18 @@ function sendTiles(force = false) {
 const TRAIL_MAX_SPEED = 16;
 function sendFrame() {
   if (!sim) return;
-  const people = peopleFrame(sim);
-  const animals = animalsFrame(sim);
+  // checkpoint mode never shows anyone moving: the map shows land, borders and buildings only
+  const hide = !!sim.gen?.epochs;
+  const people = hide ? new Float32Array(0) : peopleFrame(sim);
+  const animals = hide ? new Float32Array(0) : animalsFrame(sim);
   let trails: Float32Array | null = null;
-  if (sim.recordTrails) { trails = trailsFrame(sim); if (!trails.length) trails = null; }
+  if (sim.recordTrails && !hide) { trails = trailsFrame(sim); if (!trails.length) trails = null; }
   post({
     trails, caption: followId >= 0 ? describe(sim, followId) : '',
     type: 'frame', simple: !!sim.options.simple, tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
     weather: { ...sim.weather, rain: sim.rain, temp: sim.tempAnom }, people, scenario: sim.scenario().name, difficulty: sim.options.difficulty, speed, tps: measured.tps, wantTps: speed * BASE_TPS,
     civs: civSummary(sim), eventsCount: sim.events.length,
-    gen: sim.gen ? { round: sim.gen.round, years: sim.gen.years, planning: sim.gen.planning, into: sim.year - sim.gen.startYear, nudges: sim.gen.nudges } : null,
+    gen: sim.gen ? { round: sim.gen.round, years: sim.gen.years, planning: sim.gen.planning, into: sim.year - sim.gen.startYear, nudges: sim.gen.nudges, epochs: !!sim.gen.epochs, startYear: sim.gen.startYear } : null,
     god: { mana: sim.god.mana, max: sim.gen ? GEN_CFG.manaMax : MANA_MAX, unlimited: sim.god.unlimited, regen: sim.god.regen, piety: sim.god.piety,
       powers: Object.fromEntries(POWERS.map(p => { const a = powerAvailability(sim!, p.key); return [p.key, { ok: a.ok, why: a.why ?? '', days: a.readyInDays ?? 0 }]; })) },
     animals,
@@ -159,7 +161,7 @@ self.onmessage = (e: MessageEvent) => {
   try {
     switch (m.type) {
       case 'new': {
-        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters, scenario: m.scenario, difficulty: m.difficulty, simple: m.simple, generations: m.generations });
+        sim = Sim.create({ seed: m.seed, size: m.size, civs: m.civs as CivSetup[], unlimitedPowers: m.unlimited, disasters: m.disasters, scenario: m.scenario, difficulty: m.difficulty, simple: m.simple, generations: m.generations, epochs: m.epochs });
         awaitingBlessing = !!sim.gen?.planning; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break;
       }
       case 'load': { sim = loadSim(m.json); awaitingBlessing = !!sim.gen?.planning; speed = 0; carry = 0; sendStatic(); post({ type: 'ready' }); break; }
@@ -173,6 +175,19 @@ self.onmessage = (e: MessageEvent) => {
         post({ type: 'genNudged', req: m.req, ...res, reports: sim.gen ? genReports(sim) : [] });
         sendFrame(); break;
       }
+      case 'genLength': {
+        const ok = !!sim && setEpochLength(sim, m.years);
+        post({ type: 'genLengthSet', req: m.req, ok, reports: sim?.gen ? genReports(sim) : [] });
+        if (sim) sendFrame();
+        break;
+      }
+      case 'decree': {
+        if (!sim) break;
+        const res = setDecree(sim, m.civ, m.target ?? null, m.threshold ?? null);
+        post({ type: 'decreeSet', req: m.req, ...res, reports: sim.gen ? genReports(sim) : [] });
+        break;
+      }
+      case 'decreeScores': if (sim) post({ type: 'decreeScores', req: m.req, ...decreeScores(sim, m.civ, m.target) }); break;
       case 'genStart': if (sim && startGeneration(sim)) { awaitingBlessing = false; carry = 0; } sendFrame(); post({ type: 'genStarted', req: m.req }); break;
       case 'report': if (sim) post({ type: 'report', req: m.req, reports: yearReports(sim), year: sim.year }); break;
       case 'bless': {

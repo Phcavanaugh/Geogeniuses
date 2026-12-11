@@ -8,7 +8,7 @@ const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChanc
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
-import { BUCKET_BY, applyBlessing, bucketStats, BlessAction, adaptGenome } from '../genetics/buckets';
+import { BUCKET_BY, applyBlessing, bucketStats, BlessAction, adaptGenome, decreeScore } from '../genetics/buckets';
 import { initGenerations, type GenState } from './generations';
 import { computeSelection, fitMul, Selection } from './selection';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
@@ -38,6 +38,8 @@ export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 
 // trait indices (hot path)
 const DEV_FERTILITY = [1, 1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.38];
+/** How much less happy a sterilized adult becomes (they resent the decree). */
+const DECREE_UNHAPPY = 0.12;
 const tStr = TI.strength, tAgi = TI.agility, tSpd = TI.speed, tEnd = TI.endurance, tDex = TI.dexterity, tCon = TI.constitution,
   tMaxH = TI.maxHealth, tHeal = TI.healingRate, tSize = TI.bodySize, tLong = TI.longevity, tDis = TI.diseaseResistance,
   tInt = TI.intelligence, tLearn = TI.learning, tCre = TI.creativity, tCur = TI.curiosity, tMem = TI.memory, tAdapt = TI.adaptability,
@@ -56,6 +58,8 @@ export interface SimOptions {
   simple?: boolean;
   /** Generations mode (simple mode only): years per round; 0 or missing = year by year. */
   generations?: number;
+  /** Checkpoint mode: no watching; the god sets things at each checkpoint, then 1-20 years are simulated. */
+  epochs?: boolean;
 }
 
 export class Sim {
@@ -92,7 +96,7 @@ export class Sim {
   terrainDirty = new Set<number>();
   god = { mana: 100, unlimited: false, cooldowns: {} as Record<string, number>, regen: 0 as number, piety: 0 as number };
   weatherOverride: { rainYear?: number; rain?: number; coldUntil?: number; cold?: number } = {};
-  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean; generations?: number } = { disasters: true };
+  options: { disasters: boolean; scenario?: string; difficulty?: string; simple?: boolean; generations?: number; epochs?: boolean } = { disasters: true };
   /** Generations mode state (null when playing year by year). */
   gen: GenState | null = null;
   /** Simple mode: the yearly nudges the player has made, and each civ's bucket averages right after the last one. */
@@ -143,7 +147,8 @@ export class Sim {
     spawnInitialAnimals(s);
     s.rollWeather();
     for (const c of s.civs) s.bucketSnap[c.id] = bucketStats(s.people.filter(p => p.civ === c.id)).map(b => b.mean);
-    if (s.options.simple && opts.generations) initGenerations(s, opts.generations);
+    if (s.options.simple && opts.epochs) initGenerations(s, opts.generations || 10, true);
+    else if (s.options.simple && opts.generations) initGenerations(s, opts.generations);
     return s;
   }
 
@@ -554,7 +559,8 @@ export class Sim {
     for (let s = 0; s < NSKILL; s++) p.skills[s] = Math.max(0, p.skills[s] - c.skills.decayPerDay * (1.4 - this.tr(p, tMem)));
     // happiness drifts toward conditions
     const target = 0.25 + 0.25 * p.fed + (p.home >= 0 ? 0.12 : 0) + (p.partner >= 0 ? 0.08 : 0) + 0.15 * p.social
-      + (p.sick ? -0.15 : 0) + 0.1 * (p.health / p.maxHealth) + 0.05 * this.tr(p, tSpi) + this.sEff(p.settlement).happy;
+      + (p.sick ? -0.15 : 0) + 0.1 * (p.health / p.maxHealth) + 0.05 * this.tr(p, tSpi) + this.sEff(p.settlement).happy
+      - (this.isAdult(p) && this.barred(p) ? DECREE_UNHAPPY : 0);
     p.happiness += (Math.max(0, Math.min(1, target)) - p.happiness) * 0.05;
     p.social = Math.max(0, p.social - 0.02 * (0.5 + this.tr(p, tSoc)));
     if (age > this.records.oldest) this.records.oldest = age;
@@ -687,6 +693,14 @@ export class Sim {
     return true;
   }
 
+  /** True if a sterilization decree is in force for this person's people and they fall below its line. */
+  barred(p: Person): boolean {
+    const g = this.gen;
+    if (!g || g.planning || !g.decrees) return false;
+    const d = g.decrees[p.civ];
+    return !!d && decreeScore(p.p, d.target) < d.threshold;
+  }
+
   tryConceive(a: Person, b: Person) {
     const rc = this.cfg.reproduction, r = this.rng.genetics;
     const f = a.sex === 0 ? a : b, m = a.sex === 0 ? b : a;
@@ -713,6 +727,14 @@ export class Sim {
     const fit = fitMul(f, sel, ss) * fitMul(m, sel, ss);
     const pr = rc.conceptionBase * fert * ageF * health * nourish * housing * depF * blessed * full * devF * fit;
     if (r.chance(pr)) {
+      // a sterilization decree: anyone below the line cannot have children until the next checkpoint
+      const bf = this.barred(f), bm = !bf && this.barred(m);
+      if (bf || bm) {
+        const st = this.gen!.decreeStats![bf ? f.civ : m.civ]; if (st) st.blocked++;
+        // count it once: treat the time a pregnancy would have taken as spent, so a barred couple isn't counted every day
+        f.lastBirth = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
+        return;
+      }
       f.expecting = this.tick + rc.gestationDays * this.cfg.ticksPerDay;
       f.expectingWith = m.id;
       this.lifeEvent(f, 'expecting', m.id); this.lifeEvent(m, 'expecting', f.id);

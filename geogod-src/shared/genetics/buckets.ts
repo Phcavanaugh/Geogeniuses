@@ -130,4 +130,18 @@ export function adaptGenome(genome: Float32Array, w: number[], step: number) {
   });
 }
 
+/**
+ * Score used by a sterilization decree. A target is 'g:<gift key>' (the gift score, 50 = average founder)
+ * or 't:<trait key>' (the person's expressed trait, 0-100).
+ */
+export function decreeScore(p: Uint8Array, target: string): number {
+  if (target.startsWith('t:')) { const t = TI[target.slice(2)]; return t == null ? 50 : p[t]; }
+  const b = BUCKETS.findIndex(x => x.key === target.slice(2));
+  return b < 0 ? 50 : bucketScore(p, b);
+}
+export function decreeName(target: string): string {
+  if (target.startsWith('t:')) return TRAITS[TI[target.slice(2)]]?.name ?? target.slice(2);
+  return BUCKET_BY[target.slice(2)]?.name ?? target.slice(2);
+}
+
 function r1(x: number) { return Math.round(x * 10) / 10; }
