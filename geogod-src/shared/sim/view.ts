@@ -10,8 +10,6 @@ import { TRAITS, NT } from '../genetics/genetics';
 export const OC = { NONE: 0, TREE: 1 /* +kind 0..4 */, BUSH: 11, BUSH_BARE: 12, FARM: 20 /* +stage 0..4 */, HUT_SITE: 30, HUT: 31, CAMPFIRE: 32,
   HOUSE: 33, STONE_HOUSE: 34, GRANARY: 35, WELL: 36, SCHOOL: 37, SITE: 38, FIRE: 50, ROAD: 60 /* +mask 0..15 */,
   PASTURE: 26, MFARM: 100 /* +stage 0..4 */, ROAD_COBBLE: 140 /* +mask */, ROAD_PAVED: 160 /* +mask */, RAIL: 180 /* +mask */ };
-/** Traffic above which a road in a civilization with railways becomes a rail line. */
-const RAIL_TRAFFIC = 140;
 const BCODE: Record<string, number> = { hut: OC.HUT, house: OC.HOUSE, stone_house: OC.STONE_HOUSE, granary: OC.GRANARY, well: OC.WELL, school: OC.SCHOOL, campfire: OC.CAMPFIRE,
   townhouse: 80, apartment: 81, tower: 82, skyscraper: 83, market: 84, keep: 85, library: 86, hospital: 87, power_plant: 88, spaceport: 89, windmill: 90, factory: 91,
   palisade: 92, walls: 93, watchtower: 94, barracks: 95, armory: 96, fort: 97 };
@@ -58,7 +56,7 @@ export function overlayCodes(sim: Sim, out: Uint8Array) {
       const isR = (j: number) => sim.road[j] || (w.building[j] >= 0 && sim.buildings[w.building[j]].type !== 'farm');
       if (i >= W && isR(i - W)) m |= 1; if (i % W < W - 1 && isR(i + 1)) m |= 2; if (i < n - W && isR(i + W)) m |= 4; if (i % W > 0 && isR(i - 1)) m |= 8;
       const techs = w.owner[i] >= 0 ? sim.civs[w.owner[i]]?.techs ?? [] : [];
-      const base = techs.includes('railways') && sim.traffic[i] > RAIL_TRAFFIC ? OC.RAIL
+      const base = sim.road[i] === 2 ? OC.RAIL
         : techs.includes('modern_transport') ? OC.ROAD_PAVED : techs.includes('stone_roads') ? OC.ROAD_COBBLE : OC.ROAD;
       out[i] = base + m; continue;
     }
