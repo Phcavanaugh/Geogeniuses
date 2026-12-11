@@ -10,7 +10,7 @@ describe('hunger never wipes a people out', () => {
     const s = Sim.create({ seed: 'lasthope', size: 64, civs: [civ('A', 0)] });
     const young = (sex: number) => s.people.filter(p => p.sex === sex && s.ageYears(p) <= s.fertileYears(p));
     const keep = [young(0)[0], young(1)[0]];
-    for (const p of [...s.people]) if (!keep.includes(p)) s.die(p, 'test');
+    for (const p of [...s.people]) if (!keep.includes(p)) s.die(p, 'smite');
     for (const p of keep) { p.reserve = 0; p.hydration = 0; p.health = 0.15 * p.maxHealth; }
     expect(keep.every(p => s.lastHope(p))).toBe(true);
     const h = keep.map(p => p.health);
@@ -45,7 +45,7 @@ describe('villages', () => {
     s.step(YEAR / 4);
     const owned = () => { let n = 0; for (let i = 0; i < s.world.owner.length; i++) if (s.world.owner[i] === 0) n++; return n; };
     expect(owned()).toBeGreaterThan(0);
-    for (const p of s.people.filter(p => p.civ === 0)) s.die(p, 'test');
+    for (const p of s.people.filter(p => p.civ === 0)) s.die(p, 'smite');
     s.step(s.cfg.ticksPerDay * 2);
     expect(owned()).toBe(0);
     expect(s.settlements.find(x => x.civ === 0)!.abandoned).toBeGreaterThan(0);

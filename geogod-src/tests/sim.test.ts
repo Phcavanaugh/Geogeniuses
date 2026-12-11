@@ -54,12 +54,12 @@ describe('simulation', () => {
     expect(b.events.length).toBe(a.events.length);
   });
 
-  it('conserves food: harvested = eaten + spoiled + lost + stored + carried', () => {
+  it('conserves food: harvested + provisions = eaten + spoiled + lost + stored + carried', () => {
     const s = mk('cons');
     s.step(YEAR * 4);
     const L = s.ledger;
     const store = s.settlements.reduce((a, x) => a + x.store.food, 0), inv = s.people.reduce((a, p) => a + p.invFood, 0);
-    expect(Math.abs(L.foodHarvested - L.foodEaten - L.foodSpoiled - L.foodLost - store - inv)).toBeLessThan(0.01);
+    expect(Math.abs(L.foodHarvested + (L.foodProvisions ?? 0) - L.foodEaten - L.foodSpoiled - L.foodLost - store - inv)).toBeLessThan(0.01);
     const wood = s.settlements.reduce((a, x) => a + x.store.wood, 0) + s.people.reduce((a, p) => a + p.invWood, 0);
     expect(Math.abs(L.woodChopped - L.woodUsed - wood - (L.woodLost - 0))).toBeLessThan(L.woodLost + 0.01);
   });

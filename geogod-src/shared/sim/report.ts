@@ -33,14 +33,19 @@ export function gameReport(sim: Sim, version = ''): string {
     out.push('Gift order: ' + BUCKETS.map(b => SHORT[b.key]).join(' / ') + '. Numbers are averages (50 = an average founder); change since the checkpoint in brackets.');
     for (const s of hist) {
       out.push('');
-      out.push(`== Years ${s.fromYear}-${s.toYear} (${s.years} yr) · mana ${s.manaBefore} at start, +${s.manaGained} earned, ${s.manaAfter} after ==`);
+      const spent = s.manaOpen != null ? Math.max(0, s.manaOpen - s.manaBefore) : null;
+      out.push(`== Years ${s.fromYear}-${s.toYear} (${s.years} yr) · mana ${spent != null ? `${s.manaOpen} at checkpoint, ${spent} spent, ` : ''}${s.manaBefore} at start, +${s.manaGained} earned, ${s.manaAfter} after ==`);
       if (s.plan.length) for (const p of s.plan) out.push(`  Actions for ${sim.civs[p.civ]?.name ?? '?'}: ${p.actions.join('; ')}`);
       else out.push('  Actions: none');
       for (const c of s.civs) {
         const d = c.pop - c.popStart;
         out.push(`  ${c.name}: pop ${c.popStart} -> ${c.pop} (${d >= 0 ? '+' : ''}${d}), ${c.births} born, ${c.deaths} died${c.causes.length ? ' [' + c.causes.slice(0, 6).map(([k, n]) => `${k} ${n}`).join(', ') + ']' : ''}`);
         if (c.pop === 0) { out.push(`    DIED OUT during this stretch`); continue; }
-        out.push(`    fed ${pct(c.fed)} · health ${pct(c.health)} · happy ${pct(c.happiness)} · ${c.settlements} village${c.settlements === 1 ? '' : 's'} · era ${c.era}`);
+        const range = c.low && c.high && (c.high.pop > Math.max(c.pop, c.popStart) || c.low.pop < Math.min(c.pop, c.popStart))
+          ? ` · low ${c.low.pop} (y${c.low.year}), high ${c.high.pop} (y${c.high.year})` : '';
+        if (range) out.push(`    population during the stretch:${range.slice(2)}`);
+        const hungry = c.hungry != null && c.hungryWorst ? ` · hungry ${pct(c.hungry)} of days${c.hungryWorst.share > c.hungry + 0.02 ? ` (worst y${c.hungryWorst.year}: ${pct(c.hungryWorst.share)})` : ''}` : '';
+        out.push(`    fed ${pct(c.fed)}${c.worstFed && c.worstFed.fed < c.fed - 0.03 ? ` (worst year ${pct(c.worstFed.fed)}, y${c.worstFed.year})` : ''}${hungry} · health ${pct(c.health)} · happy ${pct(c.happiness)} · ${c.settlements} village${c.settlements === 1 ? '' : 's'} · era ${c.era}${c.godMana != null ? ` · rival god's mana ${c.godMana}` : ''}`);
         out.push(`    gifts: ${c.gifts.map(x => `${Math.round(x.mean)} (${sign(x.change)})`).join(' / ')}`);
         if (c.favoured.length) out.push(`    nature favoured: ${c.favoured.join(', ')}`);
         if (c.techsGained.length) out.push(`    new tech: ${c.techsGained.join(', ')}`);

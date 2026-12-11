@@ -111,11 +111,27 @@ export function diplomacyMonthly(sim: Sim) {
     // war?
     if (sim.tick > rel.truceUntil && rel.opinion < d.warThreshold) {
       for (const [X, Y] of [[A, B], [B, A]] as const) {
-        const wl = warlike(sim, X.id), fed = sim.people.filter(p => p.civ === X.id).reduce((a, p) => a + p.fed, 0) / Math.max(1, sim.people.filter(p => p.civ === X.id).length);
+        const popX = sim.people.filter(p => p.civ === X.id), popY = sim.civPopAtMost(Y.id, d.minTargetPop - 1);
+        // a tiny people has no army to send, and a handful of refugees is no one's enemy
+        if (popX.length < d.minWarPop || popY) continue;
+        const wl = warlike(sim, X.id), fed = popX.reduce((a, p) => a + p.fed, 0) / Math.max(1, popX.length);
         const ratio = strength(sim, X.id) / Math.max(0.01, strength(sim, Y.id));
-        // any people can be pushed to war; warlike and stronger ones get there sooner, peaceful ones rarely
-        const pr = d.warChance * (0.04 + wl * 0.16 + (ratio > 1.2 ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2));
-        if (fed > 0.45 && r.chance(pr)) { declareWar(sim, rel, X, Y); break; }
+        // nobody starts a war they expect to lose
+        if (ratio < d.underdogRatio) continue;
+        // any people can be pushed to war; warlike and stronger ones get there sooner, peaceful ones rarely.
+        // picking on a much weaker people is frowned on, so it happens far less
+        const bully = ratio > d.bullyRatio;
+        const pr = d.warChance * (0.04 + wl * 0.16 + (ratio > 1.2 && !bully ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2)) * (bully ? d.bullyChanceMul : 1);
+        if (fed > 0.45 && r.chance(pr)) {
+          declareWar(sim, rel, X, Y);
+          if (bully) {
+            // the other peoples think worse of a bully, and its own people tire of the war sooner
+            for (const o of sim.civs) if (o.alive && o.id !== X.id && o.id !== Y.id) { const ro = getRel(sim, X.id, o.id); ro.opinion = Math.max(-100, ro.opinion - d.bullyOpinionCost); }
+            rel.weariness = d.peaceWeariness * 0.5;
+            sim.logEvent(X.id, 'war', `The other peoples are dismayed that ${X.name} attack the much weaker ${Y.name}.`, true);
+          }
+          break;
+        }
       }
       if ((rel.state as string) === 'war') continue;
     }
@@ -201,11 +217,26 @@ export function sendWarParty(sim: Sim, X: Civ, Y: Civ): string {
 export function conquer(sim: Sim, st: Settlement, by: number) {
   const old = st.civ;
   const loser = sim.civs[old], winner = sim.civs[by];
-  for (const id of st.members) { const p = sim.byId.get(id); if (p) { p.civ = by; sim.lifeEvent(p, 'conquered'); } }
+  // the loyal flee to another village of their own people if they have one they can reach; the rest join the conquerors
+  const refuge = sim.settlements.filter(s => s.civ === old && s !== st && s.members.length > 0 && sim.world.landmass[s.center] === sim.world.landmass[st.center])
+    .sort((a, b) => sim.dist(a.center, st.center) - sim.dist(b.center, st.center))[0];
+  const r = sim.rng.events;
+  let fled = 0;
+  for (const id of st.members) {
+    const p = sim.byId.get(id); if (!p) continue;
+    if (refuge && r.chance(0.25 + 0.4 * p.p[TI.loyalty] / 100)) {
+      if (p.home >= 0) { const h = sim.buildings[p.home]; h.residents = h.residents.filter(x => x !== p.id); p.home = -1; }
+      p.settlement = refuge.id; p.job = 0 as any; p.act = 0 as any; p.actTicks = 0; p.pathFor = -1;
+      sim.lifeEvent(p, 'fled'); fled++;
+      continue;
+    }
+    p.civ = by; sim.lifeEvent(p, 'conquered');
+  }
+  if (fled) st.members = st.members.filter(id => sim.byId.get(id)?.civ === by);
   st.civ = by;
   for (const id of st.buildings) sim.buildings[id].civ = by;
   const w = sim.world;
   for (let i = 0; i < w.owner.length; i++) if (w.owner[i] === old && sim.dist(i, st.center) <= st.radius + 1) { w.owner[i] = by; sim.dirty.add(i); }
   sim.effCache.clear();
-  sim.logEvent(by, 'conquest', `${winner.name} conquer ${st.name}, taking it from ${loser.name}.`, true);
+  sim.logEvent(by, 'conquest', `${winner.name} conquer ${st.name}, taking it from ${loser.name}.${fled ? ` ${fled} of its people flee to ${refuge!.name}.` : ''}`, true);
 }

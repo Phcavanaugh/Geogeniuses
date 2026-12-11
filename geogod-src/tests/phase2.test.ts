@@ -72,7 +72,7 @@ describe('divine powers', () => {
     applyPower(s, { key: 'feast', civ: 0 });
     s.step(YEAR);
     const L = s.ledger, store = s.settlements.reduce((a, x) => a + x.store.food, 0), inv = s.people.reduce((a, p) => a + p.invFood, 0);
-    expect(Math.abs(L.foodHarvested + (L.foodDivine ?? 0) - L.foodEaten - L.foodSpoiled - L.foodLost - store - inv)).toBeLessThan(0.01);
+    expect(Math.abs(L.foodHarvested + (L.foodDivine ?? 0) + (L.foodProvisions ?? 0) - L.foodEaten - L.foodSpoiled - L.foodLost - store - inv)).toBeLessThan(0.01);
   });
   it('a spring creates drinkable water; raised land joins the landmass', () => {
     const s = mk('spring', 96);

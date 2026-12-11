@@ -18,7 +18,7 @@ import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
 const gameEl = document.getElementById('game')!;
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 // ---------------- worker bridge ----------------
 let worker: Worker | null = null;
@@ -700,7 +700,7 @@ function refreshPowers(f: any, rebuild = false) {
   for (const btn of Array.from(powerDrawer.querySelectorAll('.pbtn')) as HTMLElement[]) {
     const st = f.god.powers[btn.dataset.k!];
     btn.classList.toggle('off', !st.ok);
-    (btn.querySelector('.cost') as HTMLElement).textContent = st.ok ? `${POWERS.find(p => p.key === btn.dataset.k)!.mana} mana` : st.why === 'Recharging' ? `ready in ${st.days} days` : st.why;
+    (btn.querySelector('.cost') as HTMLElement).textContent = st.ok ? `${st.cost ?? POWERS.find(p => p.key === btn.dataset.k)!.mana} mana` : st.why === 'Recharging' ? `ready in ${st.days} days` : st.why === 'Not enough mana' && st.cost ? `needs ${st.cost} mana` : st.why;
   }
 }
 async function choosePower(key: string) {
