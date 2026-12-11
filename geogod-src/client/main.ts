@@ -414,6 +414,7 @@ function buildHud(world: any, bridge: Bridge) {
     tool('scroll', 'History', () => side.show('history')),
     tool('bulb', 'Technology', () => side.show('tech')),
     tool('save', 'Save', () => saveNow(true)),
+    h('button', { class: 'btn toolbtn dark', title: 'Game report: a summary of what you did and what happened, to copy and share', style: { fontSize: '11px' }, onclick: () => void openReport() }, 'Report'),
     h('button', { class: 'btn toolbtn dark', title: 'Menu', onclick: async () => { await saveNow(false); showMenu(); } }, '≡'));
   ui.appendChild(top); ui.appendChild(left); ui.appendChild(right);
 
@@ -521,6 +522,7 @@ function drawPlanBar(reports: any[]) {
       h('b', { class: 'grow' }, `Checkpoint · year ${reports[0].year + 1}`),
       h('button', { class: 'btn small dark', onclick: () => void showPlanningNow() }, `Gifts & decrees${pts ? ` (${pts})` : ''}`),
       h('button', { class: 'btn small dark', onclick: () => { if (!powersOpen) togglePowers(); } }, 'Powers'),
+      h('button', { class: 'btn small dark', onclick: () => void openReport() }, 'Report'),
       h('button', { class: 'btn small', onclick: () => void beginGeneration(true) }, `Run ${years} year${years === 1 ? '' : 's'} ▶`)));
     if (!planBar.isConnected) ui.appendChild(planBar);
     return;
@@ -546,6 +548,7 @@ async function showPlanning(reports: any[]) {
       setLength: async (years) => { const r = await req({ type: 'genLength', years }); if (r.reports?.length) drawPlanBar(r.reports); return r; },
       decree: async (civ, target, threshold) => req({ type: 'decree', civ, target, threshold }),
       decreeScores: async (civ, target) => req({ type: 'decreeScores', civ, target }),
+      report: () => void openReport(),
     });
   } finally { planOpen = false; }
   if (!reports[0].planning) return;
@@ -582,6 +585,27 @@ function finishGeneration() {
   };
   listeners.push(onMsg);
   worker?.postMessage({ type: 'skip', years: 1000, stopOnBig: false });
+}
+
+// ---------------- game report: copy a summary of the whole game to paste into a chat ----------------
+async function openReport() {
+  const r = await req({ type: 'gameReport', version: VERSION });
+  const text: string = r.text ?? '';
+  const ta = h('textarea', { class: 'report-text', readOnly: true, value: text }) as HTMLTextAreaElement;
+  const status = h('span', { class: 'mute', style: { fontSize: '12px', alignSelf: 'center' } });
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); status.textContent = 'Copied. Paste it into the chat.'; }
+    catch { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); try { document.execCommand('copy'); status.textContent = 'Copied. Paste it into the chat.'; } catch { status.textContent = 'Select the text and copy it.'; } }
+  };
+  const download = () => {
+    const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `geogod-report-year${frame?.year ?? 0}.txt` });
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  modal(h('div', { class: 'modal panel col', style: { width: 'min(720px, 94vw)' } },
+    h('h2', {}, 'Game report'),
+    h('p', { class: 'mute', style: { margin: 0, fontSize: '13px' } }, 'Everything you did at each checkpoint and what happened next. Copy it and paste it into the chat to work on balancing the game.'),
+    ta,
+    h('div', { class: 'row wrap', style: { gap: '8px' } }, h('button', { class: 'btn', onclick: copy }, 'Copy report'), h('button', { class: 'btn dark', onclick: download }, 'Download .txt'), status)));
 }
 
 // ---------------- simple mode: the god's yearly choice ----------------

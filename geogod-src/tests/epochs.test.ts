@@ -65,3 +65,28 @@ describe('checkpoint mode', () => {
     expect(setDecree(t, 0, 'g:mind', 50).ok).toBe(false); // only at a checkpoint
   });
 });
+
+describe('game report', () => {
+  it('lists each checkpoint with actions and outcomes', async () => {
+    const { gameReport } = await import('../shared/sim/report');
+    const { genNudge } = await import('../shared/sim/generations');
+    const s = Sim.create({ seed: 'rep1', size: 64, simple: true, epochs: true, generations: 10, civs: [
+      { name: 'Emberfolk', color: 0xff0000, flag: 0, spec: simpleSpec({ family: 60 }), founders: 24, god: 'player' },
+      { name: 'Tidewalkers', color: 0x0000ff, flag: 1, spec: simpleSpec({}), founders: 24, god: 'rival', temper: 'warlike' }] });
+    genNudge(s, 0, 'trade', 'mind', 'brawn');
+    setEpochLength(s, 5);
+    setDecree(s, 0, 'g:mind', 50);
+    play(s);
+    genNudge(s, 0, 'widen', 'health');
+    setEpochLength(s, 10);
+    play(s);
+    play(s);
+    const txt = gameReport(s, 'test');
+    console.log(txt);
+    expect(txt).toContain('Years 0-5');
+    expect(txt).toContain('decree: no children below 50 Mind');
+    expect(txt).toContain('gift: +Mind from Brawn');
+    expect(s.gen!.history!.length).toBe(3);
+    expect(loadSim(saveSim(s)).gen!.history!.length).toBe(3);
+  });
+});
