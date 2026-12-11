@@ -38,6 +38,10 @@ export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 
 // trait indices (hot path)
 const DEV_FERTILITY = [1, 1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.38];
+/** Road levels: traffic (footsteps over the last ~10 days, decaying) needed to wear a road in, and to keep it. */
+const ROAD_BUILD = 45, ROAD_KEEP = 6;
+/** Railways (once discovered): traffic to lay track on a road, and below which it is torn up again. */
+const RAIL_BUILD = 140, RAIL_KEEP = 50;
 /** How much less happy a sterilized adult becomes (they resent the decree). */
 const DECREE_UNHAPPY = 0.12;
 const tStr = TI.strength, tAgi = TI.agility, tSpd = TI.speed, tEnd = TI.endurance, tDex = TI.dexterity, tCon = TI.constitution,
@@ -1241,10 +1245,16 @@ export class Sim {
       const t = this.traffic[i];
       if (!t && !this.road[i]) continue;
       const wasRoad = this.road[i];
-      const isRoad = w.owner[i] >= 0 && w.building[i] < 0 && !TERRAIN[w.terrain[i]].water && w.terrain[i] !== T.Mountain && (wasRoad ? t > 18 : t > 45);
-      if (isRoad !== !!wasRoad) {
-        this.road[i] = isRoad ? 1 : 0; this.dirty.add(i);
-        if (isRoad && w.wood[i] > 0) { this.ledger.woodLost += w.wood[i]; w.wood[i] = 0; }
+      // wide gaps between the "build" and "abandon" levels so a road (or railway) doesn't flicker on and off as traffic rises and falls
+      const isRoad = w.owner[i] >= 0 && w.building[i] < 0 && !TERRAIN[w.terrain[i]].water && w.terrain[i] !== T.Mountain && (wasRoad ? t > ROAD_KEEP : t > ROAD_BUILD);
+      let v = 0;
+      if (isRoad) {
+        const rails = this.civs[w.owner[i]]?.techs.includes('railways');
+        v = rails && (wasRoad === 2 ? t > RAIL_KEEP : t > RAIL_BUILD) ? 2 : 1;
+      }
+      if (v !== wasRoad) {
+        this.road[i] = v; this.dirty.add(i);
+        if (v && !wasRoad && w.wood[i] > 0) { this.ledger.woodLost += w.wood[i]; w.wood[i] = 0; }
       }
       this.traffic[i] = Math.floor(t * 0.8);
     }
