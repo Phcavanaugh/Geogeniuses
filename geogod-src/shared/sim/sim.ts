@@ -217,16 +217,6 @@ export class Sim {
    * A people's work culture: Work ethic drives how much gets done (and grown), Brawn helps heavy labour, and a
    * people low on Heart loses effort to squabbling. 50 in each = 1. See population.culture in sim.json.
    */
-  /**
-   * Big peoples are harder to feed: above sizeFrom people, food gathered and grown shrinks by sizeDrop for every
-   * doubling (never below sizeMin). Uses the head count from the start of the tick.
-   */
-  sizeMul(civ: number): number {
-    const cc = (this.cfg as any).culture ?? {};
-    const n = this.civCounts()[civ] ?? 0, from = cc.sizeFrom ?? 300;
-    if (n <= from) return 1;
-    return Math.max(cc.sizeMin ?? 0.6, 1 - (cc.sizeDrop ?? 0.1) * Math.log2(n / from));
-  }
   cultureMul(civ: number): number {
     const k = this.civs[civ]?.culture; if (!k) return 1;
     const cc = (this.cfg as any).culture ?? {};
@@ -2356,7 +2346,7 @@ export class Sim {
         }
         const rate = (kind === 'food' ? this.cfg.food.gatherPerTick : this.cfg.wood.chopPerTick)
           * (0.55 + 0.45 * this.tr(p, tStr) + 0.2 * this.tr(p, tAgi) + 0.15 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[skillI]) * this.workMul(p)
-          * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1) * this.sizeMul(p.civ));
+          * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1));
         const carried = kind === 'food' ? p.invFood : p.invWood;
         const got = Math.min(avail, rate, cap - carried);
         if (kind === 'food') { w.food[tile] -= got; p.invFood += got; this.ledger.foodHarvested += got; }
@@ -2415,7 +2405,7 @@ export class Sim {
           b.stage = 1; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
         } else if (b.stage === 2) {
           const suit = agriSuitability(w, b.tile) / 100;
-          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.pEff(p, 'farmYield') * this.mods.farmYieldMul * this.cultureMul(p.civ) * this.sizeMul(p.civ);
+          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.pEff(p, 'farmYield') * this.mods.farmYieldMul * this.cultureMul(p.civ);
           st.store.food += yieldF; this.ledger.foodHarvested += yieldF;
           w.fertility[b.tile] = Math.max(5, w.fertility[b.tile] - this.cfg.farm.fertilityUse);
           b.stage = 0; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;

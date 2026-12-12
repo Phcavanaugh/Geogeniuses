@@ -97,7 +97,7 @@ The report showed a runaway leader (1,219 people, 43 techs, Mind 13) while a Min
   bless peoples under 4 or without a couple.
 - **Work culture (`culture` in sim.json):** gathering, farming and building scale with the people's average Work ethic
   (strongly), Brawn and Heart (mildly); quarrels scale with (50/Heart)^2.
-- **Big peoples are harder to feed:** food gathered and grown drops 10% per doubling above 300 people (floor 60%).
+- **Big peoples are harder to feed:** tried in 0.3.1 and removed in 0.3.2 — food is governed only by production, consumption and storage.
 - **Rival gift trades:** a sensible god pays with its people's strongest gift (stays balanced, never drains what its
   decree protects); other gods never pay with a gift below 35.
 - **Plague power:** sets a separate plague (6x illness damage, no healing, medicine at most halves it). Counts as the

@@ -16,13 +16,10 @@
   "contagion": 0.03
  },
  "culture": {
-  "_doc": "A people's work culture (averages of its adults, 50 = founder): output x (1 + work x (Work/50 - 1)) x (1 + brawn x (Brawn/50 - 1)) x (1 + heart x (Heart/50 - 1)), each clamped. Quarrels scale with (50/Heart)^2. Big peoples: food x (1 - sizeDrop x log2(pop/sizeFrom)), at least sizeMin.",
+  "_doc": "A people's work culture (averages of its adults, 50 = founder): output x (1 + work x (Work/50 - 1)) x (1 + brawn x (Brawn/50 - 1)) x (1 + heart x (Heart/50 - 1)), each clamped. Quarrels scale with (50/Heart)^2.",
   "work": 0.5,
   "brawn": 0.15,
-  "heart": 0.15,
-  "sizeFrom": 300,
-  "sizeDrop": 0.1,
-  "sizeMin": 0.6
+  "heart": 0.15
  },
  "move": {
   "baseTilesPerTick": 6
