@@ -6,7 +6,23 @@
  "foundingAgeMin": 17,
  "foundingAgeMax": 28,
  "population": {
-  "hardCapPerWorld": 3000
+  "hardCapPerWorld": 3000,
+  "wandererYears": 10
+ },
+ "plague": {
+  "_doc": "God-sent plague (the Plague power): damage per day = disease.healthPerDay x damageMul x constitution x max(medicineFloor, sqrt(medicine)); no healing while plagued.",
+  "damageMul": 6,
+  "medicineFloor": 0.5,
+  "contagion": 0.03
+ },
+ "culture": {
+  "_doc": "A people's work culture (averages of its adults, 50 = founder): output x (1 + work x (Work/50 - 1)) x (1 + brawn x (Brawn/50 - 1)) x (1 + heart x (Heart/50 - 1)), each clamped. Quarrels scale with (50/Heart)^2. Big peoples: food x (1 - sizeDrop x log2(pop/sizeFrom)), at least sizeMin.",
+  "work": 0.5,
+  "brawn": 0.15,
+  "heart": 0.15,
+  "sizeFrom": 300,
+  "sizeDrop": 0.1,
+  "sizeMin": 0.6
  },
  "move": {
   "baseTilesPerTick": 6

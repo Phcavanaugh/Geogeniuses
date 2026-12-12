@@ -32,10 +32,12 @@ export const BUILDINGS: Record<string, any> = Object.fromEntries((buildingCfg as
 export interface TechDef { key: string; name: string; era: number; cost: number; requires: string[]; effects: Record<string, number>; unlocks: string[]; desc: string }
 export const TECHS: TechDef[] = (techCfg as any).techs;
 /** Deaths the god causes on purpose: these can kill anyone, even a people's last couple. */
-const DIVINE_DEATHS = new Set(['meteor', 'lightning', 'earthquake', 'eruption', 'smite']);
+const DIVINE_DEATHS = new Set(['meteor', 'lightning', 'earthquake', 'eruption', 'smite', 'plague']);
 export const TECH_BY: Record<string, TechDef> = Object.fromEntries(TECHS.map(t => [t.key, t]));
 export const ERAS: string[] = (techCfg as any).eras;
 const MIND_BUCKET = BUCKETS.findIndex(b => b.key === 'mind');
+const WORK_BUCKET = BUCKETS.findIndex(b => b.key === 'work'), HEART_BUCKET = BUCKETS.findIndex(b => b.key === 'heart'), BRAWN_BUCKET = BUCKETS.findIndex(b => b.key === 'brawn');
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const ADD_EFFECTS = new Set(['fireWarmth', 'coldComfort', 'quarry', 'farmDrought']);
 export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 
@@ -208,7 +210,29 @@ export class Sim {
   }
   maxReserve(p: Person) { return this.cfg.needs.reserveDays * this.dailyNeed(p); }
   workMul(p: Person) {
-    return (0.7 + 0.6 * this.tr(p, tMet)) * (1.06 - 0.12 * this.tr(p, tEff)) * (0.5 + 0.5 * Math.min(1, p.health / 60)) * (p.reserve > 0 ? 1 : 0.6);
+    return (0.7 + 0.6 * this.tr(p, tMet)) * (1.06 - 0.12 * this.tr(p, tEff)) * (0.5 + 0.5 * Math.min(1, p.health / 60)) * (p.reserve > 0 ? 1 : 0.6)
+      * this.cultureMul(p.civ);
+  }
+  /**
+   * A people's work culture: Work ethic drives how much gets done (and grown), Brawn helps heavy labour, and a
+   * people low on Heart loses effort to squabbling. 50 in each = 1. See population.culture in sim.json.
+   */
+  /**
+   * Big peoples are harder to feed: above sizeFrom people, food gathered and grown shrinks by sizeDrop for every
+   * doubling (never below sizeMin). Uses the head count from the start of the tick.
+   */
+  sizeMul(civ: number): number {
+    const cc = (this.cfg as any).culture ?? {};
+    const n = this.civCounts()[civ] ?? 0, from = cc.sizeFrom ?? 300;
+    if (n <= from) return 1;
+    return Math.max(cc.sizeMin ?? 0.6, 1 - (cc.sizeDrop ?? 0.1) * Math.log2(n / from));
+  }
+  cultureMul(civ: number): number {
+    const k = this.civs[civ]?.culture; if (!k) return 1;
+    const cc = (this.cfg as any).culture ?? {};
+    return clamp(1 + (cc.work ?? 0.5) * (k.work / 50 - 1), 0.55, 1.4)
+      * clamp(1 + (cc.brawn ?? 0.15) * (k.brawn / 50 - 1), 0.8, 1.15)
+      * clamp(1 + (cc.heart ?? 0.15) * (k.heart / 50 - 1), 0.8, 1.1);
   }
 
   logEvent(civ: number, kind: string, text: string, important: boolean, who?: number) {
@@ -571,6 +595,19 @@ export class Sim {
       if (p.health <= 0) return this.die(p, temp < lo ? 'cold' : 'heat');
       p.happiness -= 0.01;
     }
+    // a god-sent plague: much harsher than ordinary illness and it stops healing; good health and medicine soften it
+    // but never make a people immune
+    if ((p.plague ?? 0) > 0) {
+      p.plague!--;
+      const pc = (c as any).plague ?? {};
+      const med = Math.max(pc.medicineFloor ?? 0.5, Math.sqrt(this.pEff(p, 'illness')));
+      this.hurt(p, c.disease.healthPerDay * (pc.damageMul ?? 6) * (1.3 - 0.6 * this.tr(p, tCon)) * med * (age < 5 ? 1.4 : 1), 'plague');
+      if (p.plague! > 0 && p.home >= 0) for (const oid of this.buildings[p.home].residents) {
+        const o = this.byId.get(oid);
+        if (o && o !== p && !(o.plague ?? 0) && r.chance((pc.contagion ?? 0.03) * (1.6 - 1.2 * this.tr(o, tDis)))) { o.plague = Math.round(r.range(15, 30)); }
+      }
+      if (p.health <= 0) return this.die(p, 'plague');
+    }
     // illness
     const dis = c.disease;
     const care = this.childCare(p);
@@ -588,7 +625,7 @@ export class Sim {
       if (r.chance(pr)) { p.sick = Math.round(r.range(dis.durationMin, dis.durationMax) * (1.3 - 0.6 * this.tr(p, tHeal))); this.lifeEvent(p, 'sick'); }
     }
     // healing
-    if (p.reserve > 0 && p.hydration > 0.2 && p.health < p.maxHealth) {
+    if (p.reserve > 0 && p.hydration > 0.2 && p.health < p.maxHealth && !(p.plague ?? 0)) {
       p.health = Math.min(p.maxHealth, p.health + c.health.healPerDay * (0.3 + 1.4 * this.tr(p, tHeal)) * p.fed * (p.sick ? 0.4 : 1) * (1 + mutEffect(p.mx, 'heal')));
       if (p.sick > 1 && mutEffect(p.mx, 'heal')) p.sick--;
     }
@@ -613,7 +650,9 @@ export class Sim {
     if (this.isAdult(p) && st.members.length > 3 && !((this.civs[p.civ].buffs.calm ?? 0) > this.tick) && r.next() > this.sEff(st.id).calm) {
       const scarcity = st.store.food < st.members.length ? 1.8 : 1;
       const pr = c.conflict.dailyChanceAggressive * Math.pow(this.tr(p, tAggr) * 2, 2) * scarcity
-        * (1.3 - 0.6 * this.tr(p, tPat)) * (1.2 - 0.4 * this.tr(p, tEmp)) * (0.8 + 0.4 * this.tr(p, tAmb));
+        * (1.3 - 0.6 * this.tr(p, tPat)) * (1.2 - 0.4 * this.tr(p, tEmp)) * (0.8 + 0.4 * this.tr(p, tAmb))
+        // a people low on Heart fights far more (and a high-Heart people hardly at all)
+        * clamp(Math.pow(50 / Math.max(5, this.civs[p.civ].culture?.heart ?? 50), 2), 0.4, 6);
       if (r.chance(pr)) {
         const oid = st.members[r.int(st.members.length)];
         const o = this.byId.get(oid);
@@ -794,6 +833,26 @@ export class Sim {
   }
 
   /** True if civilization `civ` has at most n living people (stops counting early). */
+  /** Head counts per people, recounted at most once a tick. */
+  civCounts(): number[] {
+    const self = this as any;
+    if (self._cntTick === this.tick && self._cnt) return self._cnt;
+    const c = new Array(this.civs.length).fill(0);
+    for (const o of this.people) c[o.civ]++;
+    self._cntTick = this.tick; self._cnt = c;
+    return c;
+  }
+  /**
+   * The world's population limit (for speed) is shared fairly: once the world is full, only peoples above an even
+   * share of it stop having children, so one huge people can't stop everyone else's births.
+   */
+  worldFull(civ: number): boolean {
+    const cap = this.cfg.population.hardCapPerWorld;
+    if (this.people.length < cap) return false;
+    if (this.people.length >= cap * 1.25) return true; // hard stop well past the limit, for speed
+    const alive = this.civs.filter(c => c.alive).length || 1;
+    return this.civCounts()[civ] >= cap / alive;
+  }
   civPopAtMost(civ: number, n: number): boolean {
     let k = 0;
     for (const o of this.people) if (o.civ === civ && ++k > n) return false;
@@ -830,7 +889,7 @@ export class Sim {
     const blessed = (this.civs[f.civ].buffs.fertility ?? 0) > this.tick ? 1.6 : 1;
     // lean times ahead: when a village is eating through its stores, fewer babies are conceived
     const outlook = this.settlements[f.settlement]?.outlook ?? 1;
-    const full = this.people.length >= this.cfg.population.hardCapPerWorld ? 0 : 1; // performance cap per world
+    const full = this.worldFull(f.civ) ? 0 : 1; // performance cap per world, shared fairly
     // demographic transition: families get smaller as a civilization develops
     const devF = DEV_FERTILITY[Math.min(DEV_FERTILITY.length - 1, this.era(this.civs[f.civ]))];
     const fit = fitMul(f, sel, ss) * fitMul(m, sel, ss);
@@ -1061,14 +1120,16 @@ export class Sim {
    */
   researchDaily(c: Civ) {
     const tc = techCfg as any;
-    let n = 0, mind = 0, f = 0;
+    let n = 0, mind = 0, f = 0, work = 0, heart = 0, brawn = 0;
     for (const p of this.people) {
       if (p.civ !== c.id || !this.isAdult(p)) continue;
       n++;
       mind += bucketScore(p.p, MIND_BUCKET);
+      work += bucketScore(p.p, WORK_BUCKET); heart += bucketScore(p.p, HEART_BUCKET); brawn += bucketScore(p.p, BRAWN_BUCKET);
       f += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.4 + 0.6 * p.fed) * (1.2 - 0.5 * this.tr(p, tSpi)) /* the devout question less */ * (1 + mutEffect(p.mx, 'knowledge'));
     }
     if (!n) { c.rMul = 0; return; }
+    c.culture = { work: work / n, heart: heart / n, brawn: brawn / n };
     const mf = Math.max(tc.mindFactorMin ?? 0.1, Math.pow(Math.max(0, mind / n) / 50, 2));
     // scholars, traders and explorers add ideas person by person; scale them the same way (Mind, and √ of numbers)
     c.rMul = mf * Math.min(1, Math.sqrt(tc.rMulPop ?? 25) / Math.sqrt(n));
@@ -2295,7 +2356,7 @@ export class Sim {
         }
         const rate = (kind === 'food' ? this.cfg.food.gatherPerTick : this.cfg.wood.chopPerTick)
           * (0.55 + 0.45 * this.tr(p, tStr) + 0.2 * this.tr(p, tAgi) + 0.15 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[skillI]) * this.workMul(p)
-          * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1));
+          * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1) * this.sizeMul(p.civ));
         const carried = kind === 'food' ? p.invFood : p.invWood;
         const got = Math.min(avail, rate, cap - carried);
         if (kind === 'food') { w.food[tile] -= got; p.invFood += got; this.ledger.foodHarvested += got; }
@@ -2354,7 +2415,7 @@ export class Sim {
           b.stage = 1; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
         } else if (b.stage === 2) {
           const suit = agriSuitability(w, b.tile) / 100;
-          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.pEff(p, 'farmYield') * this.mods.farmYieldMul;
+          const yieldF = this.cfg.farm.yield * (0.3 + 0.9 * suit) * (0.6 + 0.4 * eff) * this.pEff(p, 'farmYield') * this.mods.farmYieldMul * this.cultureMul(p.civ) * this.sizeMul(p.civ);
           st.store.food += yieldF; this.ledger.foodHarvested += yieldF;
           w.fertility[b.tile] = Math.max(5, w.fertility[b.tile] - this.cfg.farm.fertilityUse);
           b.stage = 0; b.growth = 0; this.dirty.add(b.tile); p.actTicks = 0;
@@ -2629,12 +2690,59 @@ export class Sim {
       if (!pop.length) { delete this.selection[c.id]; continue; }
       this.selection[c.id] = computeSelection(y, pop, this.years.filter(x => x.civ === c.id).slice(-5), this.era(c), this.selection[c.id]);
     }
+    this.wanderers();
     this.yrByCiv = {};
     this.yr = { births: 0, deaths: 0, causes: {}, deathAges: [] };
     // rival gods act only when the player gets the chance to bless (see the worker), not every year
     // genomes of the dead are only needed for a pending birth; drop older ones to bound memory
     const cutoff = this.tick - 400 * this.cfg.ticksPerDay;
     for (const d of this.dead.values()) if (d.genome && d.died < cutoff) d.genome = undefined;
+  }
+
+  /** True if a people still has someone of each sex who can have children (now or once grown). */
+  hasCouple(civ: number): boolean {
+    let m = false, f = false;
+    for (const p of this.people) {
+      if (p.civ !== civ || this.ageYears(p) > this.fertileYears(p)) continue;
+      if (p.sex === 0) m = true; else f = true;
+      if (m && f) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A people left without anyone who can start a family (say a lone survivor) isn't left as a ghost: once in a while a
+   * young couple of wanderers from a neighbouring people joins them, bringing that people's genes. Never more often than
+   * every wandererYears.
+   */
+  wanderers() {
+    const every = (this.cfg.population.wandererYears ?? 10) * this.cfg.daysPerYear * this.cfg.ticksPerDay;
+    for (const c of this.civs) {
+      if (!c.alive || this.hasCouple(c.id)) continue;
+      const cc = c as any;
+      if (cc.wanderersAt && this.tick - cc.wanderersAt < every) continue;
+      const st = this.settlements.filter(s => s.civ === c.id && s.members.length).sort((a, b) => b.members.length - a.members.length)[0];
+      if (!st) continue;
+      const r = new Rng(this.seed, 'wanderers:' + c.id + ':' + this.tick);
+      // neighbours: the nearest other people with young adults to spare
+      const others = this.civs.filter(o => o.alive && o.id !== c.id);
+      let donor: Civ | null = null, best = Infinity;
+      for (const o of others) {
+        const os = this.settlements.filter(s => s.civ === o.id && s.members.length);
+        for (const x of os) { const d = this.dist(x.center, st.center); if (d < best) { best = d; donor = o; } }
+      }
+      const youth = donor ? this.people.filter(p => p.civ === donor!.id && this.isAdult(p) && this.ageYears(p) < 30) : [];
+      for (const sex of [0, 1] as const) {
+        const pool = youth.filter(p => p.sex === sex);
+        const src = pool.length ? pool[r.int(pool.length)] : null;
+        const { genome, pheno } = src ? { genome: Float32Array.from(src.genome), pheno: Uint8Array.from(src.p) } : founderGenome(c.spec, r);
+        const born = this.tick - Math.round((18 + r.int(6)) * this.cfg.ticksPerDay * this.cfg.daysPerYear);
+        const p = this.newPerson(genome, pheno, sex, born, c.id, st.id, -1, -1, 0, this.randomNear(st.center, 2));
+        p.reserve = this.maxReserve(p); this.lifeEvent(p, 'settler');
+      }
+      cc.wanderersAt = this.tick;
+      this.logEvent(c.id, 'migration', `A young couple of wanderers${donor ? ` from ${donor.name}` : ''} joins ${c.name} in ${st.name}, so the people can carry on.`, true);
+    }
   }
 
   /** Deterministic fingerprint used by replay and save/load tests. */
