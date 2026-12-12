@@ -357,7 +357,7 @@ export class Sim {
       this.lifeEvent(p, 'founder');
     }
     civ.founderStats = this.traitStats(this.people.filter(p => p.civ === civId));
-    // founders arrive with provisions for a season, so a slow first year isn't a death sentence
+    // founders arrive with a year and a half of food (foundingProvisionDays), so the first winters are survivable
     const prov = setup.founders * (this.cfg.foundingProvisionDays ?? 120);
     st.store.food += prov; this.ledger.foodProvisions = (this.ledger.foodProvisions ?? 0) + prov;
     this.logEvent(civId, 'founding', `${setup.name} founded ${st.name} with ${setup.founders} settlers.`, true);

@@ -82,6 +82,7 @@ describe('simulation', () => {
     for (const t of ['ocean', 'lake']) void t;
     (s.cfg as any) = JSON.parse(JSON.stringify(s.cfg)); s.cfg.food.gatherPerTick = 0; s.cfg.farm.yield = 0;
     s.rebuildChunks();
+    for (const st of s.settlements) st.store.food = 0; // no founding provisions either
     s.step(YEAR / 2);
     const starved = [...s.dead.values()].filter(d => d.cause === 'starvation').length;
     expect(starved).toBeGreaterThan(10);

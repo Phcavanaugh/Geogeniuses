@@ -1,7 +1,7 @@
 {
  "_doc": "Simulation tuning. Units: 1 tick = 1/4 day; 360 days per year; 1 food unit = one average adult's daily need.",
  "ticksPerDay": 4,
- "foundingProvisionDays": 120,
+ "foundingProvisionDays": 540,
  "daysPerYear": 360,
  "foundingAgeMin": 17,
  "foundingAgeMax": 28,

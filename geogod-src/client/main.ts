@@ -18,7 +18,7 @@ import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
 const gameEl = document.getElementById('game')!;
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 
 // ---------------- worker bridge ----------------
 let worker: Worker | null = null;
