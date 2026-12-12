@@ -115,6 +115,12 @@ export interface Civ {
   godReady?: Record<string, number>;
   /** Rival gods only: the gift they are building up. */
   godFocus?: string;
+  /** Rival gods only: mana before income, mana earned and mana spent at the latest checkpoint (for the game report). */
+  godManaFlow?: { open: number; earned: number; spent: number };
+  /** Nobody may declare war on this people until this tick (a breather after losing a war). */
+  protectedUntil?: number;
+  /** Research multiplier from Mind and population size, refreshed daily (used by scholars, traders, explorers). */
+  rMul?: number;
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }
@@ -141,4 +147,8 @@ export type GodTemper = 'sensible' | 'nurturing' | 'warlike' | 'scholarly' | 'tr
 export interface CivSetup { name: string; color: number; flag: number; spec: FounderSpec; founders: number; god?: CivGod; temper?: GodTemper }
 
 export type RelationState = 'none' | 'peace' | 'ally' | 'war';
-export interface Relation { a: number; b: number; opinion: number; state: RelationState; contact: boolean; since: number; weariness: number; truceUntil: number; deaths: [number, number]; traded: number }
+export interface Relation { a: number; b: number; opinion: number; state: RelationState; contact: boolean; since: number; weariness: number; truceUntil: number; deaths: [number, number]; traded: number;
+  /** Set once the two peoples have ever met (so meeting again after drifting apart isn't news). */
+  met?: boolean;
+  /** War only: each side's population when the war began, and how many each has lost since (killed or captured). */
+  pop0?: [number, number]; lost?: [number, number] }

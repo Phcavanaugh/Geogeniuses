@@ -72,6 +72,23 @@ Changes made after a 180-year report where every rival died out and the player's
   hungry, mana at the checkpoint and how much was spent, each power's price, rival gods' mana, repeated events shown
   once with a count, and up to 150 events per stretch.
 
+## Checkpoint balance pass 2 (v0.3.0, from a 185-year game report)
+The report showed a runaway leader (1,219 people, 43 techs, Mind 13) while a Mind-98 people sat in the Ancient era.
+- **Tech follows Mind and numbers:** research per day = `researchScale` × √adults × (average Mind ÷ 50)² (techs.json).
+  Scholars, traders and explorers are scaled the same way (`Civ.rMul`). `eraMinPopulation` lowered to 20/30/45/60/80.
+- **Tech spreads by contact:** neighbours at peace with villages within `tradeTechDistance` trade ideas monthly
+  (`tradeTechChance` × learner's Mind factor, damped when far behind); migrants and captured villagers can bring a tech.
+- **Wars:** a war ends once either side has lost `maxWarLoss` (20%) of its people at the start (killed or captured);
+  the loser can't be attacked by anyone for `protectYears`; pair truce stays at `truceYears` (25). Attacking a much
+  weaker people costs the attacker's god `bullyManaCost` mana and makes the others warmer to the victim.
+- **Food:** villages eating through their stores split (up to `shortExtraVillages` past the village limit, onto the
+  people's own unsettled land); sea colonies get `shipFoodYears` (4) years of food.
+- **Rival gods** spend mana above a 60 reserve each checkpoint (same doubling prices as the player) and issue
+  eugenics decrees (bottom 15% of a gift) when they have 15+ adults and didn't shrink.
+- **Fertility blessings stack:** each extra use adds two more years. A warning shows when a decree works against one.
+- **Report:** food warnings and famines summed per village; weather logged once; tech counts; rival mana flow;
+  "meet for the first time" only once per pair.
+
 ## Performance
 Single-thread throughput is about 750,000 person-ticks per second in Node 22 (harness tick rates per run are
 in the report). In the browser the worker reports the speed actually achieved; on a 2020-era laptop 32× is

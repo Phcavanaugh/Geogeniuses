@@ -17,6 +17,11 @@ const civs = [
   { name: 'Sunhollow', color: 0xe0c030, flag: 2, spec: simpleSpec({}), founders: 20, god: 'rival' as const, temper: 'nurturing' as const },
   { name: 'Mossborn', color: 0x30a050, flag: 3, spec: simpleSpec({}), founders: 20, god: 'none' as const },
 ];
+// TEMPERS=player,scholarly,warlike,sensible sets who guides each civ (player, none, or a rival temperament)
+if (process.env.TEMPERS) process.env.TEMPERS.split(',').forEach((t, i) => {
+  const c = civs[i] as any; if (!c) return;
+  if (t === 'player' || t === 'none') { c.god = t; delete c.temper; } else { c.god = 'rival'; c.temper = t; }
+});
 // SNAP=<file>: resume from it if it exists, and save after every stretch (long games survive restarts)
 const snap = process.env.SNAP;
 const sim = snap && existsSync(snap) ? loadSim(readFileSync(snap, 'utf8')) : Sim.create({ seed, size, simple: true, generations: stretch, epochs: true, civs, disasters: true });

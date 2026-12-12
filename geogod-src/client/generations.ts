@@ -124,6 +124,7 @@ export function openGenPanel(reports: GenReport[], opts: PlanOpts): Promise<Plan
         r.madeThisRound.map(m => m.action === 'trade' ? `more ${B[m.bucket].name} (from ${B[m.from!].name})` : `${B[m.bucket].name} stirred up`).join(' · ')));
 
       if (r.epochs && r.planning && mine && opts.decree) box.appendChild(decreeBox(r));
+      if (r.planning && mine && r.warning) box.appendChild(h('div', { class: 'decree-warn' }, r.warning));
       box.appendChild(foot(r));
     };
 

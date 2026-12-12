@@ -63,7 +63,8 @@ export interface GenState {
   decrees?: Record<number, Decree>;
   decreeStats?: Record<number, { affected: number; blocked: number }>;
   /** What was planned at the checkpoint that started the current stretch (for the game report). */
-  pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number; manaOpen?: number; godMana?: Record<number, number> };
+  pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number; manaOpen?: number; godMana?: Record<number, number>;
+    godFlow?: Record<number, { open: number; earned: number; spent: number }> };
   /** Powers used at the current checkpoint (each extra use of the same power costs double). */
   powerUses?: Record<string, number>;
   /** Mana when the current checkpoint opened (before the player spent any). */
@@ -85,6 +86,10 @@ export interface StretchCiv {
   hungry?: number; hungryWorst?: { share: number; year: number };
   /** Rival gods: mana left after this checkpoint's spending. */
   godMana?: number;
+  /** Rival gods: mana at the checkpoint before income, earned for the years before it, and spent there. */
+  godFlow?: { open: number; earned: number; spent: number };
+  /** How many technologies this people knows at the end of the stretch. */
+  techs?: number;
 }
 export interface Stretch {
   round: number; fromYear: number; toYear: number; years: number;
@@ -94,6 +99,8 @@ export interface Stretch {
   manaBefore: number; manaGained: number; manaAfter: number;
   /** Mana the player had when the checkpoint opened (before spending). */
   manaOpen?: number;
+  /** Villages that ran short of food during the stretch (one line each instead of a warning every year). */
+  food?: string[];
 }
 const REPORT_KINDS = new Set(['war', 'peace', 'alliance', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood', 'drought', 'wildfire', 'tech', 'era',
   'migration', 'founding', 'shortage', 'abandoned', 'destroyed', 'raremutation', 'deed', 'milestone', 'agriculture', 'battle', 'breach', 'trade', 'contact']);
@@ -150,7 +157,22 @@ export function setDecree(sim: Sim, civ: number, target: string | null, threshol
   const known = target.startsWith('t:') ? TI[target.slice(2)] != null : !!BUCKET_BY[target.slice(2)];
   if (!known) return { ok: false, message: 'Unknown gift or trait.' };
   g.decrees[civ] = { target, threshold: Math.max(0, Math.min(100, Math.round(threshold))) };
-  return { ok: true, message: `Decree issued: nobody below ${g.decrees[civ].threshold} ${decreeName(target)} may have children.` };
+  const warn = decreeFertilityWarning(sim, civ);
+  return { ok: true, message: `Decree issued: nobody below ${g.decrees[civ].threshold} ${decreeName(target)} may have children.${warn ? ' ' + warn : ''}` };
+}
+
+/**
+ * A decree and a fertility blessing pull in opposite directions: the blessing makes more babies, the decree bars
+ * people from having them. Returns a warning when both are set for the coming stretch and the decree bars a big share.
+ */
+export function decreeFertilityWarning(sim: Sim, civ: number): string {
+  const g = sim.gen, d = g?.decrees?.[civ], c = sim.civs[civ];
+  if (!g || !d || !c || (c.buffs.fertility ?? 0) <= sim.tick) return '';
+  const adults = sim.people.filter(p => p.civ === civ && sim.isAdult(p));
+  if (!adults.length) return '';
+  const barred = adults.filter(p => decreeScore(p.p, d.target) < d.threshold).length;
+  if (barred < Math.max(1, adults.length * 0.15)) return '';
+  return `Warning: your decree bars ${barred} of ${adults.length} adults from having children, which works against the fertility blessing.`;
 }
 
 /** True once the current generation has run its full length. */
@@ -185,10 +207,13 @@ export function startGeneration(sim: Sim) {
     for (const e of sim.events) if (e.t === sim.tick && (e.kind === 'power' || e.kind === 'deed') && e.civ === c.id) actions.push(`${e.kind}: ${e.text}`);
     const d = g.decrees?.[c.id];
     if (d) actions.push(`decree: no children below ${d.threshold} ${decreeName(d.target)}`);
+    const warn = godOf(c) === 'player' && decreeFertilityWarning(sim, c.id);
+    if (warn) actions.push(`warning: decree works against the fertility blessing`);
     if (actions.length) plan.push({ civ: c.id, actions });
   }
   g.pending = { fromYear: sim.year, plan, techs: Object.fromEntries(sim.civs.map(c => [c.id, [...c.techs]])), manaBefore: Math.round(sim.god.mana), manaOpen: g.manaOpen,
-    godMana: Object.fromEntries(sim.civs.filter(c => godOf(c) === 'rival').map(c => [c.id, Math.round(c.godMana ?? 0)])) };
+    godMana: Object.fromEntries(sim.civs.filter(c => godOf(c) === 'rival').map(c => [c.id, Math.round(c.godMana ?? 0)])),
+    godFlow: Object.fromEntries(sim.civs.filter(c => godOf(c) === 'rival' && c.godManaFlow).map(c => [c.id, { ...c.godManaFlow! }])) };
   g.decreeStats = {};
   for (const [k, d] of Object.entries(g.decrees ?? {})) {
     const civ = +k, c = sim.civs[civ];
@@ -261,7 +286,7 @@ function recordStretch(sim: Sim, manaBefore: number, gained: number) {
       if (y.pop > 0 && (!worstFed || y.avgFed < worstFed.fed)) worstFed = { fed: r2(y.avgFed), year: y.year + 1 };
     }
     civs.push({
-      low, high, worstFed, godMana: pend?.godMana?.[c.id], hungry: hn ? r2(hd / hn) : undefined, hungryWorst,
+      low, high, worstFed, godMana: pend?.godMana?.[c.id], godFlow: pend?.godFlow?.[c.id], techs: c.techs.length, hungry: hn ? r2(hd / hn) : undefined, hungryWorst,
       civ: c.id, name: c.name, god: godOf(c), popStart: l.popStart, pop: l.pop, births: l.births, deaths: l.deaths, causes: l.causes,
       fed: r2(l.fed), health: r2(l.health), happiness: r2(l.happiness),
       gifts: BUCKETS.map((b, i) => ({ key: b.key, mean: stats[i].mean, change: l.change[i] ?? 0, sd: stats[i].sd })),
@@ -272,18 +297,25 @@ function recordStretch(sim: Sim, manaBefore: number, gained: number) {
   }
   // the same thing in the same year (a dry year felt by every people, a village's famine noted again) is shown once with a count
   const events: string[] = [], at = new Map<string, number>(), times: number[] = [];
+  // food warnings and famines are summed up per village rather than listed every year
+  const short = new Map<string, { years: Set<number>; famines: number }>();
+  const village = (name: string) => { let v = short.get(name); if (!v) short.set(name, v = { years: new Set(), famines: 0 }); return v; };
   for (const e of sim.events) {
     if (e.t < g.startTick || !e.important || !REPORT_KINDS.has(e.kind)) continue;
+    if (e.kind === 'shortage') { const m = /^(.+?) \(\d+ people\)/.exec(e.text); if (m) { village(m[1]).years.add(Math.floor(e.t / tpy)); continue; } }
+    if (e.kind === 'famine') { const m = /^Famine grips (.+?):/.exec(e.text); if (m) { const v = village(m[1]); v.famines++; v.years.add(Math.floor(e.t / tpy)); continue; } }
     const line = `y${Math.floor(e.t / tpy)}: ${e.text}`;
     const k = at.get(line);
     if (k != null) { times[k]++; continue; }
     at.set(line, events.length); events.push(line); times.push(1);
   }
   const all = events.map((l, i) => (times[i] > 1 ? `${l} (x${times[i]})` : l));
+  const food = [...short.entries()].sort((a, b) => b[1].years.size - a[1].years.size || b[1].famines - a[1].famines)
+    .map(([name, v]) => `${name}: food short ${v.years.size} of ${g.years} yr${v.famines ? `, ${v.famines} famine${v.famines === 1 ? '' : 's'}` : ''}`);
   const MAX = 150;
   const ev = all.length > MAX ? [...all.slice(0, MAX / 2), `… ${all.length - MAX} more …`, ...all.slice(-MAX / 2)] : all;
   g.history ??= [];
-  g.history.push({ round: g.round, fromYear: pend?.fromYear ?? g.startYear, toYear: sim.year, years: g.years, plan: pend?.plan ?? [], civs, events: ev,
+  g.history.push({ round: g.round, fromYear: pend?.fromYear ?? g.startYear, toYear: sim.year, years: g.years, plan: pend?.plan ?? [], civs, events: ev, food,
     manaBefore, manaGained: gained, manaAfter: Math.round(sim.god.mana), manaOpen: pend?.manaOpen });
   if (g.history.length > 300) g.history.splice(0, g.history.length - 300);
   g.pending = undefined;
@@ -331,6 +363,8 @@ export interface GenReport extends YearReport {
   decree: Decree | null;
   /** The last stretch's decree and its effect, if there was one. */
   lastDecree: DecreeResult | null;
+  /** A decree that works against a fertility blessing set for the same stretch. */
+  warning: string;
 }
 
 export function genReports(sim: Sim): GenReport[] {
@@ -355,6 +389,7 @@ export function genReports(sim: Sim): GenReport[] {
     r.manaGained = g.manaGained;
     r.epochs = !!g.epochs; r.pointsMax = g.pointsMax ?? GEN_CFG.nudges; r.lengths = GEN_CFG.epochLengths;
     r.decree = g.decrees?.[c.id] ?? null; r.lastDecree = last?.decree ?? null;
+    r.warning = godOf(c) === 'player' ? decreeFertilityWarning(sim, c.id) : '';
     return r;
   });
 }

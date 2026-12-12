@@ -8,6 +8,7 @@ import { MUTS, NM, expressedMask, applyMutTraits } from '../genetics/mutations';
 import { Rng } from '../rng';
 import { getRel, sendWarParty } from './diplomacy';
 import { spawnAnimals } from './animals';
+import { decreeFertilityWarning } from './generations';
 
 export interface PowerDef { key: string; name: string; cat: string; mana: number; cooldown: number; radius: number; target: 'tile' | 'person' | 'civ'; weekly: boolean; confirm?: boolean; desc: string }
 export const POWERS: PowerDef[] = (powerCfg as any).powers;
@@ -107,7 +108,8 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     case 'unleash_wolves': { if (!isWalkable(w, tile)) return { ok: false, message: 'Choose land' }; const before = sim.animals.length; spawnAnimals(sim, 'wolf', tile, 4); for (const a of sim.animals.slice(before)) a.hunger = 0.8; msg = 'Howls fill the night: a hungry wolf pack appears.'; break; }
     case 'heal': for (const p of peopleNear(sim, tile, def.radius)) { p.health = p.maxHealth; p.sick = 0; } msg = 'A warm light heals the sick and wounded.'; break;
     case 'feast': {
-      const st = sim.settlements.find(s => s.civ === civ!.id); if (!st) return { ok: false, message: 'No settlement' };
+      // the hungriest living village of this people
+      const st = sim.settlements.filter(s => s.civ === civ!.id && s.members.length).sort((a, b) => a.store.food / a.members.length - b.store.food / b.members.length)[0] ?? sim.settlements.find(s => s.civ === civ!.id); if (!st) return { ok: false, message: 'No settlement' };
       st.store.food += 300; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + 300; msg = `A feast appears in ${st.name}.`; break;
     }
     case 'rain': sim.weatherOverride.rainYear = sim.year; sim.weatherOverride.rain = 1.5; msg = 'Gentle rains fall for the rest of the year.'; break;
@@ -119,7 +121,16 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
       if (!k) return { ok: false, message: 'No growing crops to bless' };
       msg = `${k} fields ripen overnight.`; break;
     }
-    case 'fertility': civ!.buffs.fertility = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; msg = `${civ!.name} is blessed with children.`; break;
+    case 'fertility': {
+      // each blessing lasts two years; blessing again while one is running adds two more years on the end
+      const yr = sim.cfg.daysPerYear * sim.cfg.ticksPerDay, end = Math.max(sim.tick, civ!.buffs.fertility ?? 0) + 2 * yr;
+      civ!.buffs.fertility = end;
+      const yrs = Math.round((end - sim.tick) / yr);
+      msg = `${civ!.name} is blessed with children${yrs > 2 ? ` (for the next ${yrs} years)` : ''}.`;
+      const warn = decreeFertilityWarning(sim, civ!.id);
+      if (warn) msg += ' ' + warn;
+      break;
+    }
     case 'calm': civ!.buffs.calm = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; msg = `A deep calm settles over ${civ!.name}.`; break;
     case 'encourage_peace': {
       for (const o of sim.civs) if (o.id !== civ!.id && o.alive) { const rel = getRel(sim, civ!.id, o.id); rel.opinion = Math.min(100, rel.opinion + 40); if (rel.state === 'war') rel.weariness = 1e6; }

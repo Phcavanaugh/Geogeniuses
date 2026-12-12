@@ -45,12 +45,15 @@ export function gameReport(sim: Sim, version = ''): string {
           ? ` · low ${c.low.pop} (y${c.low.year}), high ${c.high.pop} (y${c.high.year})` : '';
         if (range) out.push(`    population during the stretch:${range.slice(2)}`);
         const hungry = c.hungry != null && c.hungryWorst ? ` · hungry ${pct(c.hungry)} of days${c.hungryWorst.share > c.hungry + 0.02 ? ` (worst y${c.hungryWorst.year}: ${pct(c.hungryWorst.share)})` : ''}` : '';
-        out.push(`    fed ${pct(c.fed)}${c.worstFed && c.worstFed.fed < c.fed - 0.03 ? ` (worst year ${pct(c.worstFed.fed)}, y${c.worstFed.year})` : ''}${hungry} · health ${pct(c.health)} · happy ${pct(c.happiness)} · ${c.settlements} village${c.settlements === 1 ? '' : 's'} · era ${c.era}${c.godMana != null ? ` · rival god's mana ${c.godMana}` : ''}`);
+        out.push(`    fed ${pct(c.fed)}${c.worstFed && c.worstFed.fed < c.fed - 0.03 ? ` (worst year ${pct(c.worstFed.fed)}, y${c.worstFed.year})` : ''}${hungry} · health ${pct(c.health)} · happy ${pct(c.happiness)} · ${c.settlements} village${c.settlements === 1 ? '' : 's'} · era ${c.era}${c.techs != null ? ` · ${c.techs} techs` : ''}`);
+        if (c.godFlow) out.push(`    rival god's mana: ${c.godFlow.open} +${c.godFlow.earned} earned, ${c.godFlow.spent} spent, ${c.godMana ?? c.godFlow.open + c.godFlow.earned - c.godFlow.spent} left`);
+        else if (c.godMana != null) out.push(`    rival god's mana: ${c.godMana} left`);
         out.push(`    gifts: ${c.gifts.map(x => `${Math.round(x.mean)} (${sign(x.change)})`).join(' / ')}`);
         if (c.favoured.length) out.push(`    nature favoured: ${c.favoured.join(', ')}`);
         if (c.techsGained.length) out.push(`    new tech: ${c.techsGained.join(', ')}`);
         if (c.decree) out.push(`    decree result: below ${c.decree.threshold} ${decreeName(c.decree.target)} -> ${c.decree.affected} barred, ~${c.decree.blocked} births prevented`);
       }
+      if (s.food?.length) { out.push('  Food trouble:'); for (const f of s.food) out.push('    ' + f); }
       if (s.events.length) { out.push('  Events:'); for (const e of s.events) out.push('    ' + e); }
     }
     out.push('');
