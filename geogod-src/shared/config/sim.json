@@ -134,7 +134,11 @@
   "spacing": 12,
   "maxSettlementsPerCiv": 12,
   "extraSettlementsPerEra": 2,
-  "famineFed": 0.5
+  "famineFed": 0.5,
+  "shortMonths": 12,
+  "shortMinPop": 30,
+  "shortExtraVillages": 4,
+  "shipFoodYears": 4
  },
  "logistics": {
   "_doc": "Monthly food checks per village: warnings, fewer births when food is running out, and carts sharing food between a people's villages.",
@@ -171,7 +175,13 @@
   "underdogRatio": 0.8,
   "bullyRatio": 2.5,
   "bullyChanceMul": 0.25,
-  "bullyOpinionCost": 20,
+  "bullyOpinionCost": 35,
+  "bullyManaCost": 40,
+  "bullyVictimSympathy": 15,
+  "maxWarLoss": 0.2,
+  "protectYears": 10,
+  "tradeTechDistance": 40,
+  "tradeTechMinOpinion": -30,
   "allyThreshold": 60,
   "warriorShare": 0.2,
   "raidRange": 70,

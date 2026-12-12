@@ -40,6 +40,7 @@ describe('later eras', () => {
     const s = mk('era', 64);
     const c = s.civs[0];
     c.techs = ['fire', 'stone_tools', 'forage_lore', 'agriculture', 'fishing', 'pottery', 'herbalism', 'carpentry', 'weaving', 'wells', 'domestication', 'writing', 'bronze', 'wheel', 'masonry', 'irrigation', 'mathematics'];
-    expect(s.chooseResearch(c)).toBeNull(); // 20 people < 60 needed for Medieval
+    s.people = s.people.filter((p, i) => p.civ !== 0 || i < 12); // 12 people < 20 needed for Medieval
+    expect(s.chooseResearch(c)).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ const GEN_BOOST = { ...GEN, smallMutationChancePerAllele: GEN.smallMutationChanc
 import { World, generateWorld, nbrs4, nbrs8, seasonalOffset, isWalkable, agriSuitability } from '../world/world';
 import { T, TERRAIN } from '../world/terrain';
 import { lineClear, findPath, setGateRule, passable } from '../world/path';
-import { BUCKET_BY, applyBlessing, bucketStats, BlessAction, adaptGenome, decreeScore } from '../genetics/buckets';
+import { BUCKET_BY, applyBlessing, bucketStats, BlessAction, adaptGenome, decreeScore, bucketScore, BUCKETS } from '../genetics/buckets';
 import { initGenerations, type GenState } from './generations';
 import { computeSelection, fitMul, Selection } from './selection';
 import { NT, TI, founderGenome, inheritGenome, expressPhenotype, FounderSpec } from '../genetics/genetics';
@@ -21,7 +21,7 @@ export const DIFFICULTY: Record<string, any> = (scenarioCfg as any).difficulty;
 import { NM, MUTS, emptyMutAlleles, expressedMask, inheritMuts, applyMutTraits, mutEffect } from '../genetics/mutations';
 import { computeDrinkField, computeLandmass } from '../world/world';
 import { animalsTick, animalsDaily, spawnInitialAnimals, findGame, huntAttempt, ANIMALS, Animal } from './animals';
-import { diplomacyMonthly, enemiesOf, atWar, combatPower, conquer, getRel, strength } from './diplomacy';
+import { diplomacyMonthly, enemiesOf, atWar, combatPower, conquer, getRel, strength, recordWarLoss } from './diplomacy';
 import { makeName, makePlaceName } from './names';
 import {
   Act, Job, Person, DeadRecord, Building, Settlement, Civ, SimEvent, YearStat, Ledger, CivSetup, TraitStat, NSKILL, LifeEvent, Relation,
@@ -35,6 +35,7 @@ export const TECHS: TechDef[] = (techCfg as any).techs;
 const DIVINE_DEATHS = new Set(['meteor', 'lightning', 'earthquake', 'eruption', 'smite']);
 export const TECH_BY: Record<string, TechDef> = Object.fromEntries(TECHS.map(t => [t.key, t]));
 export const ERAS: string[] = (techCfg as any).eras;
+const MIND_BUCKET = BUCKETS.findIndex(b => b.key === 'mind');
 const ADD_EFFECTS = new Set(['fireWarmth', 'coldComfort', 'quarry', 'farmDrought']);
 export const isHome = (b: Building) => (BUILDINGS[b.type]?.housing || 0) > 0;
 
@@ -435,8 +436,10 @@ export class Sim {
     this.weather = { year: y, rain: Math.max(0.2, Math.min(1.8, r.normal(mo.rainMean, this.cfg.weather.rainSd * mo.rainSdMul))), temp: r.normal(0, this.cfg.weather.tempSd * mo.tempSdMul) };
     if (y > 0) this.scenarioEvents(y);
     if (y > 0) {
-      if (this.weather.rain < 0.6) for (const c of this.civs) if (c.alive) this.logEvent(c.id, 'drought', `A dry year begins (rainfall ${Math.round(this.weather.rain * 100)}% of normal).`, true);
-      if (this.weather.temp < -2.5) for (const c of this.civs) if (c.alive) this.logEvent(c.id, 'cold', 'A bitterly cold year sets in.', true);
+      // the weather is the same for everyone: noted once
+      const first = this.civs.find(c => c.alive)?.id ?? 0;
+      if (this.weather.rain < 0.6) this.logEvent(first, 'drought', `A dry year begins (rainfall ${Math.round(this.weather.rain * 100)}% of normal).`, true);
+      if (this.weather.temp < -2.5) this.logEvent(first, 'cold', 'A bitterly cold year sets in.', true);
     }
   }
 
@@ -1051,16 +1054,52 @@ export class Sim {
     return base;
   }
 
+  /**
+   * Research is driven by Mind and by population: each year a people earns about
+   * researchScale × √adults × (average Mind ÷ 50)² (times food, faith and buildings), so a big people
+   * still out-thinks a small one, but far less than in proportion, and a clever people learns much faster.
+   */
   researchDaily(c: Civ) {
-    let k = 0;
+    const tc = techCfg as any;
+    let n = 0, mind = 0, f = 0;
     for (const p of this.people) {
       if (p.civ !== c.id || !this.isAdult(p)) continue;
-      k += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.25 + 0.4 * this.tr(p, tInt) + 0.3 * this.tr(p, tCre) + 0.2 * this.tr(p, tCur) + 0.15 * this.tr(p, tLearn)) * (0.4 + 0.6 * p.fed) * (1.2 - 0.5 * this.tr(p, tSpi)) /* the devout question less */ * (1 + mutEffect(p.mx, 'knowledge'));
+      n++;
+      mind += bucketScore(p.p, MIND_BUCKET);
+      f += this.sEff(p.settlement).knowledge / this.eff(c.id).knowledge * (0.4 + 0.6 * p.fed) * (1.2 - 0.5 * this.tr(p, tSpi)) /* the devout question less */ * (1 + mutEffect(p.mx, 'knowledge'));
     }
-    c.knowledge += k * (techCfg as any).knowledgePerAdultPerDay * this.eff(c.id).knowledge;
+    if (!n) { c.rMul = 0; return; }
+    const mf = Math.max(tc.mindFactorMin ?? 0.1, Math.pow(Math.max(0, mind / n) / 50, 2));
+    // scholars, traders and explorers add ideas person by person; scale them the same way (Mind, and √ of numbers)
+    c.rMul = mf * Math.min(1, Math.sqrt(tc.rMulPop ?? 25) / Math.sqrt(n));
+    c.knowledge += (tc.researchScale ?? 3.9) * Math.sqrt(n) * (f / n) * mf * tc.knowledgePerAdultPerDay * this.eff(c.id).knowledge;
     if (!c.research || c.techs.includes(c.research)) c.research = this.chooseResearch(c);
     const t = c.research ? TECH_BY[c.research] : null;
     if (t && c.knowledge >= t.cost) this.learnTech(c, t.key);
+  }
+  /** Average Mind (50 = an average founder) of a people's adults. */
+  civMind(civ: number): number {
+    let s = 0, n = 0;
+    for (const p of this.people) if (p.civ === civ && this.isAdult(p)) { s += bucketScore(p.p, MIND_BUCKET); n++; }
+    return n ? s / n : 50;
+  }
+  /**
+   * People who move from one people to another may bring knowledge with them. Returns the tech learned, if any.
+   * how: 'trade' | 'migrant' | 'conquest' (wording of the event).
+   */
+  carryTech(from: Civ, to: Civ, chance: number, how: 'trade' | 'migrant' | 'conquest', place = ''): string | null {
+    if (from.id === to.id) return null;
+    const can = from.techs.filter(t => !to.techs.includes(t) && this.techReady(to, t));
+    if (!can.length || !this.rng.events.chance(Math.min(1, chance))) return null;
+    // the oldest, simplest idea they lack spreads first
+    can.sort((a, b) => (TECH_BY[a].cost - TECH_BY[b].cost));
+    const key = can[0], name = TECH_BY[key].name;
+    this.learnTech(to, key, true, false);
+    const text = how === 'trade' ? `Traders from ${from.name} teach ${to.name} ${name}.`
+      : how === 'conquest' ? `The people of ${place || 'a captured village'} teach their ${to.name} conquerors ${name}.`
+      : `Newcomers from ${from.name} teach ${to.name} ${name}.`;
+    this.logEvent(to.id, 'tech', text, true);
+    return key;
   }
 
   chooseResearch(c: Civ): string | null {
@@ -1090,12 +1129,13 @@ export class Sim {
     const t = TECH_BY[key];
     return !!t && t.requires.every(r => c.techs.includes(r)) && this.people.filter(p => p.civ === c.id).length >= ((techCfg as any).eraMinPopulation?.[t.era] ?? 0);
   }
-  learnTech(c: Civ, key: string, free = false) {
+  learnTech(c: Civ, key: string, free = false, announce = true) {
     const t = TECH_BY[key];
+    if (c.techs.includes(key)) return;
     if (!free) c.knowledge = Math.max(0, c.knowledge - t.cost);
     const before = this.era(c);
-    c.techs.push(key); c.research = null; this.effCache.clear();
-    this.logEvent(c.id, 'tech', `${c.name} discovers ${t.name}. ${t.desc}`, true);
+    c.techs.push(key); if (c.research === key || !free) c.research = null; this.effCache.clear();
+    if (announce) this.logEvent(c.id, 'tech', `${c.name} discovers ${t.name}. ${t.desc}`, true);
     const after = this.era(c);
     if (after > before) this.logEvent(c.id, 'era', `${c.name} enters the ${ERAS[after]} era.`, true);
   }
@@ -1119,12 +1159,16 @@ export class Sim {
     const mc = this.cfg.migration, r = this.rng.behavior;
     // only real villages count toward the limit (not a few stragglers), and advanced peoples can run more of them
     const realVillages = this.settlements.filter(x => x.civ === st.civ && x.members.length >= mc.minGroup).length;
-    if (realVillages >= mc.maxSettlementsPerCiv + (mc.extraSettlementsPerEra ?? 0) * Math.max(0, this.era(this.civs[st.civ]) - 3)) return;
+    // a village eating through its stores splits up so the newcomers can farm fresh land (allowed a few villages past the usual limit)
+    const monthsLeft = (st.foodTrend ?? 0) < 0 ? st.store.food / -(st.foodTrend as number) : Infinity;
+    const short = monthsLeft < (mc.shortMonths ?? 12) && members.length >= (mc.shortMinPop ?? 30);
+    const limit = mc.maxSettlementsPerCiv + (mc.extraSettlementsPerEra ?? 0) * Math.max(0, this.era(this.civs[st.civ]) - 3);
+    if (realVillages >= limit + (short ? (mc.shortExtraVillages ?? 4) : 0)) return;
     const adults = members.filter(p => this.isAdult(p));
     const loyalty = adults.reduce((a, p) => a + this.tr(p, tLoy), 0) / Math.max(1, adults.length);
     const crowded = members.length > mc.crowdedPop + (loyalty - 0.5) * 2 * mc.crowdedPopLoyaltySpan;
     const fed = members.reduce((a, p) => a + p.fed, 0) / Math.max(1, members.length);
-    const hungry = fed < mc.famineFed && adults.length >= mc.minGroup * 2;
+    const hungry = (fed < mc.famineFed && adults.length >= mc.minGroup * 2) || short;
     // curious, ambitious peoples who know of empty land across the sea sometimes set out to settle it
     const civ = this.civs[st.civ], w = this.world, homeLm = w.landmass[st.center];
     const overseas = (civ.discovered ?? []).filter(l => l !== homeLm && !this.settlements.some(o => o.members.length && w.landmass[o.center] === l));
@@ -1139,7 +1183,7 @@ export class Sim {
       if (x < 6 || y < 6 || x >= w.w - 6 || y >= w.h - 6) continue;
       const i = y * w.w + x, t = w.terrain[i];
       if (!isWalkable(w, i) || t === T.River || t === T.Mountain || t === T.Volcanic || t === T.Beach) continue;
-      if (w.landmass[i] !== w.landmass[st.center] || w.drinkDist[i] > 3 || w.owner[i] >= 0 || w.building[i] >= 0) continue;
+      if (w.landmass[i] !== w.landmass[st.center] || w.drinkDist[i] > 3 || (w.owner[i] >= 0 && w.owner[i] !== st.civ) || w.building[i] >= 0) continue;
       if (this.settlements.some(o => o.members.length > 0 && this.dist(o.center, i) < mc.spacing)) continue;
       const sc = this.siteScore(i);
       if (sc > bs) { bs = sc; best = i; }
@@ -1161,7 +1205,8 @@ export class Sim {
     const bySea = w.landmass[best] !== homeLm;
     // pick the restless: low loyalty, high ambition and curiosity; families move together
     const ranked = [...adults].sort((a, b) => (this.wander(b) - this.wander(a)) || a.id - b.id);
-    const want = Math.min(mc.maxGroup, Math.max(mc.minGroup, Math.round(members.length * (hungry ? 0.35 : 0.3))));
+    // big villages short of food send bigger groups
+    const want = Math.min(short ? Math.max(mc.maxGroup, Math.round(members.length * 0.25)) : mc.maxGroup, Math.max(mc.minGroup, Math.round(members.length * (hungry ? 0.35 : 0.3))));
     const group = new Set<Person>();
     for (const p of ranked) {
       if (group.size >= want) break;
@@ -1175,6 +1220,8 @@ export class Sim {
     const share = group.size / members.length;
     const food = st.store.food * share, wood = st.store.wood * share * 0.5;
     st.store.food -= food; ns.store.food += food; st.store.wood -= wood; ns.store.wood += wood;
+    // settlers who sail away load their boats with years of food (fish, dried stores), so a colony can get its first farms going
+    if (bySea) { const need = group.size * (mc.shipFoodYears ?? 4) * this.cfg.daysPerYear; if (ns.store.food < need) { this.ledger.foodProvisions = (this.ledger.foodProvisions ?? 0) + need - ns.store.food; ns.store.food = need; } }
     for (const p of group) {
       if (p.home >= 0) { const h = this.buildings[p.home]; h.residents = h.residents.filter(x => x !== p.id); p.home = -1; }
       p.settlement = ns.id; p.act = Act.Idle; p.actTicks = 0; p.job = Job.None; p.pathFor = -1;
@@ -1230,6 +1277,7 @@ export class Sim {
       const other = q === a ? b : a;
       const rel = getRel(this, q.civ, other.civ); rel.deaths[q.civ === rel.a ? 0 : 1]++;
       this.die(q, 'battle');
+      recordWarLoss(this, q.civ, other.civ);
     }
   }
   /**
@@ -2361,7 +2409,7 @@ export class Sim {
       case Act.Study: {
         // a scholar adds several ordinary adults' worth of ideas
         const c = this.civs[p.civ];
-        c.knowledge += 0.004 * (0.5 + 0.8 * this.tr(p, tInt) + 0.4 * this.tr(p, tLearn) + 0.3 * this.tr(p, tCre)) * this.sEff(p.settlement).knowledge * this.workMul(p);
+        c.knowledge += 0.004 * (0.5 + 0.8 * this.tr(p, tInt) + 0.4 * this.tr(p, tLearn) + 0.3 * this.tr(p, tCre)) * this.sEff(p.settlement).knowledge * this.workMul(p) * (c.rMul ?? 1);
         break;
       }
       case Act.Train: p.combat = Math.min(1, (p.combat ?? 0) + 0.004 * (this.sEff(p.settlement).train ?? 1) * (0.6 + 0.8 * this.tr(p, tLearn))); break;
@@ -2379,7 +2427,7 @@ export class Sim {
         // merchants sell surplus food abroad and bring back news and ideas
         const days = st.store.food / Math.max(1, st.members.length);
         if (days > 120) { const sold = Math.min(st.store.food - 120 * st.members.length, 4 + 6 * this.tr(p, tSoc)); st.store.food -= sold; this.ledger.foodLost += sold; } // sold abroad: leaves the economy
-        this.civs[p.civ].knowledge += 0.004 * (0.5 + this.tr(p, tInt));
+        this.civs[p.civ].knowledge += 0.004 * (0.5 + this.tr(p, tInt)) * (this.civs[p.civ].rMul ?? 1);
         p.happiness = Math.min(1, p.happiness + 0.005);
         break;
       }
@@ -2404,7 +2452,7 @@ export class Sim {
         break;
       }
       case Act.Explore: case Act.Wander: case Act.Play:
-        if (p.act === Act.Explore) this.civs[p.civ].knowledge += 0.4 * this.tr(p, tCur) + 0.2 * this.tr(p, tCre);
+        if (p.act === Act.Explore) this.civs[p.civ].knowledge += (0.4 * this.tr(p, tCur) + 0.2 * this.tr(p, tCre)) * (this.civs[p.civ].rMul ?? 1);
         if (p.act === Act.Play) { const s = r.int(NSKILL); p.skills[s] = Math.min(1, p.skills[s] + this.cfg.skills.gain * 0.4 * (0.4 + this.tr(p, tLearn))); p.social = Math.min(1, p.social + 0.1); }
         p.actTicks = 0; break;
       default: break;

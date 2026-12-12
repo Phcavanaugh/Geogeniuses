@@ -1,5 +1,5 @@
 {
- "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups. eraMinPopulation: a civilization can't research an era's technologies until it has that many people.",
+ "_doc": "Technology tree. cost = knowledge points. Effects are multipliers (or additions where noted) read by the simulation; 'unlocks' are building keys. Knowledge is cultural: it is produced by people (intelligence, creativity, curiosity, learning) and never inherited genetically. Eras are display groups. eraMinPopulation: a civilization can't research an era's technologies until it has that many people. Research per day = researchScale × √adults × (average Mind ÷ 50)² × knowledgePerAdultPerDay (× food, faith, buildings); the Mind factor never drops below mindFactorMin. Scholars, traders and explorers are scaled by the same Mind factor and by √(rMulPop ÷ adults) above rMulPop adults. Peoples also pick up techs from neighbours: tradeTechChance is the monthly chance per neighbour at peace (× the learner's Mind factor, divided by 1 + tradeGapDamp × techs behind beyond 3); migrantTechChance and conquestTechChance per person who changes peoples.",
  "eras": [
   "Primitive",
   "Tribal",
@@ -11,6 +11,13 @@
   "Futuristic"
  ],
  "knowledgePerAdultPerDay": 0.012,
+ "researchScale": 3.9,
+ "mindFactorMin": 0.1,
+ "rMulPop": 25,
+ "tradeTechChance": 0.03,
+ "tradeGapDamp": 0.25,
+ "migrantTechChance": 0.3,
+ "conquestTechChance": 0.06,
  "techs": [
   {
    "key": "fire",
@@ -834,10 +841,10 @@
   0,
   0,
   0,
+  20,
+  30,
+  45,
   60,
-  110,
-  180,
-  280,
-  400
+  80
  ]
 }
