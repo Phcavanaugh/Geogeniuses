@@ -29,6 +29,8 @@ export const RIVAL_POWERS: Record<string, { mana: number; years: number }> = {
 const RIVAL_DECREE = { minAdults: 15, share: 0.15 };
 /** Rival gods keep this much mana for emergencies and spend the rest on their favourite powers. */
 const RIVAL_RESERVE = 60;
+/** Rival gods won't pay for a gift with one that is already this low (50 = an average founder). */
+const RIVAL_GIFT_FLOOR = 35;
 const RIVAL_SURPLUS: Record<GodTemper, string[]> = {
   sensible: ['grant_tech', 'fertility', 'feast'],
   nurturing: ['fertility', 'feast', 'grant_tech'],
@@ -93,9 +95,14 @@ export function rivalGods(sim: Sim, times = 1, years = 1) {
       // checkpoint/generations: most points go into strengthening one gift; the last one adds variety
       if (g && k < Math.max(1, times - 1)) {
         const up: string = raised ?? need();
-        const spendPref = TEMPER_TRADE[temper].spend.filter(x => x !== up);
-        const pool = (spendPref.length ? spendPref : r.buckets.map(b => b.key).filter(x => x !== up && x !== 'family' && x !== 'health'));
+        // what to pay with: a sensible god takes from whatever its people have most of (keeping them balanced, so it
+        // never drains the gift its decree protects); the others from the gifts they care least about, but never
+        // below RIVAL_GIFT_FLOOR (then any gift above the floor; if none, add variety instead)
+        const above = (x: string) => x !== up && mean(x) >= RIVAL_GIFT_FLOOR;
+        const spendPref = temper === 'sensible' ? [] : TEMPER_TRADE[temper].spend.filter(above);
+        const pool = spendPref.length ? spendPref : r.buckets.map(b => b.key).filter(x => above(x) && (temper === 'sensible' || (x !== 'family' && x !== 'health')));
         const from = [...pool].sort((a, b) => mean(b) - mean(a))[0];
+        if (!from) { used.add(up); sim.bless(c.id, up, 'widen'); g.log.push({ round: g.round, civ: c.id, action: 'widen', bucket: up }); continue; }
         applyBlessing(pop, up, 'raise', new Rng(sim.seed, `rtrade:${sim.tick}:${c.id}:${k}`), p => sim.maxHealthFor(p.p), 3);
         applyBlessing(pop, from, 'lower', new Rng(sim.seed, `rtrade2:${sim.tick}:${c.id}:${k}`), p => sim.maxHealthFor(p.p), 3);
         g.log.push({ round: g.round, civ: c.id, action: 'trade', bucket: up, from });
@@ -160,7 +167,8 @@ function rivalPowers(sim: Sim, c: Civ, r: YearReport, temper: GodTemper, pop: Pe
     encourage_peace: weakerAtWar,
     feast: r.fed < 0.8 || r.causes.some(([k, n]) => k === 'starvation' && n >= 2),
     bless_harvest: r.fed < 0.85 && sim.buildings.some(b => b.civ === c.id && b.type === 'farm' && b.complete && b.stage === 1),
-    fertility: r.pop < r.popBefore || r.pop < 0.6 * biggest,
+    // no point blessing a people with nobody left to start a family
+    fertility: (r.pop < r.popBefore || r.pop < 0.6 * biggest) && r.pop >= 4 && sim.hasCouple(c.id),
     grant_tech: leader - c.techs.length >= 2 || temper === 'scholarly',
   };
   const order: Record<GodTemper, string[]> = {
@@ -180,6 +188,7 @@ function rivalPowers(sim: Sim, c: Civ, r: YearReport, temper: GodTemper, pop: Pe
       c.knowledge += TECH_BY[t].cost; sim.learnTech(c, t); return `Their god grants ${c.name} ${TECH_BY[t].name}.`;
     }
     if (key === 'fertility') {
+      if (pop.length < 4 || !sim.hasCouple(c.id)) return '';
       if ((c.buffs.fertility ?? 0) > sim.tick && !sim.gen) return '';
       const yr = sim.cfg.daysPerYear * sim.cfg.ticksPerDay;
       c.buffs.fertility = Math.max(sim.tick, c.buffs.fertility ?? 0) + 2 * yr; return `Their god blesses ${c.name} with children.`;

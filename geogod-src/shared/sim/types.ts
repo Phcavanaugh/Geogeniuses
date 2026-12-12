@@ -36,6 +36,8 @@ export interface Person {
   x: number; y: number;
   act: Act; actTicks: number; target: number; stand: number; stuck: number; workSite: number;
   sick: number;
+  /** Days left of a god-sent plague (worse than ordinary illness, no healing meanwhile; medicine softens it). */
+  plague?: number;
   expecting: number;    // tick of birth, 0 = none (abstract)
   expectingWith: number;
   lastBirth: number;
@@ -121,6 +123,8 @@ export interface Civ {
   protectedUntil?: number;
   /** Research multiplier from Mind and population size, refreshed daily (used by scholars, traders, explorers). */
   rMul?: number;
+  /** Average Work ethic, Heart and Brawn of the adults (50 = average founder), refreshed daily: a people's work culture. */
+  culture?: { work: number; heart: number; brawn: number };
 }
 
 export interface TraitStat { mean: number; sd: number; min: number; max: number; median: number }

@@ -11,6 +11,7 @@ export const CAUSE_TO_BUCKET: Record<string, [string, string]> = {
   cold: ['hardy', 'The cold is taking lives. Hardier people bear the cold better.'],
   heat: ['hardy', 'The heat is taking lives. Hardier people bear the heat better.'],
   illness: ['health', 'Sickness is spreading. Healthier bodies fight it off.'],
+  plague: ['health', 'A plague is killing people. Healthier bodies survive it more often.'],
   'childhood illness': ['health', 'Children are dying of illness. Healthier families lose fewer children.'],
   poison: ['health', 'People are eating poisonous plants. Healthier bodies resist poison.'],
   accident: ['brawn', 'Accidents keep happening. Nimbler people get hurt less (but bold people take risks).'],

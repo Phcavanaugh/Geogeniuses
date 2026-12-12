@@ -89,6 +89,21 @@ The report showed a runaway leader (1,219 people, 43 techs, Mind 13) while a Min
 - **Report:** food warnings and famines summed per village; weather logged once; tech counts; rival mana flow;
   "meet for the first time" only once per pair.
 
+## Balance pass 3 (v0.3.1, from a 159-year report)
+- **World population limit shared fairly:** once the world holds `hardCapPerWorld` people, only peoples above an even
+  share stop having children (hard stop at 1.25x). Before, one people of 2,900 stopped every birth in the world.
+- **Ghost peoples:** a people with no one of each sex who can have children gets a young couple of wanderers from the
+  nearest people (genes copied from that people's young adults), at most every `wandererYears`. Rival gods no longer
+  bless peoples under 4 or without a couple.
+- **Work culture (`culture` in sim.json):** gathering, farming and building scale with the people's average Work ethic
+  (strongly), Brawn and Heart (mildly); quarrels scale with (50/Heart)^2.
+- **Big peoples are harder to feed:** food gathered and grown drops 10% per doubling above 300 people (floor 60%).
+- **Rival gift trades:** a sensible god pays with its people's strongest gift (stays balanced, never drains what its
+  decree protects); other gods never pay with a gift below 35.
+- **Plague power:** sets a separate plague (6x illness damage, no healing, medicine at most halves it). Counts as the
+  god's own hand. Heal clears it.
+- **Report:** food trouble lists only villages with a famine or short at least half the stretch.
+
 ## Performance
 Single-thread throughput is about 750,000 person-ticks per second in Node 22 (harness tick rates per run are
 in the report). In the browser the worker reports the speed actually achieved; on a 2020-era laptop 32× is

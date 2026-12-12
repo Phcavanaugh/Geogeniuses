@@ -310,7 +310,8 @@ function recordStretch(sim: Sim, manaBefore: number, gained: number) {
     at.set(line, events.length); events.push(line); times.push(1);
   }
   const all = events.map((l, i) => (times[i] > 1 ? `${l} (x${times[i]})` : l));
-  const food = [...short.entries()].sort((a, b) => b[1].years.size - a[1].years.size || b[1].famines - a[1].famines)
+  // only villages where it mattered: a famine, or short of food at least half the stretch
+  const food = [...short.entries()].filter(([, v]) => v.famines > 0 || v.years.size >= Math.max(1, g.years / 2)).sort((a, b) => b[1].years.size - a[1].years.size || b[1].famines - a[1].famines)
     .map(([name, v]) => `${name}: food short ${v.years.size} of ${g.years} yr${v.famines ? `, ${v.famines} famine${v.famines === 1 ? '' : 's'}` : ''}`);
   const MAX = 150;
   const ev = all.length > MAX ? [...all.slice(0, MAX / 2), `… ${all.length - MAX} more …`, ...all.slice(-MAX / 2)] : all;

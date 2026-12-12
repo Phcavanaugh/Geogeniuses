@@ -106,7 +106,7 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     }
     case 'release_herds': if (!isWalkable(w, tile)) return { ok: false, message: 'Choose land' }; spawnAnimals(sim, 'deer', tile, 6); msg = 'A herd of deer wanders in.'; break;
     case 'unleash_wolves': { if (!isWalkable(w, tile)) return { ok: false, message: 'Choose land' }; const before = sim.animals.length; spawnAnimals(sim, 'wolf', tile, 4); for (const a of sim.animals.slice(before)) a.hunger = 0.8; msg = 'Howls fill the night: a hungry wolf pack appears.'; break; }
-    case 'heal': for (const p of peopleNear(sim, tile, def.radius)) { p.health = p.maxHealth; p.sick = 0; } msg = 'A warm light heals the sick and wounded.'; break;
+    case 'heal': for (const p of peopleNear(sim, tile, def.radius)) { p.health = p.maxHealth; p.sick = 0; p.plague = 0; } msg = 'A warm light heals the sick and wounded.'; break;
     case 'feast': {
       // the hungriest living village of this people
       const st = sim.settlements.filter(s => s.civ === civ!.id && s.members.length).sort((a, b) => a.store.food / a.members.length - b.store.food / b.members.length)[0] ?? sim.settlements.find(s => s.civ === civ!.id); if (!st) return { ok: false, message: 'No settlement' };
@@ -168,7 +168,7 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     case 'wildfire': { let k = 0; for (const i of tiles) if (sim.ignite(i, true)) k++; if (!k) return { ok: false, message: 'Nothing here will burn' }; msg = 'Flames leap up.'; break; }
     case 'plague': {
       const pop = sim.people.filter(p => p.civ === civ!.id);
-      for (const p of pop) if (r.chance(0.33)) { p.sick = Math.round(r.range(20, 40)); sim.lifeEvent(p, 'sick'); }
+      for (const p of pop) if (r.chance(0.33)) { p.plague = Math.round(r.range(25, 45)); sim.lifeEvent(p, 'sick'); }
       msg = `A plague spreads among ${civ!.name}.`; break;
     }
     case 'quake': {
