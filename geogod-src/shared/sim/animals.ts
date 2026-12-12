@@ -29,6 +29,7 @@ function spawnGroup(sim: Sim, k: number, at: number, n: number) {
       born: sim.tick - Math.floor(r.next() * 3 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay), tx: -1, ty: -1, prey: -1, cd: 0 };
     sim.animals.push(a);
   }
+  preyGrid = null;
 }
 
 export function spawnInitialAnimals(sim: Sim) {
@@ -48,18 +49,34 @@ export function spawnInitialAnimals(sim: Sim) {
 
 export function spawnAnimals(sim: Sim, key: string, at: number, n: number) { spawnGroup(sim, AK[key], at, n); }
 
-/** Index people by 8×8 chunk once per tick for cheap neighbour queries. */
-function peopleGrid(sim: Sim) {
-  const g = new Map<number, Person[]>();
-  for (const p of sim.people) { if (p.health <= 0) continue; const k = ((p.y / 8) | 0) * 1000 + ((p.x / 8) | 0); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); }
-  return g;
+/** Index people by 8×8 chunk once per tick for cheap neighbour queries (an array of chunks, reused between ticks). */
+interface PeopleGrid { cw: number; ch: number; cells: Person[][]; used: number[] }
+let pg: PeopleGrid | null = null;
+function peopleGrid(sim: Sim): PeopleGrid {
+  const cw = Math.ceil(sim.world.w / 8) + 1, ch = Math.ceil(sim.world.h / 8) + 1;
+  if (!pg || pg.cw !== cw || pg.ch !== ch) pg = { cw, ch, cells: Array.from({ length: cw * ch }, () => []), used: [] };
+  for (const k of pg.used) pg.cells[k].length = 0;
+  pg.used.length = 0;
+  for (const p of sim.people) {
+    if (p.health <= 0) continue;
+    const cx = (p.x / 8) | 0, cy = (p.y / 8) | 0;
+    if (cx < 0 || cy < 0 || cx >= cw || cy >= ch) continue;
+    const k = cy * cw + cx, a = pg.cells[k];
+    if (!a.length) pg.used.push(k);
+    a.push(p);
+  }
+  return pg;
 }
-function nearestPerson(g: Map<number, Person[]>, x: number, y: number, r: number, filter?: (p: Person) => boolean): Person | null {
+function nearestPerson(g: PeopleGrid, x: number, y: number, r: number, filter?: (p: Person) => boolean): Person | null {
   let best: Person | null = null, bd = r * r;
   const cx = (x / 8) | 0, cy = (y / 8) | 0, R = Math.ceil(r / 8);
-  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
-    const a = g.get((cy + dy) * 1000 + cx + dx); if (!a) continue;
-    for (const p of a) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd && (!filter || filter(p))) { bd = d; best = p; } }
+  for (let dy = -R; dy <= R; dy++) {
+    const yy = cy + dy; if (yy < 0 || yy >= g.ch) continue;
+    for (let dx = -R; dx <= R; dx++) {
+      const xx = cx + dx; if (xx < 0 || xx >= g.cw) continue;
+      const a = g.cells[yy * g.cw + xx];
+      for (let j = 0; j < a.length; j++) { const p = a[j]; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd && (!filter || filter(p))) { bd = d; best = p; } }
+    }
   }
   return best;
 }
@@ -87,9 +104,11 @@ function nearFire(sim: Sim, a: { x: number; y: number }, r: number) {
 }
 
 export function animalsTick(sim: Sim) {
+  preyGrid = null; // animals are about to move
   if (!sim.animals.length) return;
   const g = peopleGrid(sim), r = sim.rng.animals;
-  const byId = new Map(sim.animals.map(a => [a.id, a]));
+  let byIdMap: Map<number, Animal> | null = null; // built only if a predator is already chasing something
+  const byId = { get: (id: number) => (byIdMap ??= new Map(sim.animals.map(a => [a.id, a]))).get(id) };
   const predators = sim.animals.filter(o => ANIMALS[o.kind].predator && o.hp > 0);
   for (const a of sim.animals) {
     if (a.hp <= 0) continue;
@@ -205,12 +224,46 @@ export function animalsDaily(sim: Sim) {
 }
 
 /** Hunters: find a deer near a person; resolve a hunting attempt. */
+/** Prey indexed by 8×8 chunk (positions of sim.animals), built on first use after the animals last moved. */
+let preyGrid: { list: Animal[]; cw: number; ch: number; cells: number[][] } | null = null;
+let preyCells: number[][] = [];
+function buildPreyGrid(sim: Sim) {
+  const cw = Math.ceil(sim.world.w / 8) + 1, ch = Math.ceil(sim.world.h / 8) + 1;
+  if (preyCells.length !== cw * ch) preyCells = Array.from({ length: cw * ch }, () => []);
+  else for (const c of preyCells) c.length = 0;
+  const cells = preyCells, list = sim.animals;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i]; if (!ANIMALS[a.kind].prey) continue;
+    const cx = (a.x / 8) | 0, cy = (a.y / 8) | 0;
+    if (cx < 0 || cy < 0 || cx >= cw || cy >= ch) { preyGrid = null; return null; } // off the map somehow: fall back to the full scan
+    cells[cy * cw + cx].push(i);
+  }
+  return preyGrid = { list, cw, ch, cells };
+}
+/** The nearest living prey within range: the same answer as checking every animal in order (ties go to the earlier one). */
 export function findGame(sim: Sim, p: Person, range: number): Animal | null {
   let best: Animal | null = null, bd = range * range;
-  for (const a of sim.animals) {
-    if (a.hp <= 0 || !ANIMALS[a.kind].prey) continue;
-    const d = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
-    if (d < bd) { bd = d; best = a; }
+  const g = preyGrid && preyGrid.list === sim.animals ? preyGrid : buildPreyGrid(sim);
+  if (!g) {
+    for (const a of sim.animals) {
+      if (a.hp <= 0 || !ANIMALS[a.kind].prey) continue;
+      const d = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
+  let bi = -1;
+  const cx = (p.x / 8) | 0, cy = (p.y / 8) | 0, R = Math.ceil(range / 8);
+  for (let dy = -R; dy <= R; dy++) {
+    const yy = cy + dy; if (yy < 0 || yy >= g.ch) continue;
+    for (let dx = -R; dx <= R; dx++) {
+      const xx = cx + dx; if (xx < 0 || xx >= g.cw) continue;
+      for (const i of g.cells[yy * g.cw + xx]) {
+        const a = g.list[i]; if (a.hp <= 0) continue;
+        const d = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+        if (d < bd || (d === bd && bi >= 0 && i < bi)) { bd = d; best = a; bi = i; }
+      }
+    }
   }
   return best;
 }
