@@ -792,6 +792,24 @@ export class Sim {
     }
   }
 
+  /**
+   * A decree comes into force: everyone it bars is left by their partner, and the partner (if not barred) goes looking
+   * for a new, unbarred partner straight away. Returns how many couples split.
+   */
+  decreeSplits(civ: number): number {
+    let n = 0;
+    const soon = this.tick + this.cfg.daysPerYear * this.cfg.ticksPerDay; // keeps trying for up to a year
+    for (const p of this.people) {
+      if (p.civ !== civ || p.partner < 0 || !this.barred(p)) continue;
+      const o = this.byId.get(p.partner);
+      if (!o) { p.partner = -1; continue; }
+      this.separate(p, o); n++;
+      this.lifeEvent(p, 'decree_split', o.id); this.lifeEvent(o, 'decree_split', p.id);
+      if (!this.barred(o)) o.reboundUntil = soon;
+    }
+    return n;
+  }
+
   /** End a partnership. The one who caused it moves out if there is a free home. */
   separate(leaver: Person, other: Person) {
     leaver.partner = -1; other.partner = -1;
@@ -1726,7 +1744,9 @@ export class Sim {
     }
     // family & social
     if (adult) {
-      if (p.partner < 0 && p.urge > this.cfg.reproduction.urgeThreshold) options.push([Act.SeekPartner, p.urge * (0.3 + 0.7 * this.tr(p, tDrive)) + 0.1 * this.tr(p, tSoc)]);
+      // dumped because of a decree: finding a new partner comes first
+      if (p.partner < 0 && (p.reboundUntil ?? 0) > this.tick && !this.barred(p)) options.push([Act.SeekPartner, 2]);
+      else if (p.partner < 0 && p.urge > this.cfg.reproduction.urgeThreshold && !this.barred(p)) options.push([Act.SeekPartner, p.urge * (0.3 + 0.7 * this.tr(p, tDrive)) + 0.1 * this.tr(p, tSoc)]);
       if (p.partner >= 0 && p.urge > this.cfg.reproduction.urgeThreshold) options.push([Act.Family, p.urge * (0.35 + 0.75 * this.tr(p, tDrive))]);
       const kid = this.needyChild(p);
       if (kid) options.push([Act.CareChild, 0.5 + 1.1 * this.tr(p, tPar) + (1 - kid.reserve / Math.max(0.01, this.maxReserve(kid))) * 0.5]);
@@ -2564,7 +2584,8 @@ export class Sim {
     const r = this.rng.behavior;
     const tries = 6 + Math.round(this.tr(p, tSoc) * 10);
     const pool: Person[] = [];
-    for (const id of st.members) { const o = this.byId.get(id); if (o && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o)) pool.push(o); }
+    if (this.barred(p)) return; // barred by decree: nobody will partner with them this stretch
+    for (const id of st.members) { const o = this.byId.get(id); if (o && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o) && !this.barred(o)) pool.push(o); }
     let best: Person | null = null, bs = -Infinity;
     const small = false;
     for (let k = 0; k < tries && pool.length; k++) {
@@ -2572,7 +2593,13 @@ export class Sim {
       const s = this.matchScore(p, o, small) + r.next() * 0.3;
       if (s > bs) { bs = s; best = o; }
     }
-    if (best && bs > -0.5 && (best.urge > 0.25 || r.chance(0.3 + 0.4 * this.tr(best, tSoc)))) {
+    // someone dumped because of a decree takes the first free, unbarred match, and that person says yes
+    const rebound = (p.reboundUntil ?? 0) > this.tick;
+    // nobody free here: look in the people's other villages too
+    if (rebound && !pool.length) for (const o of this.people) if (o.civ === p.civ && o !== p && o.sex !== p.sex && o.partner < 0 && o.health > 0 && this.isAdult(o) && !this.barred(o)) pool.push(o);
+    if (rebound && !best && pool.length) best = pool[r.int(pool.length)];
+    if (best && (rebound || (bs > -0.5 && (best.urge > 0.25 || r.chance(0.3 + 0.4 * this.tr(best, tSoc)))))) {
+      p.reboundUntil = undefined;
       p.partner = best.id; best.partner = p.id;
       this.lifeEvent(p, 'partner', best.id); this.lifeEvent(best, 'partner', p.id);
       if (p.home >= 0 && best.home < 0) this.moveHome(best, p.home); else if (best.home >= 0 && p.home < 0) this.moveHome(p, best.home);
