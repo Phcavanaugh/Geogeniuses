@@ -1571,9 +1571,10 @@ export class Sim {
     const woodNeed = st.buildings.map(id => this.buildings[id]).filter(b => !b.complete || b.upgrade).reduce((a, b) => a + Math.max(0, (BUILDINGS[this.workType(b)].cost.wood || 0) - (b.delivered.wood || 0)), 0);
     const n = adults.length, civ = this.civs[st.civ];
     const foodDays = st.store.food / Math.max(1, members.length);
-    const foodShare = foodDays < 20 ? 0.6 : foodDays < 60 ? 0.45 : foodDays < 150 ? 0.32 : foodDays < 300 ? 0.2 : 0.1;
-    const builders = sites.length ? Math.max(1, Math.round(n * Math.min(0.2, 0.06 + 0.03 * sites.length))) : 0;
-    const wood = (woodNeed > st.store.wood || st.store.wood < 10 || (this.eff(st.civ).quarry && this.stoneNeed(st) > 0)) ? Math.max(1, Math.round(n * 0.12)) : 0;
+    const foodShare = foodDays < ((this.cfg as any).rationing?.allHandsDays ?? 10) ? ((this.cfg as any).rationing?.allHandsShare ?? 0.85) : foodDays < 20 ? 0.6 : foodDays < 60 ? 0.45 : foodDays < 150 ? 0.32 : foodDays < 300 ? 0.2 : 0.1;
+    const allHands = foodDays < ((this.cfg as any).rationing?.allHandsDays ?? 10); // nearly out of food: building and wood can wait
+    const builders = allHands ? (sites.length ? 1 : 0) /* one keeps building (farms are food too) */ : sites.length ? Math.max(1, Math.round(n * Math.min(0.2, 0.06 + 0.03 * sites.length))) : 0;
+    const wood = !allHands && (woodNeed > st.store.wood || st.store.wood < 10 || (this.eff(st.civ).quarry && this.stoneNeed(st) > 0)) ? Math.max(1, Math.round(n * 0.12)) : 0;
     const farming = this.knows(civ, 'agriculture') && members.length >= this.cfg.settlement.farmMinPopulation;
     const food = Math.max(1, Math.round(n * foodShare));
     const farmers = farming ? Math.round(food * 0.75) : 0;
@@ -2088,10 +2089,11 @@ export class Sim {
     for (const b of plots) if (!b.complete) return b;
     const foodDays = st.store.food / Math.max(1, st.members.length);
     // with the stores full, fields are left fallow rather than sown
-    if (foodDays < 240) for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
+    if (foodDays < 300) for (const b of plots) if (b.complete && b.stage === 0 && sowSeason(b.tile)) return b;
     // make a new plot if under target
     const perPlot = this.cfg.farm.yield * this.sEff(st.id).farmYield * 0.75;
-    const target = foodDays > 150 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
+    // (a people keeps some fields going until it has most of a year's food put by: one good harvest isn't a safe winter)
+    const target = foodDays > 300 ? 0 : Math.min(120, Math.ceil(st.members.length * 250 / perPlot) + 2);
     if (plots.length < target && sowSeason(st.center) && this.knows(this.civs[st.civ], 'agriculture') && st.members.length >= this.cfg.settlement.farmMinPopulation
       && !((st.noFarmSiteUntil ?? 0) > this.day)) {
       if (check) return {} as Building;
@@ -2541,11 +2543,14 @@ export class Sim {
     let want = gap / effic * (0.55 + 0.9 * this.tr(p, tApp));
     if (src === 'store') {
       const share = st.store.food / Math.max(1, st.members.length);
-      if (share < 3) {
-        // shortage: cooperative people ration themselves; aggressive people grab
-        const ration = this.dailyNeed(p) * 2 / effic;
+      const rc = (this.cfg as any).rationing ?? {};
+      if (share < (rc.startDays ?? 10)) {
+        // rationing: when the store runs low everyone takes small portions (about a day's food), so the food is spread
+        // across the village instead of a few filling up while the rest go without. Cooperative people take even
+        // less; aggressive people still grab a bit more, but no full meal.
+        const ration = this.dailyNeed(p) * (rc.portionDays ?? 1) / effic;
         const coop = this.tr(p, tCoop) - this.tr(p, tAggr) * 0.5;
-        if (coop > 0) want = Math.min(want, ration * (1.2 - coop));
+        want = Math.min(want, ration * Math.max(0.6, Math.min(rc.grabMax ?? 2, 1.1 - coop)));
       }
     }
     const avail = src === 'inv' ? p.invFood : st.store.food;

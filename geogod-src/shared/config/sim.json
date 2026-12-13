@@ -10,6 +10,14 @@
   "hardCapPerWorld": 3000,
   "wandererYears": 10
  },
+ "rationing": {
+  "_doc": "When a village store drops below startDays of food per person, everyone eats portions of about portionDays of food (aggressive people up to grabMax), and below allHandsDays allHandsShare of adults are sent to gather or farm.",
+  "startDays": 10,
+  "portionDays": 1,
+  "grabMax": 2,
+  "allHandsDays": 10,
+  "allHandsShare": 0.85
+ },
  "plague": {
   "_doc": "God-sent plague (the Plague power): damage per day = disease.healthPerDay x damageMul x constitution x max(medicineFloor, sqrt(medicine)); no healing while plagued.",
   "damageMul": 6,
@@ -29,7 +37,7 @@
   "baseDailyFood": 1.0,
   "childFoodFraction": 0.45,
   "reserveDays": 6,
-  "starveHealthPerDay": 4,
+  "starveHealthPerDay": 2,
   "thirstPerDay": 0.2,
   "dehydrateHealthPerDay": 6,
   "energyPerAwakeTick": 0.08,
