@@ -29,7 +29,7 @@ export const GEN_CFG = {
 
 /** A sterilization decree: anyone whose score on the target is below the threshold cannot have children. */
 export interface Decree { target: string; threshold: number }
-export interface DecreeResult extends Decree { affected: number; blocked: number }
+export interface DecreeResult extends Decree { affected: number; blocked: number; split?: number }
 
 export interface GenLast {
   round: number; years: number; popStart: number; pop: number; births: number; deaths: number;
@@ -61,7 +61,7 @@ export interface GenState {
   pointsMax?: number;
   /** Decrees set for the coming stretch, per civilization. */
   decrees?: Record<number, Decree>;
-  decreeStats?: Record<number, { affected: number; blocked: number }>;
+  decreeStats?: Record<number, { affected: number; blocked: number; split?: number }>;
   /** What was planned at the checkpoint that started the current stretch (for the game report). */
   pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number; manaOpen?: number; godMana?: Record<number, number>;
     godFlow?: Record<number, { open: number; earned: number; spent: number }> };
@@ -219,7 +219,9 @@ export function startGeneration(sim: Sim) {
     const civ = +k, c = sim.civs[civ];
     const affected = sim.people.filter(p => p.civ === civ && decreeScore(p.p, d.target) < d.threshold).length;
     g.decreeStats[civ] = { affected, blocked: 0 };
-    if (c) sim.logEvent(civ, 'decree', `The gods decreed that ${affected} of ${c.name} below ${d.threshold} ${decreeName(d.target)} may not have children for ${g.years} year${g.years === 1 ? '' : 's'}.`, true);
+    const split = sim.decreeSplits(civ);
+    g.decreeStats[civ].split = split;
+    if (c) sim.logEvent(civ, 'decree', `The gods decreed that ${affected} of ${c.name} below ${d.threshold} ${decreeName(d.target)} may not have children for ${g.years} year${g.years === 1 ? '' : 's'}.${split ? ` ${split} couple${split === 1 ? '' : 's'} split up, and the unbarred partners look for someone new.` : ''}`, true);
   }
   sim.logEvent(0, 'generation', g.epochs ? `${g.years} year${g.years === 1 ? '' : 's'} begin to unfold.` : `Generation ${g.round} begins.`, true);
   return true;
@@ -251,7 +253,7 @@ export function endGeneration(sim: Sim) {
       change: now.map((v, i) => Math.round((v - snap[i]) * 10) / 10), mana: gained,
     };
     const d = g.decrees?.[c.id];
-    if (d) g.last[c.id].decree = { ...d, affected: g.decreeStats?.[c.id]?.affected ?? 0, blocked: g.decreeStats?.[c.id]?.blocked ?? 0 };
+    if (d) g.last[c.id].decree = { ...d, affected: g.decreeStats?.[c.id]?.affected ?? 0, blocked: g.decreeStats?.[c.id]?.blocked ?? 0, split: g.decreeStats?.[c.id]?.split ?? 0 };
   }
   const manaBefore = g.pending?.manaBefore ?? Math.round(sim.god.mana);
   sim.god.mana = Math.min(GEN_CFG.manaMax, sim.god.mana + gained);

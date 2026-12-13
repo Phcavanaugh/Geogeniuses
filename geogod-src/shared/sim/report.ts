@@ -51,7 +51,7 @@ export function gameReport(sim: Sim, version = ''): string {
         out.push(`    gifts: ${c.gifts.map(x => `${Math.round(x.mean)} (${sign(x.change)})`).join(' / ')}`);
         if (c.favoured.length) out.push(`    nature favoured: ${c.favoured.join(', ')}`);
         if (c.techsGained.length) out.push(`    new tech: ${c.techsGained.join(', ')}`);
-        if (c.decree) out.push(`    decree result: below ${c.decree.threshold} ${decreeName(c.decree.target)} -> ${c.decree.affected} barred, ~${c.decree.blocked} births prevented`);
+        if (c.decree) out.push(`    decree result: below ${c.decree.threshold} ${decreeName(c.decree.target)} -> ${c.decree.affected} barred, ~${c.decree.blocked} births prevented${c.decree.split ? `, ${c.decree.split} couples split` : ''}`);
       }
       if (s.food?.length) { out.push('  Food trouble:'); for (const f of s.food) out.push('    ' + f); }
       if (s.events.length) { out.push('  Events:'); for (const e of s.events) out.push('    ' + e); }

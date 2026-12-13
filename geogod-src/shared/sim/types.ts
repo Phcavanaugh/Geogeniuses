@@ -38,6 +38,8 @@ export interface Person {
   sick: number;
   /** Days left of a god-sent plague (worse than ordinary illness, no healing meanwhile; medicine softens it). */
   plague?: number;
+  /** Left by a partner because of a decree: looks for a new (unbarred) partner first thing until this tick. */
+  reboundUntil?: number;
   expecting: number;    // tick of birth, 0 = none (abstract)
   expectingWith: number;
   lastBirth: number;
