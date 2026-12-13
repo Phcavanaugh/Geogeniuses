@@ -61,7 +61,7 @@ export interface GenState {
   pointsMax?: number;
   /** Decrees set for the coming stretch, per civilization. */
   decrees?: Record<number, Decree>;
-  decreeStats?: Record<number, { affected: number; blocked: number; split?: number }>;
+  decreeStats?: Record<number, { affected: number; blocked: number; split?: number; barF?: number; freeF?: number; births0?: number }>;
   /** What was planned at the checkpoint that started the current stretch (for the game report). */
   pending?: { fromYear: number; plan: { civ: number; actions: string[] }[]; techs: Record<number, string[]>; manaBefore: number; manaOpen?: number; godMana?: Record<number, number>;
     godFlow?: Record<number, { open: number; earned: number; spent: number }> };
@@ -218,7 +218,11 @@ export function startGeneration(sim: Sim) {
   for (const [k, d] of Object.entries(g.decrees ?? {})) {
     const civ = +k, c = sim.civs[civ];
     const affected = sim.people.filter(p => p.civ === civ && decreeScore(p.p, d.target) < d.threshold).length;
-    g.decreeStats[civ] = { affected, blocked: 0 };
+    // barred people now never pair up, so births they would have had are estimated: barred adults of child-bearing
+    // age x the births per unbarred adult of that age over the stretch (worked out at the next checkpoint)
+    const fertile = sim.people.filter(p => p.civ === civ && sim.isAdult(p) && sim.ageYears(p) <= sim.fertileYears(p));
+    const barF = fertile.filter(p => decreeScore(p.p, d.target) < d.threshold).length;
+    g.decreeStats[civ] = { affected, blocked: 0, barF, freeF: fertile.length - barF, births0: c?.births ?? 0 };
     const split = sim.decreeSplits(civ);
     g.decreeStats[civ].split = split;
     if (c) sim.logEvent(civ, 'decree', `The gods decreed that ${affected} of ${c.name} below ${d.threshold} ${decreeName(d.target)} may not have children for ${g.years} year${g.years === 1 ? '' : 's'}.${split ? ` ${split} couple${split === 1 ? '' : 's'} split up, and the unbarred partners look for someone new.` : ''}`, true);
@@ -253,7 +257,9 @@ export function endGeneration(sim: Sim) {
       change: now.map((v, i) => Math.round((v - snap[i]) * 10) / 10), mana: gained,
     };
     const d = g.decrees?.[c.id];
-    if (d) g.last[c.id].decree = { ...d, affected: g.decreeStats?.[c.id]?.affected ?? 0, blocked: g.decreeStats?.[c.id]?.blocked ?? 0, split: g.decreeStats?.[c.id]?.split ?? 0 };
+    const ds = g.decreeStats?.[c.id];
+    const est = ds && ds.barF ? Math.round((c.births - (ds.births0 ?? c.births)) * ds.barF / Math.max(1, ds.freeF ?? 0)) : 0;
+    if (d) g.last[c.id].decree = { ...d, affected: ds?.affected ?? 0, blocked: (ds?.blocked ?? 0) + est, split: ds?.split ?? 0 };
   }
   const manaBefore = g.pending?.manaBefore ?? Math.round(sim.god.mana);
   sim.god.mana = Math.min(GEN_CFG.manaMax, sim.god.mana + gained);
