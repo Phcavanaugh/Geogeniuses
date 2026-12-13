@@ -4,7 +4,7 @@ import { Sim } from '../shared/sim/sim';
 import { saveSim, loadSim } from '../shared/sim/serialize';
 import { animalsFrame, trailsFrame, describe } from '../shared/sim/view';
 let followId = -1;
-import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts } from '../shared/sim/view';
+import { overlayCodes, peopleFrame, personDetail, familyTree, civSummary, traitDistribution, mutationCounts, villageAt, villageDetail } from '../shared/sim/view';
 import { applyPower, POWERS, MANA_MAX, powerAvailability } from '../shared/sim/powers';
 import { TECHS, ERAS } from '../shared/sim/sim';
 import { strength, warlike } from '../shared/sim/diplomacy';
@@ -94,14 +94,23 @@ function sendFrame() {
 
 // ---------- skip ahead: run years as fast as possible, then report what happened ----------
 const BIG = new Set(['war', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood']);
-let skip: { start: number; end: number; ev0: number; pop0: number[]; stopOnBig: boolean; cancel: boolean; lastUi: number; stoppedBy: string } | null = null;
+let skip: { start: number; end: number; ev0: number; pop0: number[]; stopOnBig: boolean; cancel: boolean; lastUi: number; stoppedBy: string;
+  paused?: boolean; rate?: number; budget?: number; lastT?: number; evSent?: number; lastTiles?: number } | null = null;
+// a checkpoint run can be paused and paced: years of game time per real second (0 = as fast as possible)
+let runRate = 0;
+const HEADLINE = new Set(['war', 'conquest', 'extinction', 'plague', 'eruption', 'famine', 'flood', 'tech', 'era', 'founding', 'migration', 'raremutation', 'peace', 'milestone', 'abandoned', 'alliance', 'breach', 'destroyed', 'wildfire', 'drought', 'deed', 'contact']);
+/** Where on the map an event happened: the village it names, or else its people's home. */
+function eventTile(e: { civ: number; text: string }): number {
+  for (const st of sim!.settlements) if (st.name && e.text.includes(st.name)) return st.center;
+  return sim!.settlements.find(st => st.civ === e.civ && st.members.length)?.center ?? -1;
+}
 function startSkip(years: number, stopOnBig: boolean) {
   if (!sim || skip) return;
   speed = 0; sim.recordTrails = false;
   const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
   let end = sim.tick + Math.round(years * tpy);
   if (sim.gen) { if (sim.gen.planning) return; end = Math.min(end, generationEndTick(sim) + 1); }
-  skip = { start: sim.tick, end, ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '' };
+  skip = { start: sim.tick, end, ev0: sim.events.length, pop0: popByCiv(), stopOnBig, cancel: false, lastUi: 0, stoppedBy: '', rate: sim.gen?.epochs ? runRate : 0, budget: 0, lastT: performance.now(), evSent: sim.events.length, lastTiles: 0 };
   skipSlice();
 }
 function popByCiv() { const a = sim!.civs.map(() => 0); for (const p of sim!.people) a[p.civ]++; return a; }
@@ -109,8 +118,13 @@ function skipSlice() {
   if (!sim || !skip) return;
   const s = skip, t0 = performance.now();
   let evIdx = sim.events.length;
-  while (sim.tick < s.end && !s.cancel && performance.now() - t0 < 120) {
-    sim.step(1);
+  // paced runs get a budget of ticks per real millisecond; paused runs step nothing but keep the screen alive
+  const tpyR = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
+  s.budget = (s.budget ?? 0) + (s.paused || !s.rate ? 0 : (t0 - (s.lastT ?? t0)) * s.rate * tpyR / 1000);
+  if (s.rate) s.budget = Math.min(s.budget, s.rate * tpyR); // never more than a second's worth at once
+  s.lastT = t0;
+  while (sim.tick < s.end && !s.cancel && !s.paused && performance.now() - t0 < 120 && (!s.rate || s.budget >= 1)) {
+    sim.step(1); if (s.rate) s.budget--;
     if (s.stopOnBig && sim.events.length > evIdx) {
       for (let k = evIdx; k < sim.events.length; k++) { const e = sim.events[k]; if (BIG.has(e.kind)) { s.stoppedBy = e.text; break; } }
       evIdx = sim.events.length;
@@ -118,8 +132,18 @@ function skipSlice() {
     }
   }
   const now = performance.now();
-  if (now - s.lastUi > 400) { s.lastUi = now; post({ type: 'skipProgress', done: sim.tick - s.start, total: s.end - s.start, year: sim.year }); sendFrame(); }
-  if (sim.tick < s.end && !s.cancel && !s.stoppedBy) { setTimeout(skipSlice, 0); return; }
+  if (now - s.lastUi > 400) {
+    s.lastUi = now;
+    // headlines since the last update, with where they happened (the map can jump there)
+    const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear, news: any[] = [];
+    const from = Math.min(s.evSent ?? sim.events.length, sim.events.length);
+    for (let k = from; k < sim.events.length; k++) { const e = sim.events[k]; if (e.important && HEADLINE.has(e.kind)) news.push({ year: Math.floor(e.t / tpy), text: e.text, kind: e.kind, civ: e.civ, tile: eventTile(e) }); }
+    s.evSent = sim.events.length;
+    post({ type: 'skipProgress', done: sim.tick - s.start, total: s.end - s.start, year: sim.year, paused: !!s.paused, rate: s.rate ?? 0, news: news.slice(-8) });
+    sendFrame();
+    if (now - (s.lastTiles ?? 0) > 1500) { s.lastTiles = now; sendTiles(); } // borders, fields and new villages as they change
+  }
+  if (sim.tick < s.end && !s.cancel && !s.stoppedBy) { setTimeout(skipSlice, s.paused || s.rate ? 16 : 0); return; }
   // done: summarise
   const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
   const firstYear = Math.floor(s.start / tpy), stats = sim.years.filter(y => y.year >= firstYear);
@@ -208,6 +232,13 @@ self.onmessage = (e: MessageEvent) => {
       case 'blessEvery': blessEvery = Math.max(1, m.years | 0); break;
       case 'skip': if (sim) startSkip(m.years, !!m.stopOnBig); break;
       case 'skipCancel': if (skip) skip.cancel = true; break;
+      case 'skipPause': if (skip) skip.paused = !!m.paused; break;
+      case 'skipRate': runRate = Math.max(0, +m.rate || 0); if (skip) { skip.rate = runRate; skip.budget = 0; skip.lastT = performance.now(); } break;
+      case 'village': {
+        if (!sim) break;
+        const id = m.id != null ? m.id : villageAt(sim, m.x, m.y, m.r ?? 3);
+        post({ type: 'village', req: m.req, id, data: id >= 0 ? villageDetail(sim, id) : null }); break;
+      }
       case 'stepYear': if (sim) { sim.step(sim.cfg.ticksPerDay * sim.cfg.daysPerYear); sendFrame(); sendTiles(); } break;
       case 'save': if (sim) post({ type: 'saved', req: m.req, json: saveSim(sim), meta: meta() }); break;
       case 'inspect': if (sim) post({ type: 'person', req: m.req, data: personDetail(sim, m.id) }); break;

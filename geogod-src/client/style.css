@@ -257,3 +257,23 @@ img.techico { image-rendering: pixelated; flex: none; }
 .report-text { width: 100%; height: min(60vh, 520px); font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; background: #0e1226; color: #e8ecff; border: 3px solid #0b0e1c; padding: 8px; resize: vertical; white-space: pre; }
 
 .decree-warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #5a3a12; color: #ffd9a0; font-size: 12px; }
+
+/* checkpoint run: progress strip, headlines, live scoreboard */
+.runbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 8; padding: 8px 10px; width: min(620px, calc(100vw - 140px)); display: flex; flex-direction: column; gap: 6px; border-color: var(--gold); }
+.ticker { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 7; padding: 6px 10px; width: min(620px, calc(100vw - 140px)); font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.ticker .headline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticker .headline:first-child { color: var(--gold); }
+.ticker .y { color: var(--muted, #a9b0cf); font-size: 11px; }
+body.side-open .ticker { display: none !important; }
+@media (max-width: 700px) {
+  .runbar { width: calc(100vw - 16px); bottom: auto; top: 190px; padding: 6px; }
+  .runbar .btn { min-height: 30px; padding: 2px 8px; }
+  .runbar .mute:last-child { display: none; }
+  .ticker { width: calc(100vw - 16px); bottom: calc(8px + env(safe-area-inset-bottom)); }
+}
+.civchip .delta { font-size: 11px; font-weight: 700; }
+.civchip .delta.good { color: #7fd17f; } .civchip .delta.bad { color: #ff8a7a; }
+.civchip .era { font-size: 11px; }
+.civchip .stat.flash-up { animation: flashUp 0.8s ease-out; } .civchip .stat.flash-down { animation: flashDown 0.8s ease-out; }
+@keyframes flashUp { 0% { color: #9fff9f; text-shadow: 0 0 6px #6fcf5a; } 100% { color: inherit; text-shadow: none; } }
+@keyframes flashDown { 0% { color: #ff9f9f; text-shadow: 0 0 6px #e8445a; } 100% { color: inherit; text-shadow: none; } }

@@ -86,6 +86,8 @@ export interface Settlement {
   store: { food: number; wood: number; stone: number };
   buildings: number[];
   members: number[];    // rebuilt daily
+  /** Population at each year's end: [year, people], the last 120 years (village cards). */
+  hist?: [number, number][];
   radius: number;
   alarmUntil?: number;  // tick until which raiders have been seen here
   craftBoost?: number;
@@ -147,6 +149,8 @@ export interface YearStat {
   avgFed: number; farms: number; lifeExp: number; traits: TraitStat[]; causes: Record<string, number>;
   /** Share of person-days spent hungry this year. */
   hungry?: number;
+  /** Average of each of the seven gifts (50 = an average founder) at the year's end. */
+  gifts?: number[];
 }
 
 /** Food/wood conservation ledger — tested so nothing is created from nothing. */

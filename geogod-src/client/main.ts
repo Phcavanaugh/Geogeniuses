@@ -8,7 +8,7 @@ import { openGenPanel } from './generations';
 import { GEN_CFG } from '../shared/sim/generations';
 import { techIconURLs } from './techicons';
 import techCfgJson from '../shared/config/techs.json';
-import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld } from './panels';
+import { renderPerson, renderTree, renderOverview, renderGenetics, renderHistory, renderTech, renderWorld, renderVillage } from './panels';
 import { saves, newId, prefs } from './store';
 import { generateWorld } from '../shared/world/world';
 import { TERRAIN } from '../shared/world/terrain';
@@ -18,7 +18,7 @@ import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
 const gameEl = document.getElementById('game')!;
-const VERSION = '0.3.8';
+const VERSION = '0.4.0';
 
 // ---------------- worker bridge ----------------
 let worker: Worker | null = null;
@@ -233,9 +233,13 @@ async function enterGame(startMsg: any) {
     worker: worker!, overlays, watch: watchState,
     onPick: async (x, y, sx, sy) => {
       if (targeting) { scene?.drawTarget(sx, sy); useTargetedPower(x, y); return; }
-      if (epochMode) return;
+      // tap a village to open its card (in checkpoint mode nobody is drawn, so taps always look for a village)
+      const vr = Math.max(2, 3 / Math.max(0.5, (scene?.cameras.main.zoom ?? 2) / 2));
+      if (epochMode) { const v = await req({ type: 'village', x, y, r: vr }); if (v.id >= 0) openVillage(v.id); return; }
       const r = await req({ type: 'pick', x, y, r: Math.max(0.9, 1.6 / (scene?.cameras.main.zoom ?? 2) * 2) });
-      if (r.id >= 0) openPerson(r.id); else if (side.open && side.tab === 'person') side.close();
+      if (r.id >= 0) { openPerson(r.id); return; }
+      const v = await req({ type: 'village', x, y, r: 2 });
+      if (v.id >= 0) openVillage(v.id); else if (side.open && (side.tab === 'person' || side.tab === 'village')) side.close();
     },
     onFrame: () => {}, getFollow: () => followId,
   };
@@ -355,7 +359,9 @@ function showSkipSummary(m: any, prevSpeed: number, setSpeed: (s: number) => voi
 // ---------------- HUD ----------------
 const hud = { update: (_f: any) => {}, setSpeed: (_s: number) => {} };
 const side = { open: false, tab: 'overview', close: () => {}, refresh: () => {}, show: (_t: string) => {} };
-let personId = -1, panelCiv = 0, panelTrait = 0;
+let personId = -1, panelCiv = 0, panelTrait = 0, villageId = -1;
+/** True while a checkpoint stretch is playing out (time moves even though the speed buttons say paused). */
+let runActive = false;
 const favs = new Set<number>(prefs.get<number[]>('favs', []));
 
 function buildHud(world: any, bridge: Bridge) {
@@ -422,13 +428,14 @@ function buildHud(world: any, bridge: Bridge) {
   const body = h('div', { class: 'body' });
   const tabs = h('div', { class: 'tabs' });
   const panel = h('div', { class: 'side panel' }, tabs, body, h('button', { class: 'btn small dark close', onclick: () => side.close() }, '×'));
-  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['tech', 'Tech'], ['world', 'World'], ['history', 'History'], ['person', 'Person'], ['tree', 'Family']];
+  const tabDefs: [string, string][] = [['overview', 'People'], ['genetics', 'Genes'], ['tech', 'Tech'], ['world', 'World'], ['history', 'History'], ['village', 'Village'], ['person', 'Person'], ['tree', 'Family']];
   let refreshTimer: any = null;
   const render = async () => {
     if (!frame) return;
     clear(tabs);
     for (const [k, l] of tabDefs) {
       if ((k === 'person' || k === 'tree') && personId < 0) continue;
+      if (k === 'village' && villageId < 0) continue;
       tabs.appendChild(h('button', { class: 'btn small ' + (side.tab === k ? 'on' : 'dark'), onclick: () => side.show(k) }, l));
     }
     if (frame.civs.length > 1 && (side.tab === 'overview' || side.tab === 'genetics' || side.tab === 'tech')) {
@@ -442,6 +449,7 @@ function buildHud(world: any, bridge: Bridge) {
     else if (side.tab === 'world') await renderWorld(body, req);
     else if (side.tab === 'person') { const r = await req({ type: 'inspect', id: personId }); renderPerson(body, r.data, personCtx()); }
     else if (side.tab === 'tree') { const r = await req({ type: 'tree', id: personId }); renderTree(body, r.data, openPerson); }
+    else if (side.tab === 'village') { const r = await req({ type: 'village', id: villageId }); renderVillage(body, r.data, { openPerson, centerOn: (t) => scene?.centerOnTile(t) }); }
     body.scrollTop = sy;
   };
   side.show = (t: string) => {
@@ -450,7 +458,9 @@ function buildHud(world: any, bridge: Bridge) {
     body.scrollTop = 0;
     render();
     clearInterval(refreshTimer);
-    refreshTimer = setInterval(() => { if (side.open && speed > 0 && (side.tab === 'person' || side.tab === 'overview')) render(); }, side.tab === 'person' ? 1000 : 3000);
+    // live panels: while time moves (normal play or a checkpoint run) the open panel redraws itself
+    const live = ['person', 'overview', 'village', 'genetics', 'tech'];
+    refreshTimer = setInterval(() => { if (side.open && (speed > 0 || (runActive && !runPaused)) && live.includes(side.tab)) render(); }, side.tab === 'person' ? 1000 : side.tab === 'village' ? 1500 : 2500);
   };
   side.refresh = render;
   side.close = () => { panel.remove(); side.open = false; document.body.classList.remove('side-open'); clearInterval(refreshTimer); };
@@ -482,11 +492,22 @@ function buildHud(world: any, bridge: Bridge) {
       clear(chips);
       for (const c of f.civs) chips.appendChild(h('div', { class: 'civchip panel', onclick: () => { panelCiv = c.id; scene?.centerOnTile(c.center); side.show('overview'); } },
         img(flagURL(c.flag, c.color), 'flag'), h('div', {}, h('b', {}, c.name, h('span', { 'data-k': 'war', style: { color: '#ff9a8a', marginLeft: '6px', fontSize: '12px' } }, '')), h('div', { class: 'row', style: { gap: '8px' } },
-          h('span', { class: 'stat', 'data-k': 'pop' }, img(icon('pop')), ''), h('span', { class: 'stat', 'data-k': 'food' }, img(icon('food')), '')))));
+          h('span', { class: 'stat', 'data-k': 'pop' }, img(icon('pop')), ''), h('span', { class: 'delta', 'data-k': 'dpop' }, ''),
+          h('span', { class: 'stat', 'data-k': 'food' }, img(icon('food')), ''),
+          h('span', { class: 'stat', 'data-k': 'tech', title: 'Technologies known' }, img(icon('bulb')), ''), h('span', { class: 'mute era', 'data-k': 'era' }, '')))));
     }
     f.civs.forEach((c: any, i: number) => {
       const chip = chips.children[i] as HTMLElement; if (!chip) return;
-      (chip.querySelector('[data-k=pop]')!.lastChild as Text).textContent = String(c.pop);
+      const popEl = chip.querySelector('[data-k=pop]') as HTMLElement;
+      const was = +(popEl.dataset.v ?? c.pop);
+      (popEl.lastChild as Text).textContent = String(c.pop);
+      if (c.pop !== was) { popEl.classList.remove('flash-up', 'flash-down'); void popEl.offsetWidth; popEl.classList.add(c.pop > was ? 'flash-up' : 'flash-down'); }
+      popEl.dataset.v = String(c.pop);
+      const base = runBase[i] ?? c.pop, dd = c.pop - base, dEl = chip.querySelector('[data-k=dpop]') as HTMLElement;
+      dEl.textContent = runActive && dd ? (dd > 0 ? '▲' : '▼') + Math.abs(dd) : '';
+      dEl.className = 'delta ' + (dd > 0 ? 'good' : 'bad');
+      const tEl = chip.querySelector('[data-k=tech]') as HTMLElement; if (tEl) (tEl.lastChild as Text).textContent = String(c.techs?.length ?? 0);
+      const eEl = chip.querySelector('[data-k=era]') as HTMLElement; if (eEl) eEl.textContent = c.era ?? '';
       (chip.querySelector('[data-k=food]')!.lastChild as Text).textContent = fmt(c.food);
       chip.style.opacity = c.alive ? '1' : '0.5';
       const wb = chip.querySelector('[data-k=war]') as HTMLElement | null; if (wb) wb.textContent = c.atWar?.length ? 'AT WAR' : '';
@@ -566,7 +587,54 @@ async function beginGeneration(fast: boolean) {
   if (fast) finishGeneration();
   else hud.setSpeed(Math.max(32, userSpeed));
 }
+// ---------------- a checkpoint stretch playing out: a strip with progress, pause and pace, plus headlines ----------------
+let runPaused = false;
+let runBase: number[] = [];
+const RUN_RATES: [string, number][] = [['Slow', 0.25], ['Normal', 1], ['Fast', 0]];
+function runStretch() {
+  if (!frame?.gen || frame.gen.planning || skipping) return;
+  hud.setSpeed(0); skipping = true; runActive = true; runPaused = false;
+  runBase = frame.civs.map((c: any) => c.pop);
+  const y0 = frame.gen.startYear ?? frame.year, y1 = y0 + frame.gen.years;
+  const bar = h('div', { class: 'skip-fill' }), label = h('b', {}, `Year ${frame.year}`);
+  let rate = prefs.get('runRate', 0);
+  const pauseBtn = h('button', { class: 'btn small dark', onclick: () => { runPaused = !runPaused; worker?.postMessage({ type: 'skipPause', paused: runPaused }); draw(); } }, 'Pause');
+  const rateBtns = RUN_RATES.map(([name, r]) => h('button', { class: 'btn small dark', onclick: () => { rate = r; prefs.set('runRate', r); worker?.postMessage({ type: 'skipRate', rate: r }); draw(); } }, name));
+  const draw = () => {
+    pauseBtn.textContent = runPaused ? 'Resume' : 'Pause'; pauseBtn.className = 'btn small ' + (runPaused ? 'on' : 'dark');
+    rateBtns.forEach((b, i) => b.className = 'btn small ' + (RUN_RATES[i][1] === rate ? 'on' : 'dark'));
+  };
+  const strip = h('div', { class: 'runbar panel' },
+    h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, h('span', { class: 'mute' }, `Years ${y0}–${y1}`), label, h('div', { class: 'grow' }), pauseBtn, ...rateBtns),
+    h('div', { class: 'skip-bar' }, bar),
+    h('div', { class: 'mute', style: { fontSize: '12px' } }, 'Look around while it runs: tap a village, open the panels. Gifts and powers wait for the checkpoint.'));
+  const ticker = h('div', { class: 'ticker panel' });
+  const headlines: any[] = [];
+  const drawTicker = () => {
+    clear(ticker);
+    for (const n of headlines.slice(-3).reverse()) ticker.appendChild(h('div', { class: 'headline' + (n.tile >= 0 ? ' link' : ''), onclick: () => { if (n.tile >= 0) scene?.centerOnTile(n.tile); } },
+      h('span', { class: 'y' }, 'Y' + n.year), ' ', n.text));
+    ticker.style.display = headlines.length ? '' : 'none';
+  };
+  draw(); drawTicker();
+  ui.appendChild(strip); ui.appendChild(ticker);
+  const onMsg = (m: any) => {
+    if (m.type === 'skipProgress') {
+      bar.style.width = Math.round(100 * m.done / Math.max(1, m.total)) + '%'; label.textContent = `Year ${m.year}`;
+      if (m.news?.length) { headlines.push(...m.news); if (headlines.length > 30) headlines.splice(0, headlines.length - 30); drawTicker(); }
+    } else if (m.type === 'skipDone') {
+      listeners.splice(listeners.indexOf(onMsg), 1); strip.remove(); ticker.remove();
+      runActive = false; runPaused = false; setTimeout(() => { skipping = false; }, 300);
+    }
+  };
+  listeners.push(onMsg);
+  worker?.postMessage({ type: 'skipRate', rate });
+  worker?.postMessage({ type: 'skip', years: 1000, stopOnBig: false });
+}
+function openVillage(id: number) { villageId = id; side.show('village'); }
+
 function finishGeneration() {
+  if (frame?.gen?.epochs) { runStretch(); return; }
   if (!frame?.gen || frame.gen.planning || skipping) return;
   hud.setSpeed(0); skipping = true;
   const bar = h('div', { class: 'skip-fill' }), label = h('div', { class: 'muted' }, 'Starting…');
