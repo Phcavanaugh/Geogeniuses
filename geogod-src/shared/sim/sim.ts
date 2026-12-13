@@ -550,9 +550,14 @@ export class Sim {
     // stores spoil
     for (const st of this.settlements) {
       const granary = st.buildings.some(id => this.buildings[id].type === 'granary' && this.buildings[id].complete);
-      // stores beyond about half a year's food rot, get eaten by pests or go to waste faster
+      // stores beyond about half a year's food rot, get eaten by pests or go to waste faster. A new people's founding
+      // provisions are dried and packed for the journey: for its first foundingKeepYears they rot at half the usual
+      // rate and only start rotting faster beyond a year and a half's worth.
       const days = st.store.food / Math.max(1, st.members.length);
-      const sp = Math.min(st.store.food, st.store.food * fc.spoilPerDay * this.sEff(st.id).spoil * (granary ? BUILDINGS.granary.spoil : 1) * (1 + Math.max(0, days - 180) / 90));
+      const civ = this.civs[st.civ];
+      const fresh = civ && this.tick - civ.founded < ((this.cfg as any).foundingKeepYears ?? 2) * this.cfg.daysPerYear * this.cfg.ticksPerDay;
+      const over = Math.max(0, days - (fresh ? (this.cfg.foundingProvisionDays ?? 180) : 180));
+      const sp = Math.min(st.store.food, st.store.food * fc.spoilPerDay * (fresh ? 0.5 : 1) * this.sEff(st.id).spoil * (granary ? BUILDINGS.granary.spoil : 1) * (1 + over / 90));
       st.store.food -= sp; this.ledger.foodSpoiled += sp;
     }
   }
@@ -2348,8 +2353,10 @@ export class Sim {
           * (0.55 + 0.45 * this.tr(p, tStr) + 0.2 * this.tr(p, tAgi) + 0.15 * this.tr(p, tDex)) * (0.7 + 0.6 * p.skills[skillI]) * this.workMul(p)
           * (kind === 'wood' ? this.pEff(p, 'chop') : this.pEff(p, 'gather') * (TERRAIN[w.terrain[tile]].water ? this.pEff(p, 'fish') : 1));
         const carried = kind === 'food' ? p.invFood : p.invWood;
-        const got = Math.min(avail, rate, cap - carried);
-        if (kind === 'food') { w.food[tile] -= got; p.invFood += got; this.ledger.foodHarvested += got; }
+        // wild food: each unit taken from the land feeds forageYield units' worth (see food.forageYield)
+        const yieldK = kind === 'food' ? (this.cfg.food as any).forageYield ?? 1 : 1;
+        const got = Math.min(avail, rate, (cap - carried) / yieldK);
+        if (kind === 'food') { w.food[tile] -= got; p.invFood += got * yieldK; this.ledger.foodHarvested += got * yieldK; }
         else {
           const wasDense = w.wood[tile] > TERRAIN[w.terrain[tile]].woodMax * 0.5;
           w.wood[tile] -= got; p.invWood += got; this.ledger.woodChopped += got;
