@@ -19,7 +19,7 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
 - **Checkpoint mode** (simple mode, the default under "Time"): nobody is shown moving. At each checkpoint the god spends
   gift points, uses powers, may issue a **sterilization decree** (pick a gift or a single trait and a line; until the next
   checkpoint nobody below it can have children, and those barred are unhappier), and picks when the next checkpoint comes:
-  1, 5, 10 or 20 years later. Longer stretches earn more gift points (1/2/3/4) and mana. The years are then simulated
+  1, 5, 10 or 20 years later. Longer stretches earn more gift points (1/2/3/4) and mana. A **war stance** (peaceful, as they please, aggressive) decides whether the player's people start wars; Whisper of peace at a checkpoint is a truce with everyone until the next one. The years are then simulated
   straight through and the next checkpoint shows what changed. See `shared/sim/generations.ts` and `client/generations.ts`.
 
 - **Generations mode** (simple mode, chosen under "Time"): play in rounds. Before each generation you spend 3 gift points

@@ -155,7 +155,9 @@
    "requires": [
     "pottery"
    ],
-   "effects": {},
+   "effects": {
+    "thirst": 0.8
+   },
    "unlocks": [
     "well"
    ],
@@ -251,7 +253,8 @@
    ],
    "effects": {
     "farmYield": 1.35,
-    "farmDrought": 1
+    "farmDrought": 1,
+    "thirst": 0.9
    },
    "unlocks": [],
    "desc": "Channels keep crops alive in dry years."
@@ -489,7 +492,8 @@
     "wells"
    ],
    "effects": {
-    "farmYield": 1.12
+    "farmYield": 1.12,
+    "thirst": 0.6
    },
    "unlocks": [],
    "desc": "Machines lift water to thirsty fields."
@@ -603,7 +607,8 @@
    "effects": {
     "illness": 0.78,
     "poison": 0.88,
-    "childRisk": 0.9
+    "childRisk": 0.9,
+    "thirst": 0.65
    },
    "unlocks": [],
    "desc": "Clean water and waste systems help towns stay healthy."
@@ -815,7 +820,8 @@
    ],
    "effects": {
     "spoil": 0.72,
-    "farmYield": 1.15
+    "farmYield": 1.15,
+    "thirst": 0.7
    },
    "unlocks": [],
    "desc": "Food systems reuse water and nutrients so less goes to waste."

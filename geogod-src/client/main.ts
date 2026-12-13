@@ -18,7 +18,7 @@ import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
 const gameEl = document.getElementById('game')!;
-const VERSION = '0.3.7';
+const VERSION = '0.3.8';
 
 // ---------------- worker bridge ----------------
 let worker: Worker | null = null;
@@ -548,6 +548,7 @@ async function showPlanning(reports: any[]) {
       setLength: async (years) => { const r = await req({ type: 'genLength', years }); if (r.reports?.length) drawPlanBar(r.reports); return r; },
       decree: async (civ, target, threshold) => req({ type: 'decree', civ, target, threshold }),
       decreeScores: async (civ, target) => req({ type: 'decreeScores', civ, target }),
+      stance: async (civ, stance) => req({ type: 'stance', civ, stance }),
       report: () => void openReport(),
     });
   } finally { planOpen = false; }

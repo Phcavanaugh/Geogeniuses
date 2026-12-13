@@ -483,7 +483,12 @@ export class Sim {
     for (const p of this.people) this.settlements[p.settlement]?.members.push(p.id);
     for (const p of this.people) this.personDaily(p);
     // how many person-days were spent with the body's food store nearly empty (averages of the survivors hide famines)
-    for (const p of this.people) { const yc = this.civYr(p.civ); yc.days = (yc.days ?? 0) + 1; if (p.reserve < 0.1 * this.maxReserve(p)) yc.hungry = (yc.hungry ?? 0) + 1; }
+    for (const p of this.people) {
+      const yc = this.civYr(p.civ), hungry = p.reserve < 0.1 * this.maxReserve(p);
+      yc.days = (yc.days ?? 0) + 1; if (hungry) yc.hungry = (yc.hungry ?? 0) + 1;
+      // the same per village, for the report's hungriest-village line (reset at each checkpoint)
+      const vs = this.settlements[p.settlement]; if (vs) { const v = vs.vs ??= { d: 0, h: 0, starve: 0, thirst: 0 }; v.d++; if (hungry) v.h++; if (vs.members.length > (v.peak ?? 0)) v.peak = vs.members.length; }
+    }
     if (this.people.some(p => p.health <= 0)) this.people = this.people.filter(p => p.health > 0);
     for (const st of this.settlements) this.settlementDaily(st);
     if (d % 3 === 0) this.rebuildChunks();
@@ -733,6 +738,7 @@ export class Sim {
       children: p.children, p: p.p, generation: p.generation, life: p.life, genome: p.genome, mut: p.mut, mx: p.mx });
     this.yr.deaths++; this.yr.causes[cause] = (this.yr.causes[cause] || 0) + 1; this.yr.deathAges.push(age);
     const yc = this.civYr(p.civ); yc.deaths++; yc.causes[cause] = (yc.causes[cause] || 0) + 1; yc.ages.push(age);
+    if (st && (cause === 'starvation' || cause === 'thirst')) { const v = st.vs ??= { d: 0, h: 0, starve: 0, thirst: 0 }; if (cause === 'starvation') v.starve++; else v.thirst++; }
     this.civs[p.civ].deaths++;
     if (age >= this.records.oldest - 0.01 && age > 70) this.logEvent(p.civ, 'oldest', `${p.name}, the oldest person alive, died aged ${Math.floor(age)}.`, true, p.id);
     void st;
@@ -1127,7 +1133,7 @@ export class Sim {
   eff(civId: number): Record<string, number> {
     let e = this.effCache.get(civId);
     if (e) return e;
-    const base: Record<string, number> = { gather: 1, chop: 1, fish: 1, build: 1, farmYield: 1, spoil: 1, illness: 1, childRisk: 1, poison: 1, move: 1, carry: 1, knowledge: 1, fireWarmth: 0, coldComfort: 0, quarry: 0, farmDrought: 0 };
+    const base: Record<string, number> = { thirst: 1, gather: 1, chop: 1, fish: 1, build: 1, farmYield: 1, spoil: 1, illness: 1, childRisk: 1, poison: 1, move: 1, carry: 1, knowledge: 1, fireWarmth: 0, coldComfort: 0, quarry: 0, farmDrought: 0 };
     for (const k of this.civs[civId]?.techs ?? []) for (const [ek, v] of Object.entries(TECH_BY[k]?.effects ?? {})) base[ek] = ADD_EFFECTS.has(ek) ? (base[ek] ?? 0) + v : (base[ek] ?? 1) * v;
     this.effCache.set(civId, base);
     return base;
@@ -1199,6 +1205,7 @@ export class Sim {
       if (t.effects.illness && (causes.illness || 0) + (causes['childhood illness'] || 0) > 2) need += 1;
       if (t.effects.coldComfort && (causes.cold || 0) > 0) need += 1.5;
       if (t.key === 'wells' && st && this.world.drinkDist[st.center] >= 2) need += 1;
+      if (t.effects.thirst && (causes.thirst || 0) > 2) need += 1.2;
       if (t.effects.spoil && st && st.store.food > pop.length * 60) need += 0.8;
       const s = need / t.cost;
       if (s > bs) { bs = s; best = t.key; }
@@ -1244,8 +1251,11 @@ export class Sim {
     const monthsLeft = (st.foodTrend ?? 0) < 0 ? st.store.food / -(st.foodTrend as number) : Infinity;
     const short = monthsLeft < (mc.shortMonths ?? 12) && members.length >= (mc.shortMinPop ?? 30);
     const limit = mc.maxSettlementsPerCiv + (mc.extraSettlementsPerEra ?? 0) * Math.max(0, this.era(this.civs[st.civ]) - 3);
-    if (realVillages >= limit + (short ? (mc.shortExtraVillages ?? 4) : 0)) return;
+    const atLimit = realVillages >= limit + (short ? (mc.shortExtraVillages ?? 4) : 0);
     const adults = members.filter(p => this.isAdult(p));
+    // a village short of food for years on end sends people to a sister village that has food to spare
+    const chronic = (st.shortRun ?? 0) >= (mc.chronicMonths ?? 24) && members.length >= (mc.shortMinPop ?? 30);
+    if (atLimit) { if (chronic) this.moveToSister(st, members, adults); return; }
     const loyalty = adults.reduce((a, p) => a + this.tr(p, tLoy), 0) / Math.max(1, adults.length);
     const crowded = members.length > mc.crowdedPop + (loyalty - 0.5) * 2 * mc.crowdedPopLoyaltySpan;
     const fed = members.reduce((a, p) => a + p.fed, 0) / Math.max(1, members.length);
@@ -1255,11 +1265,13 @@ export class Sim {
     const overseas = (civ.discovered ?? []).filter(l => l !== homeLm && !this.settlements.some(o => o.members.length && w.landmass[o.center] === l));
     const curious = adults.reduce((a, p) => a + this.tr(p, tCur) + this.tr(p, tAmb), 0) / Math.max(1, 2 * adults.length);
     const colony = !crowded && !hungry && overseas.length > 0 && this.boatLevel(st.civ) > 0 && adults.length >= mc.minGroup * 3 && r.chance(0.15 + 0.5 * curious);
-    if (!crowded && !hungry && !colony) return;
+    if (!crowded && !hungry && !colony) { if (chronic) this.moveToSister(st, members, adults); return; }
     // find a site
     let best = -1, bs = 0;
+    // a big village's own fields and houses fill the ring around it, so its settlers look further out
+    const minD = Math.max(mc.minDistance, st.radius + 4), maxD = Math.max(mc.maxDistance, st.radius * 2 + 12);
     for (let k = 0; k < 300; k++) {
-      const ang = r.next() * Math.PI * 2, d = mc.minDistance + r.next() * (mc.maxDistance - mc.minDistance);
+      const ang = r.next() * Math.PI * 2, d = minD + r.next() * (maxD - minD);
       const x = Math.round(this.tx(st.center) + Math.cos(ang) * d), y = Math.round(this.ty(st.center) + Math.sin(ang) * d);
       if (x < 6 || y < 6 || x >= w.w - 6 || y >= w.h - 6) continue;
       const i = y * w.w + x, t = w.terrain[i];
@@ -1282,7 +1294,7 @@ export class Sim {
         if (sc > bs && this.canSail(st.civ, st.center, i)) { bs = sc; best = i; }
       }
     }
-    if (best < 0) return;
+    if (best < 0) { if (chronic || hungry || members.length >= 3 * mc.crowdedPop) this.moveToSister(st, members, adults); return; }
     const bySea = w.landmass[best] !== homeLm;
     // pick the restless: low loyalty, high ambition and curiosity; families move together
     const ranked = [...adults].sort((a, b) => (this.wander(b) - this.wander(a)) || a.id - b.id);
@@ -1312,6 +1324,49 @@ export class Sim {
     this.assignJobs(ns, [...group]);
     this.updateOwnership(ns);
     this.logEvent(st.civ, 'migration', bySea ? `${group.size} settlers sail from ${st.name} across the sea and found ${ns.name}.` : `${group.size} people leave ${st.name}${hungry ? ' in search of food' : ' to escape the crowds'} and found ${ns.name}.`, true);
+  }
+  /**
+   * No room for a new village (or it is chronically short of food): some families move to a sister village of the
+   * same people that has food to spare and room to grow. At most once a year per village.
+   */
+  moveToSister(st: Settlement, members: Person[], adults: Person[]): boolean {
+    const mc = this.cfg.migration, tpy = this.cfg.daysPerYear * this.cfg.ticksPerDay, w = this.world;
+    if ((st.movedUntil ?? 0) > this.tick) return false;
+    st.movedUntil = this.tick + tpy;
+    const daysOf = (s: Settlement) => s.store.food / Math.max(1, s.members.length);
+    const homeDays = daysOf(st);
+    let to: Settlement | null = null, bd = 0, room = 0;
+    for (const o of this.settlements) {
+      if (o === st || o.civ !== st.civ || o.members.length < mc.minGroup || (o.shortRun ?? 0) > 0 || (o.foodTrend ?? 0) < 0) continue;
+      if (w.landmass[o.center] !== w.landmass[st.center]) continue; // they walk there
+      // only to a sister with food to spare: after the move everyone there must still have a season's food
+      const dd = daysOf(o), fits = Math.floor(o.store.food / 120 - o.members.length);
+      if (dd < Math.max(150, homeDays * 2) || fits < mc.minGroup) continue;
+      const score = dd / (1 + o.members.length / 100);
+      if (score > bd) { bd = score; to = o; room = fits; }
+    }
+    if (!to) return false;
+    const want = Math.max(mc.minGroup, Math.min(Math.round(members.length * 0.15), mc.maxGroup * 2, room));
+    const ranked = [...adults].sort((a, b) => (this.wander(b) - this.wander(a)) || a.id - b.id);
+    const group = new Set<Person>();
+    for (const p of ranked) {
+      if (group.size >= want) break;
+      if (group.has(p)) continue;
+      group.add(p);
+      const partner = this.byId.get(p.partner); if (partner && partner.settlement === st.id) group.add(partner);
+      for (const cid of p.children) { const ch = this.byId.get(cid); if (ch && !this.isAdult(ch) && ch.settlement === st.id) group.add(ch); }
+    }
+    if (group.size < mc.minGroup || group.size > members.length - mc.minGroup) return false;
+    for (const p of group) {
+      if (p.home >= 0) { const h = this.buildings[p.home]; h.residents = h.residents.filter(x => x !== p.id); p.home = -1; }
+      p.settlement = to.id; p.act = Act.Idle; p.actTicks = 0; p.job = Job.None; p.pathFor = -1;
+      this.lifeEvent(p, 'migrated');
+    }
+    st.members = st.members.filter(id => !group.has(this.byId.get(id)!));
+    to.members.push(...[...group].map(p => p.id));
+    this.assignJobs(to, to.members.map(id => this.byId.get(id)!).filter(Boolean));
+    this.logEvent(st.civ, 'migration', `${group.size} people leave ${st.name}${(st.shortRun ?? 0) > 0 ? ', where food has been short for years,' : ', which is too crowded,'} and move to ${to.name}.`, true);
+    return true;
   }
   wander(p: Person) { return (1 - this.tr(p, tLoy)) + 0.5 * this.tr(p, tAmb) + 0.3 * this.tr(p, tCur) + 0.2 * this.tr(p, tRisk); }
 
@@ -1659,11 +1714,13 @@ export class Sim {
       if (p.health <= 0) return this.die(p, 'starvation');
     }
     const heat = Math.max(0, this.effTemp(this.tileOf(p)) - 22) / 20;
-    p.hydration -= n.thirstPerDay / this.cfg.ticksPerDay * (0.6 + 0.8 * this.tr(p, tThirst)) * (1 + heat) * (1.2 - 0.4 * this.tr(p, tDrought));
+    // water technology (wells, irrigation, pumps, sanitation, closed-loop systems) brings water to people: they need to go for it less often
+    const water = this.settlements[p.settlement] ? this.pEff(p, 'thirst') ?? 1 : 1;
+    p.hydration -= n.thirstPerDay / this.cfg.ticksPerDay * (0.6 + 0.8 * this.tr(p, tThirst)) * (1 + heat) * (1.2 - 0.4 * this.tr(p, tDrought)) * water;
     if (this.world.drinkDist[this.tileOf(p)] === 0 && p.hydration < 0.8) p.hydration = 1; // drink in passing at any stream or lake
     if (p.hydration < 0) {
       p.hydration = 0;
-      if (!this.lastHope(p)) this.hurt(p, n.dehydrateHealthPerDay / this.cfg.ticksPerDay * (1.3 - 0.6 * this.tr(p, tDrought)), 'thirst');
+      if (!this.lastHope(p)) this.hurt(p, n.dehydrateHealthPerDay / this.cfg.ticksPerDay * (1.3 - 0.6 * this.tr(p, tDrought)) * Math.sqrt(water), 'thirst');
       if (p.health <= 0) return this.die(p, 'thirst');
     }
     if (!sleeping) p.energy = Math.max(0, p.energy - n.energyPerAwakeTick * (0.6 + 0.8 * this.tr(p, tSleep)) * (1.3 - 0.6 * this.tr(p, tEnd))
@@ -2637,6 +2694,8 @@ export class Sim {
         // smoothed over about a year, so ordinary winters don't count as shortages
         st.foodTrend = st.foodTrend == null ? delta : 0.88 * st.foodTrend + 0.12 * delta;
         const monthsLeft = st.foodTrend < 0 ? st.store.food / -st.foodTrend : Infinity;
+        // months in a row this village has been running out of food (a chronic shortage sends people elsewhere)
+        st.shortRun = monthsLeft < (lc.warnMonths ?? 12) ? (st.shortRun ?? 0) + 1 : 0;
         // only big villages hold back on babies: small ones live off the land and their stores swing a lot
         st.outlook = st.members.length < (lc.outlookMinPop ?? 40) ? 1 : Math.max(lc.minOutlook ?? 0.25, Math.min(1, monthsLeft / (lc.outlookMonths ?? 18)));
         if (monthsLeft < (lc.warnMonths ?? 12) && st.members.length >= (lc.warnMinPop ?? 30) && (st.warnedUntil ?? 0) < this.tick) {

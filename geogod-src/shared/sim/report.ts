@@ -30,11 +30,12 @@ export function gameReport(sim: Sim, version = ''): string {
   const hist: Stretch[] = g?.history ?? [];
   if (hist.length) {
     out.push(`CHECKPOINTS (${hist.length} stretch${hist.length === 1 ? '' : 'es'} played)`);
-    out.push('Gift order: ' + BUCKETS.map(b => SHORT[b.key]).join(' / ') + '. Numbers are averages (50 = an average founder); change since the checkpoint in brackets.');
+    out.push('Gift order: ' + BUCKETS.map(b => SHORT[b.key]).join(' / ') + '. Numbers are averages (50 = an average founder). In brackets: how nature moved it over the stretch, then what the god\'s gifts did at the checkpoint ("gifts").');
     for (const s of hist) {
       out.push('');
       const spent = s.manaOpen != null ? Math.max(0, s.manaOpen - s.manaBefore) : null;
-      out.push(`== Years ${s.fromYear}-${s.toYear} (${s.years} yr) · mana ${spent != null ? `${s.manaOpen} at checkpoint, ${spent} spent, ` : ''}${s.manaBefore} at start, +${s.manaGained} earned, ${s.manaAfter} after ==`);
+      const lost = s.civs.find(c => c.god === 'player' && c.manaLost)?.manaLost;
+      out.push(`== Years ${s.fromYear}-${s.toYear} (${s.years} yr) · mana ${spent != null ? `${s.manaOpen} at checkpoint, ${spent} spent, ` : ''}${s.manaBefore} at start, +${s.manaGained} earned${lost ? `, -${lost} lost (attacking a weaker people)` : ''}, ${s.manaAfter} after ==`);
       if (s.plan.length) for (const p of s.plan) out.push(`  Actions for ${sim.civs[p.civ]?.name ?? '?'}: ${p.actions.join('; ')}`);
       else out.push('  Actions: none');
       for (const c of s.civs) {
@@ -46,9 +47,14 @@ export function gameReport(sim: Sim, version = ''): string {
         if (range) out.push(`    population during the stretch:${range.slice(2)}`);
         const hungry = c.hungry != null && c.hungryWorst ? ` · hungry ${pct(c.hungry)} of days${c.hungryWorst.share > c.hungry + 0.02 ? ` (worst y${c.hungryWorst.year}: ${pct(c.hungryWorst.share)})` : ''}` : '';
         out.push(`    fed ${pct(c.fed)}${c.worstFed && c.worstFed.fed < c.fed - 0.03 ? ` (worst year ${pct(c.worstFed.fed)}, y${c.worstFed.year})` : ''}${hungry} · health ${pct(c.health)} · happy ${pct(c.happiness)} · ${c.settlements} village${c.settlements === 1 ? '' : 's'} · era ${c.era}${c.techs != null ? ` · ${c.techs} techs` : ''}`);
-        if (c.godFlow) out.push(`    rival god's mana: ${c.godFlow.open} +${c.godFlow.earned} earned, ${c.godFlow.spent} spent, ${c.godMana ?? c.godFlow.open + c.godFlow.earned - c.godFlow.spent} left`);
+        if (c.godFlow) out.push(`    rival god's mana: ${c.godFlow.open} +${c.godFlow.earned} earned, ${c.godFlow.spent} spent, ${c.godMana ?? c.godFlow.open + c.godFlow.earned - c.godFlow.spent} left${c.manaLost ? `, then -${c.manaLost} lost during the stretch (attacking a weaker people)` : ''}`);
         else if (c.godMana != null) out.push(`    rival god's mana: ${c.godMana} left`);
-        out.push(`    gifts: ${c.gifts.map(x => `${Math.round(x.mean)} (${sign(x.change)})`).join(' / ')}`);
+        out.push(`    gifts: ${c.gifts.map(x => `${Math.round(x.mean)} (${sign(x.change)}${x.god && Math.abs(x.god) >= 0.5 ? `; gifts ${sign(x.god)}` : ''})`).join(' / ')}`);
+        if (c.worstVillage) {
+          const v = c.worstVillage, d = [v.starve ? `${v.starve} starved` : '', v.thirst ? `${v.thirst} died of thirst` : ''].filter(Boolean).join(', ');
+          out.push(`    hungriest village: ${v.name} (${v.pop} people now${v.peak && v.peak > v.pop * 1.2 ? `, ${v.peak} at most` : ''}) · hungry ${pct(v.hungry)} of days${d ? ' · ' + d : ''}`);
+        }
+        if (c.rare?.length) out.push(`    rare traits (showing / hidden carriers): ${c.rare.slice(0, 8).map(r => `${r.name} ${r.shown}/${r.hidden}`).join(', ')}`);
         if (c.favoured.length) out.push(`    nature favoured: ${c.favoured.join(', ')}`);
         if (c.techsGained.length) out.push(`    new tech: ${c.techsGained.join(', ')}`);
         if (c.decree) out.push(`    decree result: below ${c.decree.threshold} ${decreeName(c.decree.target)} -> ${c.decree.affected} barred, ~${c.decree.blocked} births prevented${c.decree.split ? `, ${c.decree.split} couples split` : ''}`);

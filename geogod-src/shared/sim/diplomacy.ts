@@ -93,6 +93,8 @@ export function diplomacyMonthly(sim: Sim) {
     if (rel.state === 'ally') delta += 1;
     if (rel.state === 'war') delta -= 1;
     // over time grudges fade and warm feelings cool (pull toward neutral)
+    // an aggressive player's people sour on their neighbours faster
+    for (const C of [A, B]) if ((C.god ?? 'player') === 'player' && sim.gen?.stance?.[C.id] === 'aggressive') delta -= d.aggressiveFriction ?? 1.5;
     rel.opinion += delta - rel.opinion * d.opinionDecay;
     // border incidents: hunters clash, herds are stolen, someone is insulted
     if (rel.state !== 'war' && r.chance(d.incidentChance * (rel.state === 'ally' ? 0.3 : 1) * (touching > 0 ? 1.5 : 1))) {
@@ -127,8 +129,11 @@ export function diplomacyMonthly(sim: Sim) {
         // any people can be pushed to war; warlike and stronger ones get there sooner, peaceful ones rarely.
         // picking on a much weaker people is frowned on, so it happens far less
         const bully = ratio > d.bullyRatio;
+        // the player's war stance (checkpoint mode): peaceful peoples never start a war, aggressive ones start them far sooner
+        const stance = (X.god ?? 'player') === 'player' ? sim.gen?.stance?.[X.id] : undefined;
+        if (stance === 'peaceful') continue;
         const pr = d.warChance * (0.04 + wl * 0.16 + (ratio > 1.2 && !bully ? 0.05 : 0)) * Math.min(1, Math.max(0.15, wl * 2 - 0.2)) * (bully ? d.bullyChanceMul : 1);
-        if (fed > 0.45 && r.chance(pr)) {
+        if (fed > 0.45 && r.chance(pr * (stance === 'aggressive' ? (d.aggressiveWarMul ?? 3) : 1))) {
           declareWar(sim, rel, X, Y);
           if (bully) {
             // the other peoples think worse of a bully, and its own people tire of the war sooner
@@ -139,6 +144,8 @@ export function diplomacyMonthly(sim: Sim) {
             let paid = 0;
             if ((X.god ?? 'player') === 'player') { paid = Math.min(cost, Math.max(0, sim.god.mana)); sim.god.mana -= paid; }
             else if (X.god === 'rival') { paid = Math.min(cost, Math.max(0, X.godMana ?? 0)); X.godMana = (X.godMana ?? 0) - paid; }
+            // remembered for the game report's mana lines
+            if (sim.gen && paid > 0) { const L = sim.gen.manaLost ??= {}; L[X.id] = (L[X.id] ?? 0) + Math.round(paid); }
             // and the others draw closer to the victim
             for (const o of sim.civs) if (o.alive && o.id !== X.id && o.id !== Y.id) { const rv = getRel(sim, Y.id, o.id); rv.opinion = Math.min(100, rv.opinion + (d.bullyVictimSympathy ?? 15)); }
             sim.logEvent(X.id, 'war', `The other peoples are dismayed that ${X.name} attack the much weaker ${Y.name}.${paid > 0 ? ` Their god loses ${Math.round(paid)} mana.` : ''}`, true);

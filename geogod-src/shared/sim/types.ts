@@ -96,6 +96,12 @@ export interface Settlement {
   abandoned?: number;
   /** Food logistics (updated monthly): store at the last check, smoothed monthly change, and the birth outlook (0.25-1). */
   lastFood?: number; foodTrend?: number; outlook?: number; warnedUntil?: number;
+  /** Since the last checkpoint: person-days lived here, of them hungry, and deaths from starvation and thirst. */
+  vs?: { d: number; h: number; starve: number; thirst: number; peak?: number };
+  /** Months in a row this village has been running out of food (for emigration). */
+  shortRun?: number;
+  /** Tick until which nobody else moves out of this village to a sister village. */
+  movedUntil?: number;
 }
 
 export interface Civ {
@@ -108,6 +114,8 @@ export interface Civ {
   /** Simple mode: who nudges this civ each year. Missing = the player. */
   god?: CivGod;
   temper?: GodTemper;
+  /** A whisper of peace bought at a checkpoint: becomes a truce with everyone when the stretch starts. */
+  peacePact?: boolean;
   /** A war party sent by a god: raid this settlement even if it's far away (until the tick). */
   forcedRaid?: { target: number; until: number; announced?: boolean };
   /** Tick when one of this people's settlements was last raided (keeps them arming for a while). */

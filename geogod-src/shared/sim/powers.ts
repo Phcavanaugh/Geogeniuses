@@ -9,6 +9,7 @@ import { Rng } from '../rng';
 import { getRel, sendWarParty } from './diplomacy';
 import { spawnAnimals } from './animals';
 import { decreeFertilityWarning } from './generations';
+import { feastFood } from './simple';
 
 export interface PowerDef { key: string; name: string; cat: string; mana: number; cooldown: number; radius: number; target: 'tile' | 'person' | 'civ'; weekly: boolean; confirm?: boolean; desc: string }
 export const POWERS: PowerDef[] = (powerCfg as any).powers;
@@ -110,7 +111,9 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     case 'feast': {
       // the hungriest living village of this people
       const st = sim.settlements.filter(s => s.civ === civ!.id && s.members.length).sort((a, b) => a.store.food / a.members.length - b.store.food / b.members.length)[0] ?? sim.settlements.find(s => s.civ === civ!.id); if (!st) return { ok: false, message: 'No settlement' };
-      st.store.food += 300; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + 300; msg = `A feast appears in ${st.name}.`; break;
+      // enough for the village to eat for a season (at least 300)
+      const amt = feastFood(st);
+      st.store.food += amt; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + amt; msg = `A feast appears in ${st.name} (${Math.round(amt)} food, about ${Math.round(amt / Math.max(1, st.members.length))} days for everyone there).`; break;
     }
     case 'rain': sim.weatherOverride.rainYear = sim.year; sim.weatherOverride.rain = 1.5; msg = 'Gentle rains fall for the rest of the year.'; break;
     case 'drought': sim.weatherOverride.rainYear = sim.year; sim.weatherOverride.rain = 0.25; msg = 'The rains fail. A drought begins.'; break;
@@ -134,6 +137,7 @@ export function applyPower(sim: Sim, cmd: PowerCmd): PowerResult {
     case 'calm': civ!.buffs.calm = sim.tick + 2 * sim.cfg.daysPerYear * sim.cfg.ticksPerDay; msg = `A deep calm settles over ${civ!.name}.`; break;
     case 'encourage_peace': {
       for (const o of sim.civs) if (o.id !== civ!.id && o.alive) { const rel = getRel(sim, civ!.id, o.id); rel.opinion = Math.min(100, rel.opinion + 40); if (rel.state === 'war') rel.weariness = 1e6; }
+      if (sim.gen?.planning) { civ!.peacePact = true; msg = `${civ!.name} long for peace. Nobody will declare war on them, or they on anyone, until the next checkpoint.`; break; }
       msg = `${civ!.name} long for peace.`; break;
     }
     case 'encourage_war': {

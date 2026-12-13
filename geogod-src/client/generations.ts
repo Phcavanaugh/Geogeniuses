@@ -7,7 +7,8 @@ import { flagURL } from './art';
 import { BUCKETS } from '../shared/genetics/buckets';
 import { TRAITS } from '../shared/genetics/genetics';
 import { giftBar, meter } from './simple';
-import type { GenReport, Decree } from '../shared/sim/generations';
+import type { GenReport, Decree, WarStance } from '../shared/sim/generations';
+import { STANCES } from '../shared/sim/generations';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const B = Object.fromEntries(BUCKETS.map(b => [b.key, b]));
@@ -29,6 +30,8 @@ export interface PlanOpts {
   setLength?: (years: number) => Promise<{ ok: boolean; reports: GenReport[] }>;
   decree?: (civ: number, target: string | null, threshold: number | null) => Promise<{ ok: boolean; message: string; reports: GenReport[] }>;
   decreeScores?: (civ: number, target: string) => Promise<{ scores: number[]; adults: number[] }>;
+  /** Checkpoint mode: the player's war stance. */
+  stance?: (civ: number, stance: WarStance) => Promise<{ ok: boolean; message: string; reports: GenReport[] }>;
   /** Open the copyable game report. */
   report?: () => void;
 }
@@ -123,6 +126,14 @@ export function openGenPanel(reports: GenReport[], opts: PlanOpts): Promise<Plan
       if (r.madeThisRound.length) box.appendChild(h('div', { class: 'god-last' }, mine ? 'This checkpoint: ' : 'The rival god this checkpoint: ',
         r.madeThisRound.map(m => m.action === 'trade' ? `more ${B[m.bucket].name} (from ${B[m.from!].name})` : `${B[m.bucket].name} stirred up`).join(' · ')));
 
+      if (r.epochs && r.planning && mine && opts.stance) {
+        const cur: WarStance = r.stance ?? 'normal';
+        box.appendChild(h('div', { class: 'col', style: { gap: '6px' } },
+          h('b', {}, 'War stance'),
+          h('div', { class: 'row wrap', style: { gap: '6px' } }, ...(Object.keys(STANCES) as WarStance[]).map(k => h('button', { class: 'btn small ' + (cur === k ? 'on' : 'dark'), onclick: async () => {
+            const res = await opts.stance!(r.civ, k); if (res.reports.length) reports = res.reports; msg = res.message; draw(); } }, STANCES[k].name))),
+          h('div', { class: 'mute', style: { fontSize: '12px' } }, STANCES[cur].blurb + ' The stance stays until you change it. For a truce with everyone (nobody may attack you either), use Whisper of peace.')));
+      }
       if (r.epochs && r.planning && mine && opts.decree) box.appendChild(decreeBox(r));
       if (r.planning && mine && r.warning) box.appendChild(h('div', { class: 'decree-warn' }, r.warning));
       box.appendChild(foot(r));
