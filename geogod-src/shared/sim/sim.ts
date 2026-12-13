@@ -506,6 +506,7 @@ export class Sim {
     const fc = this.cfg.food;
     // each tile is updated every ENV_STRIDE days with ENV_STRIDE days' worth of change (a third of the work, the same result)
     const K = ENV_STRIDE, winterKeep = Math.pow(1 - fc.winterTileDecayPerDay, K);
+    const winterFloor = (fc as any).winterFloor ?? 0, floorK = 1 - Math.pow(1 - ((fc as any).winterFloorRegrow ?? 0.05), K);
     // (locals for the arrays and constants: the same arithmetic in the same order, without repeated lookups)
     const terrain = w.terrain, temperature = w.temperature, building = w.building, food = w.food, wood = w.wood, snow = w.snow, fertility = w.fertility;
     const fishMul = this.mods.fishMul, woodK = K * this.cfg.wood.regrowPerDay, fertK = K * this.cfg.farm.fertilityRecoverPerDay, dirty = this.dirty;
@@ -514,13 +515,19 @@ export class Sim {
       const temp = temperature[i] + so;
       const free = building[i] < 0;
       if (def.forageMax > 0 && free) {
-        if (temp < -6 && !def.water) food[i] *= winterKeep;
-        else {
+        // winter never leaves the land bare: game, roots and fish under the ice keep coming back up to winterFloor of
+        // the summer maximum, at winterFloorRegrow of the gap a day (see food in sim.json)
+        const floor = def.forageMax * (def.water ? fishMul : fm) * winterFloor;
+        if (temp < -6 && !def.water) {
+          if (food[i] > floor) food[i] = Math.max(floor, food[i] * winterKeep);
+          else food[i] += floorK * (floor - food[i]);
+        } else {
           // winter still offers a little (roots, game, fish under ice); warmth and rain drive real growth
           const warmth = def.water ? Math.max(0.35, Math.min(1, (temp + 2) / 12)) : Math.max(0.12, Math.min(1, (temp - 3) / 10));
           const g = def.forageRegrow * (def.water ? 1 : rain) * warmth * (temp > 38 ? 0.5 : 1);
           const q = 1 - Math.min(1, g); // K days of regrowth: 1 - q^K (K = 3)
           food[i] += (1 - q * q * q) * (def.forageMax * (def.water ? fishMul : fm) - food[i]);
+          if (food[i] < floor) food[i] += floorK * (floor - food[i]);
         }
       }
       const woodMax = def.woodMax;
