@@ -9,6 +9,9 @@ import powerCfg from '../config/powers.json';
 const POWER_CFG = powerCfg as any;
 import { CAUSE_TO_BUCKET } from './selection';
 
+/** A feast feeds the whole village for a season (at least 300 food). */
+export function feastFood(st: { members: number[] }) { return Math.max(300, 90 * st.members.length); }
+
 export const godOf = (c: { god?: CivGod }): CivGod => c.god ?? 'player';
 
 /** What each rival god is like (shown when choosing one). */
@@ -29,6 +32,8 @@ export const RIVAL_POWERS: Record<string, { mana: number; years: number }> = {
 const RIVAL_DECREE = { minAdults: 15, share: 0.15 };
 /** Rival gods keep this much mana for emergencies and spend the rest on their favourite powers. */
 const RIVAL_RESERVE = 60;
+/** Rival gods stop strengthening a gift once it reaches this, or this far above the people's average gift. */
+const RIVAL_GIFT_CEIL = 80, RIVAL_GIFT_LEAD = 15;
 /** Rival gods won't pay for a gift with one that is already this low (50 = an average founder). */
 const RIVAL_GIFT_FLOOR = 35;
 const RIVAL_SURPLUS: Record<GodTemper, string[]> = {
@@ -77,9 +82,15 @@ export function rivalGods(sim: Sim, times = 1, years = 1) {
     const pop = sim.people.filter(p => p.civ === c.id);
     const mean = (k: string) => r.buckets.find(b => b.key === k)!.mean;
     // what this people needs most: what killed them, else hunger, else the temperament's favourite, else their weakest gift
+    // a god that keeps pouring into one gift ends up lopsided (a people of Hardiness 94 and Mind 53): once a gift is far
+    // above the people's other gifts, or very high, it is left alone and the next need gets the points
+    const avgGift = r.buckets.reduce((a, b) => a + b.mean, 0) / r.buckets.length;
+    const tooHigh = (k: string) => mean(k) >= RIVAL_GIFT_CEIL || mean(k) >= avgGift + RIVAL_GIFT_LEAD;
+    if (c.godFocus && tooHigh(c.godFocus)) c.godFocus = undefined;
     const need = (allowOmen = true): string => {
-      const omen = r.omens.find(o => o.bucket !== 'mind' || r.omens.length === 1)?.bucket;
-      const pref = TEMPER_TRADE[temper].raise;
+      const omen0 = r.omens.find(o => o.bucket !== 'mind' || r.omens.length === 1)?.bucket;
+      const omen = omen0 && !tooHigh(omen0) ? omen0 : undefined;
+      const pref0 = TEMPER_TRADE[temper].raise, pref = pref0.filter(k => !tooHigh(k)).length ? pref0.filter(k => !tooHigh(k)) : pref0;
       if (temper === 'trickster') return r.buckets[rng.int(r.buckets.length)].key;
       // a god sticks with its plan for a while instead of chasing every omen; a serious threat changes it
       const serious = allowOmen && omen && pref.includes(omen) && r.deaths > 0 && r.causes.some(([k, n]) => CAUSE_TO_BUCKET[k]?.[0] === omen && n >= Math.max(3, r.deaths * 0.25));
@@ -196,7 +207,7 @@ function rivalPowers(sim: Sim, c: Civ, r: YearReport, temper: GodTemper, pop: Pe
     if (key === 'feast') {
       const st = [...sts].sort((a, b) => a.store.food / Math.max(1, a.members.length) - b.store.food / Math.max(1, b.members.length))[0];
       if (!st) return '';
-      st.store.food += 300; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + 300; return `Their god sends ${c.name} of ${st.name} a great feast.`;
+      const amt = feastFood(st); st.store.food += amt; sim.ledger.foodDivine = (sim.ledger.foodDivine ?? 0) + amt; return `Their god sends ${c.name} of ${st.name} a great feast.`;
     }
     if (key === 'bless_harvest') {
       let k = 0;

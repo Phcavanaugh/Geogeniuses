@@ -4,7 +4,7 @@
 // and keeps a sterilization decree on Mind at about the bottom tenth of adults.
 import { Sim } from '../shared/sim/sim';
 import { simpleSpec } from '../shared/genetics/buckets';
-import { generationOver, endGeneration, startGeneration, setDecree, decreeScores, setEpochLength, genNudge } from '../shared/sim/generations';
+import { generationOver, endGeneration, startGeneration, setDecree, decreeScores, setEpochLength, genNudge, setStance } from '../shared/sim/generations';
 import { applyPower, powerAvailability } from '../shared/sim/powers';
 import { gameReport } from '../shared/sim/report';
 import { saveSim, loadSim } from '../shared/sim/serialize';
@@ -38,6 +38,8 @@ while (sim.year < years) {
     const { adults } = decreeScores(sim, 0, 'b:mind');
     if (adults.length > 20) setDecree(sim, 0, 'b:mind', adults[Math.floor(adults.length * 0.1)]);
   }
+  // STANCE=peaceful|aggressive sets the scripted player's war stance
+  if (process.env.STANCE && sim.civs[0].alive) setStance(sim, 0, process.env.STANCE as any);
   startGeneration(sim);
   while (!generationOver(sim)) {
     const y0 = sim.year;

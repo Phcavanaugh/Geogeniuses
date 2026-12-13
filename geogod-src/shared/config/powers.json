@@ -88,7 +88,7 @@
    "radius": 0,
    "target": "civ",
    "weekly": true,
-   "desc": "300 food appears in the stores."
+   "desc": "The hungriest village gets a season of food (90 days for everyone there, at least 300)."
   },
   {
    "key": "rain",
@@ -282,7 +282,7 @@
    "radius": 0,
    "target": "civ",
    "weekly": true,
-   "desc": "This people warms to every neighbour; a war they are in soon ends."
+   "desc": "This people warms to every neighbour; a war they are in soon ends. Used at a checkpoint, nobody may declare war on them, or they on anyone, until the next checkpoint."
   },
   {
    "key": "encourage_war",

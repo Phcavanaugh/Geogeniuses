@@ -163,6 +163,7 @@
   "shortMonths": 12,
   "shortMinPop": 30,
   "shortExtraVillages": 4,
+  "chronicMonths": 24,
   "shipFoodYears": 4
  },
  "logistics": {
@@ -203,6 +204,8 @@
   "bullyOpinionCost": 35,
   "bullyManaCost": 40,
   "bullyVictimSympathy": 15,
+  "aggressiveWarMul": 3,
+  "aggressiveFriction": 1.5,
   "maxWarLoss": 0.2,
   "protectYears": 10,
   "tradeTechDistance": 40,

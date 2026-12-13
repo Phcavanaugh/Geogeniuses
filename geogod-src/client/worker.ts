@@ -13,7 +13,7 @@ import { seasonOf } from '../shared/world/world';
 import type { CivSetup } from '../shared/sim/types';
 import { yearReports, rivalGods } from '../shared/sim/simple';
 import { gameReport } from '../shared/sim/report';
-import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG, setEpochLength, setDecree, decreeScores } from '../shared/sim/generations';
+import { generationOver, generationEndTick, endGeneration, startGeneration, genNudge, genReports, GEN_CFG, setEpochLength, setDecree, decreeScores, setStance } from '../shared/sim/generations';
 
 // Generations mode: when a generation has run its course, stop for the next round's planning.
 function genCheck() {
@@ -186,6 +186,12 @@ self.onmessage = (e: MessageEvent) => {
         if (!sim) break;
         const res = setDecree(sim, m.civ, m.target ?? null, m.threshold ?? null);
         post({ type: 'decreeSet', req: m.req, ...res, reports: sim.gen ? genReports(sim) : [] });
+        break;
+      }
+      case 'stance': {
+        if (!sim) break;
+        const res = setStance(sim, m.civ, m.stance);
+        post({ type: 'stanceSet', req: m.req, ...res, reports: sim.gen ? genReports(sim) : [] });
         break;
       }
       case 'decreeScores': if (sim) post({ type: 'decreeScores', req: m.req, ...decreeScores(sim, m.civ, m.target) }); break;

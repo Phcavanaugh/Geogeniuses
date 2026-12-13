@@ -104,6 +104,24 @@ The report showed a runaway leader (1,219 people, 43 techs, Mind 13) while a Min
   god's own hand. Heal clears it.
 - **Report:** food trouble lists only villages with a famine or short at least half the stretch.
 
+## Balance pass 4 (v0.3.8, from a 160-year checkpoint report)
+- **War stance (checkpoint mode):** peaceful (the player's people never declare war, they still defend), as they please,
+  or aggressive (`aggressiveWarMul` 3x war chance, `aggressiveFriction` extra opinion loss per month). Kept until changed.
+- **Whisper of peace at a checkpoint** sets a truce with every people until the next checkpoint (both directions).
+- **Feast** gives the hungriest village 90 days of food per resident (at least 300), for the player and rival gods.
+- **Water technology:** new `thirst` effect multiplies how fast people get thirsty (and, square-rooted, dehydration
+  damage): wells 0.8, irrigation 0.9, mechanical pumps 0.6, modern sanitation 0.65, closed-loop food 0.7 (all ≈0.2).
+  Research leans toward them when thirst kills.
+- **Migration:** a big village's settlers look for sites beyond its own fields (radius + 4 to 2 x radius + 12). A village
+  short of food for `chronicMonths` (24), going hungry, or 3x `crowdedPop` with nowhere to found a village sends up to
+  15% of its people to a sister village on the same land that has 150+ days of food and room for them (once a year).
+- **Rival gods** stop strengthening a gift at 80, or 15 above their people's average gift, and drop it as their focus.
+- **Report:** gifts show nature's change and the gods' gifts separately; the hungriest village per people (hungry
+  days, deaths from starvation and thirst, peak size); rare-trait counts (showing / hidden carriers); war-penalty mana
+  in the mana lines; war stance and peace pacts in the actions.
+- Seen in harness runs: big villages can still boom and bust (fertility blessing every stretch, hundreds starve in a
+  year or two). A peaceful stance makes this likelier, since the people never gains land by conquest.
+
 ## Performance
 Single-thread throughput is about 750,000 person-ticks per second in Node 22 (harness tick rates per run are
 in the report). In the browser the worker reports the speed actually achieved; on a 2020-era laptop 32× is
