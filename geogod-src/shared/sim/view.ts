@@ -269,3 +269,55 @@ export function describe(sim: Sim, id: number): string {
     default: return `${n} is resting${p.sick ? ' (ill)' : ''}.`;
   }
 }
+
+/**
+ * A village card: who lives there, how its food is doing, what it has built, notable residents and recent news.
+ * Pass a settlement id, or a tile position to find the nearest village within r tiles.
+ */
+export function villageAt(sim: Sim, x: number, y: number, r: number): number {
+  let best = -1, bd = r * r;
+  for (const st of sim.settlements) {
+    if (!st.members.length) continue;
+    const cx = st.center % sim.world.w + 0.5, cy = Math.floor(st.center / sim.world.w) + 0.5, d = (cx - x) ** 2 + (cy - y) ** 2;
+    if (d < bd) { bd = d; best = st.id; }
+  }
+  return best;
+}
+export function villageDetail(sim: Sim, id: number) {
+  const st = sim.settlements[id];
+  if (!st) return null;
+  const c = sim.civs[st.civ];
+  const ppl = st.members.map(m => sim.byId.get(m)).filter((p): p is Person => !!p);
+  const adults = ppl.filter(p => sim.isAdult(p));
+  const tpy = sim.cfg.ticksPerDay * sim.cfg.daysPerYear;
+  const counts: Record<string, number> = {};
+  let fields = 0;
+  for (const bi of st.buildings) {
+    const b = sim.buildings[bi]; if (!b || (b as any).destroyed) continue;
+    if (b.type === 'farm') { if (b.complete) fields++; continue; }
+    const name = BUILDINGS[b.type]?.name ?? b.type;
+    counts[b.complete ? name : name + ' (building)'] = (counts[b.complete ? name : name + ' (building)'] ?? 0) + 1;
+  }
+  const kids = (p: Person) => sim.people.filter(q => q.mother === p.id || q.father === p.id).length;
+  const ref = (p: Person, why: string) => ({ id: p.id, name: p.name, age: Math.floor(sim.ageYears(p)), why });
+  const notable: any[] = [];
+  const oldest = [...ppl].sort((a, b) => sim.ageYears(b) - sim.ageYears(a))[0];
+  if (oldest) notable.push(ref(oldest, 'oldest'));
+  const parent = [...adults].sort((a, b) => kids(b) - kids(a))[0];
+  if (parent && kids(parent) >= 3 && parent !== oldest) notable.push(ref(parent, `${kids(parent)} children`));
+  for (const p of ppl.filter(p => p.mx).slice(0, 3)) notable.push(ref(p, mutNames(p.mx).join(', ') || 'rare trait'));
+  const skilled = [...adults].sort((a, b) => Math.max(...(b.skills ?? [0])) - Math.max(...(a.skills ?? [0])))[0];
+  if (skilled && !notable.some(n => n.id === skilled.id)) notable.push(ref(skilled, 'most skilled'));
+  const days = st.store.food / Math.max(1, ppl.length);
+  const trend = st.foodTrend ?? 0;
+  const news = sim.events.filter(e => e.important && e.text.includes(st.name)).slice(-6).reverse().map(e => ({ year: Math.floor(e.t / tpy), text: e.text }));
+  return {
+    id: st.id, name: st.name, civ: st.civ, civName: c?.name ?? '', color: c?.color ?? 0, flag: c?.flag ?? 0, center: st.center,
+    founded: Math.floor(st.founded / tpy), pop: ppl.length, adults: adults.length, children: ppl.length - adults.length,
+    food: Math.round(st.store.food), wood: Math.round(st.store.wood), stone: Math.round(st.store.stone), foodDays: Math.round(days),
+    foodTrend: trend > 0.5 ? 'growing' : trend < -0.5 ? 'shrinking' : 'steady',
+    fed: ppl.length ? ppl.reduce((a, p) => a + p.fed, 0) / ppl.length : 0,
+    fields, buildings: Object.entries(counts).sort((a, b) => b[1] - a[1]), walls: st.wall ? st.wall.level : 0,
+    hist: st.hist ?? [], notable, news,
+  };
+}

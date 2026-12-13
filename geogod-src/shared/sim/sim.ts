@@ -2778,12 +2778,18 @@ export class Sim {
         avgHappiness: round2(avg(pop.map(p => p.happiness))), avgHealth: round2(avg(pop.map(p => p.health / p.maxHealth))),
         avgFed: round2(avg(pop.map(p => p.fed))), farms: this.buildings.filter(b => b.civ === c.id && b.type === 'farm' && b.complete).length,
         lifeExp: round1(avg(yc.ages)), traits: this.traitStats(pop), causes: { ...yc.causes }, hungry: round2((yc.hungry ?? 0) / Math.max(1, yc.days ?? 0)),
+        gifts: pop.length ? bucketStats(pop).map(b => round1(b.mean)) : undefined,
       });
     }
     for (const c of this.civs) {
       const pop = this.people.filter(p => p.civ === c.id);
       if (!pop.length) { delete this.selection[c.id]; continue; }
       this.selection[c.id] = computeSelection(y, pop, this.years.filter(x => x.civ === c.id).slice(-5), this.era(c), this.selection[c.id]);
+    }
+    for (const st of this.settlements) {
+      if (!st.members.length && !st.hist) continue;
+      (st.hist ??= []).push([y, st.members.length]);
+      if (st.hist.length > 120) st.hist.splice(0, st.hist.length - 120);
     }
     this.wanderers();
     this.yrByCiv = {};

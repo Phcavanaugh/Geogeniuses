@@ -5,6 +5,40 @@ import { giftBar, pct } from './simple';
 import { TRAITS, NT } from '../shared/genetics/genetics';
 
 export type Req = (msg: any) => Promise<any>;
+/** One colour per gift (Brawn, Health, Mind, Work ethic, Heart, Family, Hardiness) for charts. */
+const GIFT_COLORS = ['#e8705a', '#e8445a', '#5b8de0', '#c9a030', '#d07ad8', '#6fcf5a', '#7fd1c8'];
+
+/** A village card: its people, food, buildings, notable residents and recent news. */
+export function renderVillage(body: HTMLElement, d: any, ctx: { openPerson: (id: number) => void; centerOn: (t: number) => void }) {
+  clear(body);
+  if (!d) { body.appendChild(h('p', { class: 'mute' }, 'This village is gone.')); return; }
+  body.appendChild(h('div', { class: 'row' }, img(flagURL(d.flag, d.color), 'flag'), h('h2', { class: 'grow' }, d.name),
+    h('button', { class: 'btn small dark', onclick: () => ctx.centerOn(d.center) }, 'Show on map')));
+  const trendCls = d.foodTrend === 'growing' ? 'good' : d.foodTrend === 'shrinking' ? 'bad' : 'mute';
+  body.appendChild(h('dl', { class: 'kv' },
+    h('dt', {}, 'People'), h('dd', {}, `${d.civName} · founded year ${d.founded}`),
+    h('dt', {}, 'Population'), h('dd', {}, `${d.pop} (${d.adults} adults, ${d.children} children)`),
+    h('dt', {}, 'Food store'), h('dd', {}, `${fmt(d.food)} (about ${d.foodDays} days) `, h('span', { class: trendCls }, d.foodTrend)),
+    h('dt', {}, 'Well fed'), h('dd', {}, Math.round(d.fed * 100) + '%'),
+    h('dt', {}, 'Fields'), h('dd', {}, String(d.fields)),
+    h('dt', {}, 'Wood / stone'), h('dd', {}, `${fmt(d.wood)} / ${fmt(d.stone)}`),
+    d.walls ? [h('dt', {}, 'Walls'), h('dd', {}, 'level ' + d.walls)] : null));
+  if (d.hist?.length >= 2) {
+    body.appendChild(h('div', { class: 'sect' }, 'Population'));
+    body.appendChild(lineChart([{ values: d.hist.map((x: number[]) => x[1]), color: hexc(d.color), label: 'pop' }], { xLabels: d.hist.map((x: number[]) => x[0]), height: 120 }));
+  }
+  if (d.buildings?.length) {
+    body.appendChild(h('div', { class: 'sect' }, 'Buildings'));
+    body.appendChild(h('div', {}, ...d.buildings.map(([k, v]: [string, number]) => h('span', { class: 'pill' }, `${k}: ${v}`))));
+  }
+  if (d.notable?.length) {
+    body.appendChild(h('div', { class: 'sect' }, 'Notable residents'));
+    for (const n of d.notable) body.appendChild(h('div', { class: 'event' }, h('span', { class: 'link', onclick: () => ctx.openPerson(n.id) }, `${n.name} (${n.age})`), h('span', { class: 'mute' }, ' · ' + n.why)));
+  }
+  body.appendChild(h('div', { class: 'sect' }, 'Recent news'));
+  if (d.news?.length) for (const e of d.news) body.appendChild(h('div', { class: 'event' }, h('span', { class: 'y' }, 'Y' + e.year), e.text));
+  else body.appendChild(h('p', { class: 'mute' }, 'Nothing much has happened here yet.'));
+}
 const hexc = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
 export function lineChart(series: { values: number[]; color: string; label: string }[], opts: { xLabels?: number[]; min?: number; max?: number; height?: number; band?: { lo: number[]; hi: number[]; color: string } } = {}) {
@@ -197,6 +231,15 @@ export async function renderGenetics(body: HTMLElement, req: Req, civ: number, t
       if (!r) return;
       if (r.favoured?.length) body.appendChild(h('div', { class: 'favoured' }, h('b', {}, '🌿 Nature is favouring'),
         ...r.favoured.map((f: any) => h('div', { style: { marginTop: '3px' } }, h('b', {}, `${f.emoji} ${f.name}: `), f.why))));
+      // the seven gifts year by year: evolution drawing itself as the years pass
+      const st = await req({ type: 'stats' });
+      const ys = (st.years as any[]).filter(y => y.civ === r.civ && y.gifts);
+      if (ys.length >= 2) {
+        body.appendChild(h('div', { class: 'sect' }, 'Gifts over time'));
+        body.appendChild(h('div', { class: 'legend' }, ...r.buckets.map((b: any, i: number) => h('span', {}, h('i', { style: { background: GIFT_COLORS[i] } }), b.name))));
+        body.appendChild(lineChart(r.buckets.map((b: any, i: number) => ({ values: ys.map(y => y.gifts[i]), color: openGift && openGift !== b.key ? GIFT_COLORS[i] + '44' : GIFT_COLORS[i], label: b.key })),
+          { xLabels: ys.map(y => y.year), height: 170 }));
+      }
       body.appendChild(h('p', { class: 'mute', style: { margin: '0 0 6px', fontSize: '13px' } }, `${r.name}: the bar shows everyone's range, the white mark the average, the gold mark where the founders started. Tap a gift for what it does.`));
       for (const b of r.buckets) {
         const d = Math.round((b.mean - b.start) * 10) / 10;
