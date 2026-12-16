@@ -18,7 +18,8 @@ Until step 5, the page runs in preview mode and saves only on the device you're 
 - **Members**: one name per row, in hosting order. The app suggests whoever follows the last host.
 - **History**: every meeting. The app adds a row when a host locks in a date. Fix typos here anytime.
 - **Scores**: final scores, one row per person per book.
-- **Prescores**: scores going in, before the discussion. Seeded from LXIII on.
+- **Prescores**: scores going in, before the discussion. Seeded from LXIII on. Each guy enters his own in the app; for new meetings they stay hidden until someone taps Certify & reveal at the meeting.
+- **Reveals**: which meetings have had their prescores certified.
 
 At the meeting, anyone taps **Score this book** and enters everyone's prescore and final score on one sheet.
 
