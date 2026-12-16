@@ -935,6 +935,8 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
     Object.values(people).forEach((p) => {
       p.avg = mean(p.given); p.critic = p.vs.length >= 5 ? mean(p.vs) : null;
+      // Distance from the group, ignoring direction: how far his score usually lands from everyone else's.
+      p.dev = p.vs.length >= 5 ? mean(p.vs.map(Math.abs)) : null;
       p.swing = p.swings.length >= 3 ? mean(p.swings.map((s) => Math.abs(s.d))) : null;
       p.bigSwing = p.swings.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0] || null;
       const picks = p.hosted.filter((x) => x.avg != null);
@@ -961,6 +963,8 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const awards = [
       ["Harshest critic", pick(pool, "critic", 1), (p) => `${sign(p.critic)} against the group`],
       ["Softest touch", pick(pool, "critic", -1), (p) => `${sign(p.critic)} against the group`],
+      ["Closest to average", pick(pool, "dev", 1), (p) => `usually ${fmtScore(p.dev)} points from the group`],
+      ["Furthest from average", pick(pool, "dev", -1), (p) => `usually ${fmtScore(p.dev)} points from the group`],
       ["Most persuadable", pick(pool, "swing", -1), (p) => `moves ${fmtScore(p.swing)} points on average`],
       ["Stubbornest", pick(pool, "swing", 1), (p) => `moves just ${fmtScore(p.swing)} points`],
       ["Best taste as host", pick(pool, "hostAvg", -1), (p) => `his picks average ${fmtScore(p.hostAvg)}`],
