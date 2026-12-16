@@ -376,6 +376,53 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
 .steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--rule);font-size:15.5px;line-height:1.45}
 .steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font:700 14px/1 var(--display)}
 .steps .glyph{display:inline-flex;vertical-align:-5px;border:1px solid var(--rule);border-radius:6px;padding:2px 4px;background:#fff;margin:0 2px}
+
+/* ---------- Parchment: aged paper and printed ink, less polish ---------- */
+:root{--label:#f2e4c3;--label-2:#e8d5ad;--rule:#c8b086;--well:rgba(255,248,228,.5);
+  --parch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.007' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .48  0 0 0 0 .31  0 0 0 0 .12  .55 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .24  0 0 0 0 .1  0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E");--speck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95  0 0 0 0 .9  0 0 0 0 .8  0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23s%29'/%3E%3C/svg%3E");
+  --burnish:inset 0 0 0 1px rgba(95,62,24,.28),inset 0 0 44px rgba(128,84,30,.24);}
+.card,.lib,.rotation,.sheet,.banner,.em-note,.toast,.tabs a.on,.name-btn{background-color:var(--label);background-image:var(--parch)}
+.card{border-radius:4px;box-shadow:var(--burnish),0 1px 1px rgba(50,30,10,.3),0 8px 16px -12px rgba(50,30,10,.55)}
+.card::before{inset:7px;border-radius:2px;border-color:rgba(120,85,40,.35)}
+.lib,.rotation{border-radius:4px;box-shadow:var(--burnish),0 1px 1px rgba(50,30,10,.3)}
+.sheet{border-radius:6px 6px 0 0;box-shadow:var(--burnish),0 -8px 30px rgba(0,0,0,.35)}
+@media (min-width:700px){.sheet{border-radius:6px}}
+.tabs a.on{border-radius:4px 4px 0 0}
+.banner,.em-note{border-radius:3px}
+.toast{color:var(--ink);border:1.5px solid var(--ink);border-radius:3px}
+.name-btn{border-radius:3px;box-shadow:var(--burnish)}
+.names.em .name-btn{background-color:var(--label-2);box-shadow:var(--burnish)}
+.name-btn:active{transform:none;opacity:.8}
+/* Buttons: stamped ink, no 3D */
+.btn{border-radius:3px;box-shadow:none;margin-bottom:0;background:transparent;transition:opacity .1s}
+.btn:active:not(:disabled),.btn.small:active:not(:disabled){transform:none;box-shadow:none;opacity:.78}
+.btn.small{box-shadow:none}
+.btn.primary{background-color:var(--ink);background-image:var(--speck);color:var(--label)}
+.btn.dark{background-color:var(--red);background-image:var(--speck);color:#fbf1df}
+.btn.ghost,.btn.light{background:transparent}
+.set .btn.light{background:transparent;box-shadow:none}
+.lock-btn,.tag{border-radius:2px}
+.lock-btn{background-image:var(--speck)}
+.sortbar button,.view-toggle,.chip,.me{border-radius:3px}
+/* Fields: written on the page */
+.field input[type=text],.field input[type=time],.note-in{background:var(--well);border:0;border-bottom:1.5px solid var(--ink-2);border-radius:0;padding-left:4px}
+.field textarea{background:var(--well);border:1px solid var(--rule);border-radius:2px}
+.field input:focus,.note-in:focus{border-bottom-color:var(--ink);background:rgba(255,250,235,.75)}
+.pre-in,.ss-in{background:var(--well);border-radius:2px}
+.chip{background:var(--well)}
+.seg{background:var(--well);border-radius:3px}
+.cal{background:transparent;border-radius:3px}
+.cal-nav,.x{background:transparent}
+.day{border-radius:2px}
+.aday{border-radius:3px}
+.aday.open{background:var(--well)}
+.drow{background:var(--well);border-radius:3px}
+.lib-detail{background:rgba(232,213,173,.35)}
+.pre-box{background:rgba(232,213,173,.45);border-radius:3px}
+.acal-pick{background:rgba(232,213,173,.5);border-radius:3px}
+.notes{background:rgba(232,213,173,.5)}
+.set{border-radius:3px}
+.a2hs-top img{border-radius:12px}
 </style>
 </head>
 <body>
