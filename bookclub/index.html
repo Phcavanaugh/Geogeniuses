@@ -204,6 +204,18 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 .lib-row .what b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lib-row .what span{display:block;font-size:12.5px;color:#cdb898;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{flex:none;min-width:44px;text-align:center;font:800 15px/1 var(--display);padding:7px 6px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--paper)}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;padding:4px;margin:12px 0 2px;border-radius:14px;background:rgba(26,18,12,.92);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tabs a{flex:1;text-align:center;padding:10px 6px;border-radius:10px;color:var(--paper);font-weight:800;font-size:14.5px;text-decoration:none}
+.tabs a.on{background:var(--honey);color:var(--oak)}
+.score-title{font:800 24px/1.15 var(--display);margin:0 0 4px}
+.score-intro{color:var(--muted);font-size:15px;line-height:1.45;margin:0 0 6px}
+.cats{list-style:none;margin:0;padding:0}
+.cat{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.cat:first-child{border-top:0}
+.cat-num{flex:none;width:44px;font:800 26px/1 var(--display);color:var(--amber-2);text-align:right;padding-top:2px}
+.cat-text{font-size:15.5px;line-height:1.45}
+.cat-books{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
+.cat-books b{color:var(--ink);font-weight:700}
 .badge.old{color:#cdb898;font:700 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;padding:9px 6px}
 .old-head{font:800 15px/1.2 var(--display);color:var(--paper);margin-top:12px}
 .badge.hi{background:#3d7a4c;color:#fff}.badge.lo{background:#7a3a33;color:#fff}.badge.none{color:#8a7558;font-family:var(--body);font-size:13px}
@@ -262,7 +274,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     [20, "A dreadful book – one I ordinarily would not have finished."],
     [30, "Just un-shitty enough to finish, but I will never recommend it to anyone."],
     [40, "Not my cup of tea, but some people may enjoy this book for reasons I do not fully comprehend."],
-    [50, "Completely and utterly average. Not even bad enough to be memorable."],
+    [50, "Completely and utterly average. Not even bad enough to memorable."],
     [60, "A decent book. Nothing I’ll be raving about to friends, but it had more good qualities than bad."],
     [70, "A few major flaws (or lots of minor ones) kept me from loving this book, but overall I really enjoyed it."],
     [80, "I LOVED this book. I am going to keep an eye out for other books by this author."],
@@ -476,9 +488,18 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     }));
   }
 
+  const TABS = [["", "Meetings"], ["library", "Library"], ["scoring", "Scoring"]];
+  const tabNow = () => { const t = (location.hash || "").replace("#", ""); return TABS.some((x) => x[0] === t) ? t : ""; };
+  function tabsBar() {
+    const t = tabNow();
+    return `<nav class="tabs" aria-label="Sections">${TABS.map(([k, l]) => `<a href="#${k}" class="${t === k ? "on" : ""}" ${t === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  }
   function renderHome() {
+    const t = tabNow();
+    if (t === "library") { app.innerHTML = tabsBar() + libraryBlock(); return wireHome(); }
+    if (t === "scoring") { app.innerHTML = tabsBar() + scoringBlock(); return wireHome(); }
     const up = upcoming();
-    let h = "";
+    let h = tabsBar();
     if (!up.length) {
       const next = nextHost();
       h += `<div class="empty">
@@ -492,7 +513,6 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     }
     h += lastMeetingBlock();
     h += rotationBlock();
-    h += libraryBlock();
     app.innerHTML = h;
     wireHome();
   }
@@ -544,6 +564,23 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       x += `<div class="muted-note peek">${c ? `${c} ${c === 1 ? "guy has" : "guys have"} scored it. Scores stay hidden until you add yours.` : "Nobody has scored it yet."} ${c ? `<button class="link-btn" data-peek="${h.n}">Peek anyway</button>` : ""}</div>`;
     }
     return x + `</section>`;
+  }
+
+  /* ----- scoring ----- */
+  function scoringBlock() {
+    const scored = S.history.filter((h) => scoresFor(h.n).length >= 3).map((h) => ({ h, avg: avgFor(h.n) }));
+    const firstNew = S.history.find((h) => scoresFor(h.n).length);
+    let x = `<div class="section-label">Scoring</div><section class="card">
+      <h2 class="score-title">How we score</h2>
+      <p class="score-intro">Every book gets a score from 0 to 100. These are the club's scoring categories. Land anywhere in between.</p>
+      <ol class="cats">`;
+    x += SCALE.slice().reverse().map(([k, text]) => {
+      const band = scored.filter((b) => Math.floor(Math.round(b.avg * 10) / 100) * 10 === k).sort((a, b) => b.avg - a.avg);
+      return `<li class="cat"><span class="cat-num">${k}</span><div><div class="cat-text">${esc(text)}</div>
+        ${band.length ? `<div class="cat-books">Club averages in the ${k}s: ${band.slice(0, 3).map((b) => `<b>${esc(b.h.book)}</b> (${fmtScore(b.avg)})`).join(", ")}${band.length > 3 ? ` and ${band.length - 3} more` : ""}</div>` : ""}</div></li>`;
+    }).join("");
+    x += `</ol>${firstNew ? `<p class="muted-note">This scale has been used since meeting ${roman(firstNew.n)} (${monthYear(firstNew)}). Earlier books were scored out of 10, with letter grades, or out of 5. Those scores are kept in the library but don't count toward averages or rankings.</p>` : ""}</section>`;
+    return x;
   }
 
   /* ----- library ----- */
@@ -910,7 +947,8 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 
   /* ---------- boot ---------- */
   $("#meBtn").onclick = () => { if (confirm("Switch to a different name?")) { S.me = ""; localStorage.removeItem("bbb.me"); S.drafts = {}; render(); } };
-  $("#brand").onclick = (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("#brand").onclick = (e) => { e.preventDefault(); if (location.hash) location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); };
+  window.addEventListener("hashchange", () => { if (S.loaded && S.me) { render(); window.scrollTo(0, 0); } });
   $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
   setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !busy()) refresh(true); }, 60000);
