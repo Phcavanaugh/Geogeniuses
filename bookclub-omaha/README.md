@@ -1,6 +1,6 @@
 # Books, Bourbon & Beer, Omaha (geogeniuses.win/bookclub-omaha)
 
-The Omaha chapter (Chewy's Hui). Same app as /bookclub, with its own Google Sheet.
+The Omaha chapter. Same app as /bookclub, with its own Google Sheet.
 
 The host picks the nights their house is open. Everyone marks each night Can do, If needed, or Can't.
 The page flags the best night and the host locks it in. Before the meeting each guy enters a prescore, hidden until someone certifies them at the meeting.

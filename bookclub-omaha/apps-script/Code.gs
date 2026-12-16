@@ -1,5 +1,5 @@
 /**
- * Books, Bourbon & Beer, Omaha (Chewy's Hui) — backend for a Google Sheet (geogeniuses.win/bookclub-omaha).
+ * Books, Bourbon & Beer, Omaha — backend for a Google Sheet (geogeniuses.win/bookclub-omaha).
  *
  * Tabs (the "setup" function creates them the first time):
  *   Members   — one name per row, IN HOSTING ORDER. The app suggests whoever comes after the last host.
