@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Omaha book club setup</title>
+<style>
+  body{margin:0;background:#c6a678;color:#1c1814;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:22px 18px 40px}
+  h1{font:italic 800 26px/1.15 Georgia,serif;margin:0 0 4px}
+  .sub{color:#4b4036;margin:0 0 18px}
+  .card{background:#fbf6ea;border:1.5px solid #1c1814;border-radius:10px;padding:16px;margin:0 0 14px}
+  ol{margin:0;padding-left:22px} li{margin:0 0 12px} li:last-child{margin:0}
+  b{font-weight:700}
+  button{display:block;width:100%;padding:14px;border-radius:10px;border:1.5px solid #1c1814;background:#1c1814;color:#fbf6ea;font:700 17px/1 inherit;font-family:inherit}
+  button.done{background:#2f5d3a;border-color:#2f5d3a}
+  .note{font-size:14px;color:#4b4036;margin-top:8px}
+  code{background:#f2e9d6;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hook up the Omaha Sheet</h1>
+  <p class="sub">About 5 minutes on a phone. Use Safari, not the Google Sheets app.</p>
+
+  <div class="card">
+    <button id="copy">Loading the script...</button>
+    <div class="note" id="note">Tap this when you get to step 3. It copies the whole script.</div>
+  </div>
+
+  <div class="card"><ol>
+    <li>Open the <b>BBB Omaha</b> sheet (the link Claude gave you) in <b>Safari</b>. If it jumps into the Sheets app, copy the link and paste it into Safari instead. Then tap <b>aA</b> in the address bar and choose <b>Request Desktop Website</b>.</li>
+    <li>In the sheet's menu, tap <b>Extensions</b>, then <b>Apps Script</b>. It opens in a new tab.</li>
+    <li>Come back to this tab and tap the black button above. Go to the Apps Script tab, tap into the code, press and hold, choose <b>Select All</b>, then <b>Paste</b> over it. Tap the <b>save</b> icon (the floppy disk).</li>
+    <li>In the toolbar, make sure the dropdown says <b>setup</b>, then tap <b>Run</b>. Google asks for permission because it's your own new script: tap <b>Review permissions</b>, pick your account, tap <b>Advanced</b>, then <b>Go to ... (unsafe)</b>, then <b>Allow</b>. Wait until the log says <b>Execution completed</b>.</li>
+    <li>Tap <b>Deploy</b>, then <b>New deployment</b>. Tap the gear next to "Select type" and pick <b>Web app</b>. Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Tap <b>Deploy</b> (allow again if it asks).</li>
+    <li>Copy the <b>Web app URL</b>. It ends in <code>/exec</code>. Send it to Claude and it'll connect the page.</li>
+  </ol></div>
+</div>
+<script>
+  let code = "";
+  const btn = document.getElementById("copy"), note = document.getElementById("note");
+  fetch("apps-script/Code.txt?v=" + Date.now()).then((r) => r.text()).then((t) => { code = t; btn.textContent = "Copy the script"; })
+    .catch(() => { btn.textContent = "Couldn't load it. Refresh this page."; });
+  btn.onclick = () => {
+    if (!code) return;
+    const done = () => { btn.textContent = "Copied. Paste it in Apps Script."; btn.classList.add("done"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(fallback);
+    } else fallback();
+    function fallback() {
+      const ta = document.createElement("textarea"); ta.value = code; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0"; document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, code.length);
+      try { document.execCommand("copy"); done(); } catch (e) { note.textContent = "Copy didn't work. Try again."; }
+      ta.remove();
+    }
+  };
+</script>
+</body>
+</html>
