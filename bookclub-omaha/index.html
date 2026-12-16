@@ -90,6 +90,7 @@ h1{font:italic 700 34px/1.1 var(--display);color:var(--ink);margin:26px 2px 6px}
 img.av{background:none;object-fit:cover;border-radius:50%}
 .hero-art{display:block;width:min(78%,340px);height:auto;margin:18px auto -6px;mix-blend-mode:multiply}
 .hero-art.in-card{width:min(70%,280px);margin:0 auto 4px}
+.hero-art.club-art{width:min(66%,280px);margin:16px auto -4px}
 /* Score strip */
 .strip{margin-top:14px}
 .strip-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-bottom:6px}
@@ -1062,7 +1063,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
         <ul class="member-lines">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>` : ""}
       </section>`;
     };
-    return `<div class="section-label">The club</div>
+    return `<img class="hero-art club-art" src="img/hero.webp" alt="" width="900" height="600" decoding="async"><div class="section-label">The club</div>
       <p class="lib-stats">Based on every 0 to 100 score since meeting ${roman((S.history.find((h) => scoresFor(h.n).length) || { n: 1 }).n)}. "Against the group" is how far a guy's score usually sits from everyone else's on the same book.</p>
       ${awards.length ? `<section class="card awards"><ol class="award-list">${awards.map(([t, p, txt]) => `<li>${av(p.name)}<div><div class="award-t">${t}</div><div class="award-n"><b>${esc(p.name)}</b>, ${txt(p)}</div></div></li>`).join("")}</ol></section>` : ""}
       <div class="section-label">Members</div>${S.members.map(card).join("")}
