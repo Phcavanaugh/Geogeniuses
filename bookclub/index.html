@@ -138,6 +138,30 @@ details.exact{margin-top:8px}
 .tabs a{font-size:14.5px;padding-left:2px;padding-right:2px}
 /* sturdier numerals for data */
 .avg,.badge,.pre-in,.ss-in,.cat-num,.numeral.xs{font-variation-settings:"opsz" 11}
+/* List / calendar switch */
+.view-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
+.view-row .quick{margin:0}
+.view-toggle{display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.view-toggle button{border:0;background:transparent;padding:5px 12px;font-size:13px;font-weight:600;color:var(--ink)}
+.view-toggle button.on{background:var(--ink);color:var(--label)}
+.acal-month{margin-top:6px}
+.acal-title{font:italic 700 17px/1.2 var(--display);margin:4px 0 6px}
+.acal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.aday{aspect-ratio:1/1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border:1.5px solid transparent;background:transparent;font:600 15px/1 var(--display);color:#c3b496}
+.aday.off.today{box-shadow:inset 0 0 0 1px var(--rule)}
+button.aday{color:var(--ink);cursor:pointer}
+.aday .c{font:600 10px/1 var(--body);opacity:.85}
+.aday.open{background:#fff;border:1.5px dashed var(--ink-2)}
+.aday.a-yes{background:var(--yes);color:#fff}
+.aday.a-maybe{background:var(--maybe);color:#fff}
+.aday.a-no{background:var(--no-bg);color:#8e3a33;text-decoration:line-through}
+.aday.a-no .c{text-decoration:none}
+.aday.sel{outline:2.5px solid var(--ink);outline-offset:2px}
+.aday.locked{box-shadow:0 0 0 2px var(--red)}
+.acal-pick{margin-top:12px;padding:10px 12px;border-top:0;border-radius:8px;background:var(--label-2)}
+.acal-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:10px}
+.acal-key i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px;box-sizing:border-box}
+.acal-key i.a-yes{background:var(--yes)}.acal-key i.a-maybe{background:var(--maybe)}.acal-key i.a-no{background:var(--no-bg);border:1px solid #dcb0a9}.acal-key i.open{background:#fff;border:1.5px dashed var(--ink-2)}
 .last-row{display:flex;align-items:center;gap:14px}
 .numeral.xs{font-size:34px;flex:none;min-width:54px;color:var(--red);margin:0}
 .last-row .what{flex:1;min-width:0}
@@ -400,6 +424,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   const S = {
     me: localStorage.getItem("bbb.me") || "",
     members: DEFAULT_MEMBERS.slice(), emeritus: DEFAULT_EMERITUS.slice(),
+    view: localStorage.getItem("bbb.view") === "cal" ? "cal" : "list", calSel: {},
     meetings: [], responses: [], history: [], scores: [], prescores: [], preStatus: [], revealed: [], oldScores: [],
     drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
@@ -1060,10 +1085,11 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     if (showMine && liveDates.length) {
       h += `<h3>${m.locked ? "Your answers" : "Can you make it?"}</h3>
         <p class="hint">${answeredCount === liveDates.length ? "You've answered every night. Change anything anytime." : "Tap one for each night " + (isHost ? "you offered." : esc(m.host) + " can host.")}</p>
-        <div class="quick"><button class="link-btn" data-all="yes">All can do</button><button class="link-btn" data-all="no">All can't</button></div>
-        <div class="answers">` + liveDates.map((d) => `<div class="ans-row" data-date="${d}"><div class="d"><b>${shortDate(d).split(", ")[0]}</b><span>${shortDate(d).split(", ")[1]}</span></div>
-          <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[d] === a ? "on" : ""}" aria-pressed="${mine[d] === a}">${LABEL[a]}</button>`).join("")}</div></div>`).join("") +
-        `</div><input class="note-in" type="text" maxlength="300" placeholder="Anything to add? (optional)" value="${esc(myNote)}">
+        <div class="view-row"><div class="quick"><button class="link-btn" data-all="yes">All can do</button><button class="link-btn" data-all="no">All can't</button></div>
+          <div class="view-toggle" role="group" aria-label="View">${[["list", "List"], ["cal", "Calendar"]].map(([k, l]) => `<button data-view="${k}" class="${S.view === k ? "on" : ""}" aria-pressed="${S.view === k}">${l}</button>`).join("")}</div></div>
+        ${S.view === "cal" ? availCalendar(m, liveDates, mine, stats) : `<div class="answers">` + liveDates.map((d) => `<div class="ans-row" data-date="${d}"><div class="d"><b>${shortDate(d).split(", ")[0]}</b><span>${shortDate(d).split(", ")[1]}</span></div>
+          <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[d] === a ? "on" : ""}" aria-pressed="${mine[d] === a}">${LABEL[a]}</button>`).join("")}</div></div>`).join("") + `</div>`}
+        <input class="note-in" type="text" maxlength="300" placeholder="Anything to add? (optional)" value="${esc(myNote)}">
         <div class="save-state ${S.saving[m.id] === "error" ? "err" : ""}">${saveText(m.id)}</div>`;
     } else if (m.locked && !isEm()) {
       h += `<div style="margin-top:12px"><button class="link-btn" data-act="showmine">Change my answers</button></div>`;
@@ -1101,6 +1127,47 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     return h + `</section>`;
   }
 
+  // Calendar view of the offered nights: tap a day, answer it below.
+  function availCalendar(m, liveDates, mine, stats) {
+    let sel = S.calSel[m.id];
+    if (liveDates.indexOf(sel) < 0) sel = liveDates.find((d) => !mine[d]) || liveDates[0];
+    S.calSel[m.id] = sel;
+    const offered = new Set(liveDates);
+    const months = [];
+    liveDates.forEach((d) => { const k = d.slice(0, 7); if (months.indexOf(k) < 0) months.push(k); });
+    const t = today();
+    const st = {}; stats.forEach((x) => (st[x.date] = x));
+    let h = `<div class="acal">`;
+    months.forEach((k) => {
+      const [y, mo] = k.split("-").map(Number);
+      const first = new Date(y, mo - 1, 1), days = new Date(y, mo, 0).getDate();
+      h += `<div class="acal-month"><div class="acal-title">${MONL[mo - 1]} ${y}</div><div class="acal-grid">` +
+        ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
+      // Only the weeks that have an offered night, so the calendar stays short.
+      const cells = [];
+      for (let i = 0; i < first.getDay(); i++) cells.push(null);
+      for (let d = 1; d <= days; d++) cells.push(d);
+      while (cells.length % 7) cells.push(null);
+      const keep = new Set();
+      for (let w = 0; w < cells.length / 7; w++) if (cells.slice(w * 7, w * 7 + 7).some((d) => d && offered.has(ymd(new Date(y, mo - 1, d))))) keep.add(w);
+      for (let i = 0; i < cells.length; i++) {
+        if (!keep.has(Math.floor(i / 7))) continue;
+        const d = cells[i];
+        if (!d) { h += `<div></div>`; continue; }
+        const iso = ymd(new Date(y, mo - 1, d));
+        if (!offered.has(iso)) { h += `<div class="aday off${iso === t ? " today" : ""}">${d}</div>`; continue; }
+        const a = mine[iso] || "", c = st[iso];
+        h += `<button class="aday ${a ? "a-" + a : "open"}${iso === sel ? " sel" : ""}${iso === m.locked ? " locked" : ""}" data-cal="${iso}" aria-pressed="${iso === sel}" aria-label="${longDate(iso)}${a ? ", you said " + LABEL[a] : ", not answered"}${c ? ", " + c.can + " of " + S.members.length + " can" : ""}">
+          <span class="n">${d}</span><span class="c">${c ? c.can + "/" + S.members.length : ""}</span></button>`;
+      }
+      h += `</div></div>`;
+    });
+    h += `<div class="acal-pick ans-row" data-date="${sel}"><div class="d"><b>${shortDate(sel).split(", ")[0]}</b><span>${shortDate(sel).split(", ")[1]}</span></div>
+      <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[sel] === a ? "on" : ""}" aria-pressed="${mine[sel] === a}">${LABEL[a]}</button>`).join("")}</div></div>
+      <div class="acal-key"><span><i class="a-yes"></i>Can do</span><span><i class="a-maybe"></i>If needed</span><span><i class="a-no"></i>Can't</span><span><i class="open"></i>Not answered</span><span>6/8 = how many can</span></div></div>`;
+    return h;
+  }
+
   function saveText(id) {
     const s = S.saving[id];
     if (s === "saving") return "Saving...";
@@ -1113,6 +1180,8 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const pb = $("#planBtn"); if (pb) pb.onclick = () => openForm(null);
     app.querySelectorAll(".meeting").forEach((card) => {
       const m = S.meetings.find((x) => x.id === card.dataset.id); if (!m) return;
+      card.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { S.view = b.dataset.view; localStorage.setItem("bbb.view", S.view); render(); }));
+      card.querySelectorAll("[data-cal]").forEach((b) => (b.onclick = () => { S.calSel[m.id] = b.dataset.cal; render(); }));
       card.querySelectorAll(".ans-row").forEach((row) => row.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => setAnswer(m, row.dataset.date, b.dataset.a))));
       card.querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => { m.dates.filter((d) => d >= today()).forEach((d) => draftFor(m).answers[d] = b.dataset.all); queueSave(m); render(); }));
       const ni = card.querySelector(".note-in");
