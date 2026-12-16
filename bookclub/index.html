@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a120c">
+<title>Books, Bourbon &amp; Beer</title>
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --oak:#1a120c; --oak-2:#2a1c12; --oak-3:#3a2818; --paper:#f8f1e4; --paper-2:#efe4d0; --ink:#2a1d14; --muted:#7a6857; --line:#e2d4bc;
+  --amber:#c9822b; --amber-2:#a9681c; --honey:#e9b45a;
+  --yes:#3d7a4c; --yes-bg:#dcebd9; --maybe:#b7791f; --maybe-bg:#f6e6c4; --no:#a8423a; --no-bg:#f2d9d4; --none:#cbbba3;
+  --display:"Fraunces",Georgia,serif; --body:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--oak);color:var(--ink);font-family:var(--body);-webkit-text-size-adjust:100%}
+body{background:radial-gradient(900px 520px at 50% -160px,#5a3a1c 0%,#2a1c12 45%,var(--oak) 75%) fixed}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--honey);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px max(48px,env(safe-area-inset-bottom))}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(16px,env(safe-area-inset-top)) 2px 6px;color:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.brand svg{flex:none}
+.brand b{display:block;font:800 19px/1.05 var(--display);letter-spacing:-.01em}
+.brand small{display:block;font:700 10.5px/1.5 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--honey)}
+.me{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 12px 4px 4px;font-weight:700;font-size:14px;color:var(--paper)}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font:800 13px/1 var(--body);color:#fff;flex:none}
+
+.banner{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(233,180,90,.12);border:1px solid rgba(233,180,90,.35);color:#f3dcae;font-size:13.5px;line-height:1.4}
+
+h1{font:800 30px/1.1 var(--display);color:var(--paper);margin:22px 2px 6px;letter-spacing:-.015em}
+.sub{color:#d9c6a8;margin:0 2px 18px;font-size:15px;line-height:1.45}
+.names{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.name-btn{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--paper);font-weight:700;font-size:17px;text-align:left}
+.name-btn:hover{background:rgba(255,255,255,.1)}
+
+.section-label{font:700 11.5px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--honey);margin:26px 2px 10px}
+.card{background:var(--paper);border-radius:20px;padding:18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);margin-bottom:14px}
+.kicker{font:700 11px/1.3 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--amber-2)}
+.m-head{display:flex;gap:12px;align-items:flex-start}
+.m-head .av{width:42px;height:42px;font-size:17px}
+.m-head h2{font:800 23px/1.15 var(--display);margin:3px 0 4px;letter-spacing:-.01em}
+.m-head h2.tbd{color:var(--muted);font-style:italic;font-weight:600}
+.meta{color:var(--muted);font-size:14px;line-height:1.45}
+.notes{margin:12px 0 0;padding:10px 12px;background:var(--paper-2);border-radius:12px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.set{margin:16px 0 4px;padding:16px;border-radius:16px;background:linear-gradient(135deg,#2a1c12,#47301a);color:var(--paper)}
+.set .kicker{color:var(--honey)}
+.set .big{font:800 26px/1.15 var(--display);margin:4px 0 2px}
+.set .meta{color:#d9c6a8}
+.set .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
+.hint{color:var(--muted);font-size:13.5px;margin:0 0 10px}
+
+.ans-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.ans-row:first-of-type{border-top:0}
+.d{flex:1;min-width:0;line-height:1.15}
+.d b{display:block;font-size:16px}
+.d span{font-size:13px;color:var(--muted)}
+.seg{display:flex;gap:4px;flex:none}
+.seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 7px;font-size:13px;font-weight:700;color:var(--muted);min-width:62px;line-height:1.1}
+.seg button[data-a=yes].on{background:var(--yes);border-color:var(--yes);color:#fff}
+.seg button[data-a=maybe].on{background:var(--maybe);border-color:var(--maybe);color:#fff}
+.seg button[data-a=no].on{background:var(--no);border-color:var(--no);color:#fff}
+.quick{display:flex;gap:8px;margin:2px 0 6px}
+.link-btn{background:none;border:0;padding:4px 0;color:var(--amber-2);font-weight:700;font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+.note-in{width:100%;margin-top:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-size:15px}
+.save-state{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
+.save-state.err{color:var(--no);font-weight:700}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.drow{padding:10px 10px 11px;border:1.5px solid var(--line);border-radius:14px;margin-bottom:8px;background:#fffdf8}
+.drow.best{border-color:var(--amber);box-shadow:0 0 0 3px rgba(201,130,43,.14)}
+.drow.locked{border-color:var(--yes);box-shadow:0 0 0 3px rgba(61,122,76,.15)}
+.drow-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:8px}
+.drow-top .when,.tag{white-space:nowrap}
+.drow-top .when{font-weight:800;font-size:15px}
+.tag{font:800 10px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:var(--amber);color:#fff}
+.tag.green{background:var(--yes)}
+.count{margin-left:auto;font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.count b{color:var(--ink)}
+.pills{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.pill{border-radius:7px;padding:5px 0;text-align:center;font:800 11px/1 var(--body);border:1.5px dashed var(--none);color:#a99779;background:transparent;overflow:hidden;white-space:nowrap}
+.pill.yes{background:var(--yes);border:1.5px solid var(--yes);color:#fff}
+.pill.maybe{background:var(--maybe-bg);border:1.5px solid var(--maybe);color:#7a4f0e}
+.pill.no{background:var(--no-bg);border:1.5px solid #e3b8b0;color:#9a5148;text-decoration:line-through}
+.pill.me{outline:2px solid var(--ink);outline-offset:1px}
+.lock-btn{border:0;background:var(--ink);color:var(--paper);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;margin-left:6px}
+
+.waiting{margin-top:10px;font-size:14px;color:var(--muted);line-height:1.45}
+.waiting b{color:var(--ink)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:13px 16px;font-weight:800;font-size:15.5px;text-decoration:none;line-height:1.1}
+.btn.primary{background:var(--amber);color:#fff}
+.btn.primary:hover{background:var(--amber-2)}
+.btn.dark{background:var(--ink);color:var(--paper)}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.light{background:rgba(255,255,255,.12);color:var(--paper);border:1px solid rgba(255,255,255,.2)}
+.btn.small{padding:9px 12px;font-size:13.5px;border-radius:11px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+
+.host-tools{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.host-tools .label{width:100%;font-size:13px;color:var(--muted)}
+
+.empty{text-align:center;color:#d9c6a8;padding:26px 10px 6px}
+.empty svg{opacity:.9}
+.empty p{margin:10px 0 18px;font-size:15.5px;line-height:1.45}
+
+.past{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:16px;overflow:hidden}
+.past-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid rgba(255,255,255,.07);color:var(--paper)}
+.past-row:first-child{border-top:0}
+.past-row .when{font-size:13px;color:#cdb898;width:92px;flex:none;white-space:nowrap}
+.past-row .what{flex:1;min-width:0}
+.past-row .what b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past-row .what span{font-size:13px;color:#cdb898}
+.rotation{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.rot{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--paper);font-size:13px;font-weight:700}
+.rot .av{width:22px;height:22px;font-size:11px}
+.rot small{color:#cdb898;font-weight:500}
+.rot.next{border-color:var(--honey);background:rgba(233,180,90,.14)}
+
+/* Sheet (plan / edit) */
+.overlay{position:fixed;inset:0;background:rgba(10,6,3,.65);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--paper);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px max(22px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+@media (min-width:700px){.overlay{align-items:center}.sheet{border-radius:22px;max-height:90vh}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sheet-head h2{font:800 22px/1.2 var(--display);margin:0}
+.x{border:0;background:var(--paper-2);width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;color:var(--ink)}
+.field{margin-top:16px}
+.field > label,.field > .lab{display:block;font-weight:800;font-size:14.5px;margin-bottom:6px}
+.field .help{font-size:13px;color:var(--muted);margin:-2px 0 8px}
+.field input[type=text],.field input[type=time],.field textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;font-size:16px}
+.field textarea{min-height:76px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14.5px}
+.chip .av{width:24px;height:24px;font-size:11.5px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.chip small{font-weight:600;color:var(--amber-2);font-size:11.5px}
+.chip.on small{color:var(--honey)}
+
+.cal{border:1.5px solid var(--line);border-radius:16px;background:#fff;padding:10px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-head b{font:800 17px/1 var(--display)}
+.cal-nav{border:0;background:var(--paper-2);width:36px;height:36px;border-radius:50%;font-size:18px;font-weight:800;color:var(--ink)}
+.cal-nav:disabled{opacity:.35}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-dow{text-align:center;font-size:11px;font-weight:800;color:var(--muted);padding:4px 0;letter-spacing:.06em}
+.day{aspect-ratio:1/1;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px;color:var(--ink);position:relative}
+.day:hover:not(:disabled){background:var(--paper-2)}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--amber)}
+.day.on{background:var(--amber);color:#fff}
+.day.taken::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--muted)}
+.day:disabled{color:#cdbfa8;cursor:default}
+.picked{font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.picked b{color:var(--ink)}
+.form-err{color:var(--no);font-weight:700;font-size:14px;margin-top:12px;min-height:0}
+.sheet-foot{margin-top:18px;display:flex;gap:8px}
+
+.toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:11px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:90vw;text-align:center}
+.loading{color:#d9c6a8;text-align:center;padding:50px 0;font-size:15px}
+.foot{color:#9c8667;font-size:12.5px;text-align:center;margin-top:26px;line-height:1.5}
+.foot a{color:#cdb898}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#" id="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="#c9822b"/>
+        <path d="M9 13.5c3.2-1.4 6.6-1.4 10 0v14c-3.4-1.4-6.8-1.4-10 0z" fill="#f8f1e4"/>
+        <path d="M21 13.5c3.4-1.4 6.8-1.4 10 0v14c-3.2-1.4-6.6-1.4-10 0z" fill="#efe4d0"/>
+        <path d="M24 17h5l-.7 7.2a1.4 1.4 0 0 1-1.4 1.3h-.8a1.4 1.4 0 0 1-1.4-1.3z" fill="#7a4310"/>
+        <path d="M24.3 20h4.4l-.4 4.1a1 1 0 0 1-1 .9h-1.6a1 1 0 0 1-1-.9z" fill="#c9822b"/>
+      </svg>
+      <span><small>Book club</small><b>Books, Bourbon &amp; Beer</b></span>
+    </a>
+    <button class="me" id="meBtn" hidden></button>
+  </header>
+  <div class="banner" id="previewBanner" hidden>Preview mode: this isn't connected to the Google Sheet yet, so anything you enter only saves on this device.</div>
+  <main id="app"><div class="loading">Pouring one...</div></main>
+  <div class="foot" id="foot" hidden>Honor system. Pick your own name.<br><a href="#" id="refreshLink">Refresh</a></div>
+</div>
+<div id="overlayRoot"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  const API = (window.BOOKCLUB_API || "").trim();
+  const PREVIEW = !API;
+  const SITE = "https://geogeniuses.win/bookclub";
+  const DEFAULT_MEMBERS = ["Chris", "Szymon", "Pete", "Jof", "John", "Brian", "Joe", "Dana"];
+  const COLORS = ["#a9681c", "#3d6b7a", "#7a3d52", "#4d7a3d", "#6b4f9a", "#a8423a", "#2f6f63", "#8a6a2a", "#5b5f70", "#9a5a2f"];
+  const LABEL = { yes: "Can do", maybe: "If needed", no: "Can't" };
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const DOWL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  const S = {
+    me: localStorage.getItem("bbb.me") || "",
+    members: DEFAULT_MEMBERS.slice(),
+    meetings: [], responses: [],
+    drafts: {},        // meetingId -> { answers: {date: a}, note }
+    saving: {},        // meetingId -> "saving" | "saved" | "error"
+    hostMode: {},      // meetingId -> true when a non-host opens host tools
+    loaded: false
+  };
+  const $ = (s, el) => (el || document).querySelector(s);
+  const app = $("#app");
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const today = () => ymd(new Date());
+  const shortDate = (s) => { const d = parse(s); return DOW[d.getDay()] + ", " + MON[d.getMonth()] + " " + d.getDate(); };
+  const longDate = (s) => { const d = parse(s); return DOWL[d.getDay()] + ", " + MONL[d.getMonth()] + " " + d.getDate(); };
+  const pastDate = (s) => { const d = parse(s); return MON[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear(); };
+  const color = (name) => { const i = S.members.indexOf(name); return COLORS[(i < 0 ? name.length : i) % COLORS.length]; };
+  const av = (name) => `<span class="av" style="background:${color(name)}">${esc((name || "?").charAt(0).toUpperCase())}</span>`;
+  const short3 = (name) => name.length <= 4 ? name : name.slice(0, 3);
+  function fmtTime(t) {
+    if (!t) return "";
+    const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+    if (!m) return t;
+    let h = +m[1]; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+    return h + (m[2] === "00" ? "" : ":" + m[2]) + " " + ap;
+  }
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in the group text."); }
+    catch (e) { window.prompt("Copy this:", text); }
+  }
+  async function shareText(text) {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    copyText(text);
+  }
+
+  /* ---------- backend (Apps Script, or local preview) ---------- */
+  const Local = {
+    load() { try { return JSON.parse(localStorage.getItem("bbb.preview") || "") } catch (e) { return null } },
+    db() { return this.load() || { meetings: [], responses: [] }; },
+    save(db) { localStorage.setItem("bbb.preview", JSON.stringify(db)); },
+    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
+    post(b) {
+      const db = this.db(); const now = new Date().toISOString();
+      if (b.action === "create") {
+        const id = Math.random().toString(36).slice(2, 10);
+        db.meetings.push({ id, host: b.host, book: b.book || "", time: b.time || "", notes: b.notes || "", dates: b.dates.slice().sort(), locked: "", status: "open", created: now });
+        this.save(db); return { ok: true, id };
+      }
+      const m = db.meetings.find((x) => x.id === b.id);
+      if (!m) return { ok: false, error: "That meeting is gone." };
+      if (b.action === "update") { Object.assign(m, { host: b.host, book: b.book, time: b.time, notes: b.notes, dates: b.dates.slice().sort() }); if (m.dates.indexOf(m.locked) < 0) { m.locked = ""; m.status = "open"; } }
+      if (b.action === "respond") {
+        let r = db.responses.find((x) => x.meetingId === m.id && x.name === b.name);
+        if (!r) { r = { meetingId: m.id, name: b.name }; db.responses.push(r); }
+        r.answers = {}; m.dates.forEach((d) => { if (b.answers[d]) r.answers[d] = b.answers[d]; }); r.note = b.note || ""; r.updated = now;
+      }
+      if (b.action === "lock") { m.locked = b.date; m.status = "set"; }
+      if (b.action === "unlock") { m.locked = ""; m.status = "open"; }
+      if (b.action === "cancel") { m.status = "cancelled"; }
+      this.save(db); return { ok: true };
+    }
+  };
+  async function apiAll() {
+    if (PREVIEW) return Local.all();
+    const r = await fetch(API + "?action=all&t=" + Date.now());
+    return r.json();
+  }
+  async function apiPost(body) {
+    const payload = Object.assign({ name: S.me }, body);
+    if (PREVIEW) { await new Promise((r) => setTimeout(r, 150)); return Local.post(payload); }
+    const r = await fetch(API, { method: "POST", body: JSON.stringify(payload) });
+    return r.json();
+  }
+
+  async function refresh(quiet) {
+    try {
+      const d = await apiAll();
+      if (!d.ok) throw new Error(d.error || "Couldn't load.");
+      S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
+      S.meetings = d.meetings || []; S.responses = d.responses || [];
+      // Keep unsaved taps; otherwise follow the Sheet.
+      Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
+      S.loaded = true;
+      if (S.me && S.members.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
+      render();
+    } catch (e) {
+      if (!quiet || !S.loaded) app.innerHTML = `<div class="card"><h3 style="margin-top:0">Couldn't reach the sheet</h3><p class="hint">${esc(e.message || e)}</p><button class="btn primary" id="retry">Try again</button></div>`;
+      const b = $("#retry"); if (b) b.onclick = () => refresh();
+    }
+  }
+
+  /* ---------- derived data ---------- */
+  function classify() {
+    const t = today(); const up = [], past = [];
+    S.meetings.forEach((m) => {
+      const live = m.locked ? m.locked >= t : m.dates.some((d) => d >= t);
+      (live ? up : past).push(m);
+    });
+    const key = (m) => m.locked || m.dates.find((d) => d >= today()) || m.dates[0] || "";
+    up.sort((a, b) => key(a).localeCompare(key(b)));
+    const pkey = (m) => m.locked || m.dates[m.dates.length - 1] || "";
+    past.sort((a, b) => pkey(b).localeCompare(pkey(a)));
+    return { up, past };
+  }
+  function responsesFor(m) {
+    const map = {};
+    S.responses.filter((r) => r.meetingId === m.id).forEach((r) => (map[r.name] = r));
+    return map;
+  }
+  function answersFor(m, name) {
+    if (name === S.me && S.drafts[m.id]) return S.drafts[m.id].answers;
+    const r = responsesFor(m)[name]; return (r && r.answers) || {};
+  }
+  function dateStats(m) {
+    const t = today();
+    return m.dates.map((d) => {
+      const c = { date: d, yes: 0, maybe: 0, no: 0, none: 0, past: d < t };
+      S.members.forEach((n) => { const a = answersFor(m, n)[d]; c[a || "none"]++; });
+      c.can = c.yes + c.maybe;
+      return c;
+    });
+  }
+  function bestDate(stats) {
+    const live = stats.filter((s) => !s.past && (s.yes + s.maybe + s.no) > 0);
+    if (!live.length) return "";
+    live.sort((a, b) => b.can - a.can || b.yes - a.yes || a.no - b.no || a.date.localeCompare(b.date));
+    return live[0].date;
+  }
+  function rotation() {
+    // Who has gone longest without hosting. Never-hosted first, in Members order.
+    const last = {};
+    S.meetings.forEach((m) => {
+      const when = m.locked || m.dates[0] || m.created || "";
+      if (!last[m.host] || when > last[m.host]) last[m.host] = when;
+    });
+    const t = today();
+    const upcomingHosts = new Set(S.meetings.filter((m) => (m.locked ? m.locked >= t : m.dates.some((d) => d >= t))).map((m) => m.host));
+    const list = S.members.map((n, i) => ({ name: n, last: last[n] || "", i, booked: upcomingHosts.has(n) }));
+    list.sort((a, b) => (a.booked - b.booked) || (a.last ? 1 : 0) - (b.last ? 1 : 0) || a.last.localeCompare(b.last) || a.i - b.i);
+    return list;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    const mb = $("#meBtn");
+    if (S.me) { mb.hidden = false; mb.innerHTML = av(S.me) + esc(S.me); } else mb.hidden = true;
+    $("#previewBanner").hidden = !PREVIEW;
+    $("#foot").hidden = !S.me;
+    if (!S.me) return renderPicker();
+    renderHome();
+  }
+
+  function renderPicker() {
+    app.innerHTML = `<h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
+      <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>`;
+    app.querySelectorAll(".name-btn").forEach((b) => (b.onclick = () => {
+      S.me = b.dataset.name; localStorage.setItem("bbb.me", S.me); window.scrollTo(0, 0); render();
+    }));
+  }
+
+  function renderHome() {
+    const { up, past } = classify();
+    let h = "";
+    if (!up.length) {
+      const next = rotation()[0];
+      h += `<div class="empty">
+        <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="36" fill="rgba(233,180,90,.12)"/><path d="M24 24h26l-3.4 27.5a4 4 0 0 1-4 3.5H31.4a4 4 0 0 1-4-3.5z" fill="none" stroke="#e9b45a" stroke-width="2.5" stroke-linejoin="round"/><path d="M26.2 38h21.6l-1.5 12.8a2.6 2.6 0 0 1-2.6 2.3H30.3a2.6 2.6 0 0 1-2.6-2.3z" fill="#c9822b"/><rect x="31" y="31" width="9" height="9" rx="2" fill="rgba(248,241,228,.55)" transform="rotate(12 35.5 35.5)"/></svg>
+        <p>No meeting on the books yet.${next ? `<br>Next up to host: <b style="color:var(--paper)">${esc(next.name)}</b>` : ""}</p>
+        <button class="btn primary" id="planBtn">Plan the next meeting</button></div>`;
+    } else {
+      h += `<div class="section-label">${up.length > 1 ? "Coming up" : "Next meeting"}</div>`;
+      h += up.map(meetingCard).join("");
+      h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
+    }
+    h += rotationBlock();
+    if (past.length) {
+      h += `<div class="section-label">Past meetings</div><div class="past">` + past.slice(0, 24).map((m) => {
+        const d = m.locked || m.dates[m.dates.length - 1];
+        return `<div class="past-row"><div class="when">${d ? pastDate(d) : ""}</div>${av(m.host)}<div class="what"><b>${esc(m.book || "Book not listed")}</b><span>at ${esc(m.host)}'s${m.locked ? "" : " (date never locked)"}</span></div></div>`;
+      }).join("") + `</div>`;
+    }
+    app.innerHTML = h;
+    wireHome();
+  }
+
+  function rotationBlock() {
+    const list = rotation();
+    if (!S.meetings.length) return "";
+    return `<div class="section-label">Hosting rotation</div><div class="rotation">` + list.map((r, i) =>
+      `<span class="rot${i === 0 && !r.booked ? " next" : ""}">${av(r.name)}${esc(r.name)} <small>${r.booked ? "on deck" : r.last ? "last " + MON[parse(r.last.slice(0, 10)).getMonth()] + " " + parse(r.last.slice(0, 10)).getFullYear() : "hasn't hosted"}</small></span>`
+    ).join("") + `</div>`;
+  }
+
+  function meetingCard(m) {
+    const isHost = m.host === S.me;
+    const host = isHost || S.hostMode[m.id];
+    const stats = dateStats(m);
+    const best = m.locked ? "" : bestDate(stats);
+    const resp = responsesFor(m);
+    const meta = [m.time ? fmtTime(m.time) : "", `at ${isHost ? "your place" : esc(m.host) + "'s"}`].filter(Boolean).join(" · ");
+    let h = `<section class="card meeting" data-id="${esc(m.id)}">
+      <div class="m-head">${av(m.host)}<div style="min-width:0">
+        <div class="kicker">${isHost ? "You're hosting" : esc(m.host) + " is hosting"}</div>
+        <h2 class="${m.book ? "" : "tbd"}">${esc(m.book || "Book to be announced")}</h2>
+        <div class="meta">${meta}</div></div></div>
+      ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ""}`;
+
+    if (m.locked) {
+      h += `<div class="set"><div class="kicker">It's set</div><div class="big">${longDate(m.locked)}</div>
+        <div class="meta">${[m.time ? fmtTime(m.time) : "", "at " + esc(m.host) + "'s"].filter(Boolean).join(" · ")}</div>
+        <div class="actions"><a class="btn light small" target="_blank" rel="noopener" href="${gcalUrl(m)}">Add to Google Calendar</a><button class="btn light small" data-act="ics">Add to iPhone calendar</button></div></div>`;
+    }
+
+    // My answers
+    const mine = answersFor(m, S.me);
+    const draft = S.drafts[m.id];
+    const myNote = draft ? draft.note : ((resp[S.me] && resp[S.me].note) || "");
+    const liveDates = m.dates.filter((d) => d >= today());
+    const answeredCount = liveDates.filter((d) => mine[d]).length;
+    const showMine = !m.locked || S.hostMode["mine-" + m.id];
+    if (showMine && liveDates.length) {
+      h += `<h3>${m.locked ? "Your answers" : "Can you make it?"}</h3>
+        <p class="hint">${answeredCount === liveDates.length ? "You've answered every night. Change anything anytime." : "Tap one for each night " + (isHost ? "you offered." : esc(m.host) + " can host.")}</p>
+        <div class="quick"><button class="link-btn" data-all="yes">All can do</button><button class="link-btn" data-all="no">All can't</button></div>
+        <div class="answers">` + liveDates.map((d) => `<div class="ans-row" data-date="${d}"><div class="d"><b>${shortDate(d).split(", ")[0]}</b><span>${shortDate(d).split(", ")[1]}</span></div>
+          <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[d] === a ? "on" : ""}" aria-pressed="${mine[d] === a}">${LABEL[a]}</button>`).join("")}</div></div>`).join("") +
+        `</div><input class="note-in" type="text" maxlength="300" placeholder="Anything to add? (optional)" value="${esc(myNote)}">
+        <div class="save-state ${S.saving[m.id] === "error" ? "err" : ""}">${saveText(m.id)}</div>`;
+    } else if (m.locked) {
+      h += `<div style="margin-top:12px"><button class="link-btn" data-act="showmine">Change my answers</button></div>`;
+    }
+
+    // Everyone
+    h += `<h3>Who can make it</h3>
+      <div class="legend"><span><i style="background:var(--yes)"></i>Can do</span><span><i style="background:var(--maybe-bg);border:1.5px solid var(--maybe)"></i>If needed</span><span><i style="background:var(--no-bg);border:1.5px solid #e3b8b0"></i>Can't</span><span><i style="border:1.5px dashed var(--none)"></i>No answer</span></div>`;
+    h += stats.filter((s) => !s.past || s.date === m.locked).map((s) => {
+      const cls = s.date === m.locked ? " locked" : s.date === best ? " best" : "";
+      const tag = s.date === m.locked ? `<span class="tag green">Locked in</span>` : s.date === best ? `<span class="tag">Best so far</span>` : "";
+      const count = `<b>${s.can}</b> of ${S.members.length} can${s.maybe ? ` <span>(${s.maybe} if needed)</span>` : ""}`;
+      const lock = host && !m.locked ? `<button class="lock-btn" data-lock="${s.date}">Lock in</button>` : "";
+      return `<div class="drow${cls}"><div class="drow-top"><span class="when">${shortDate(s.date)}</span>${tag}<span class="count">${count}</span>${lock}</div>
+        <div class="pills">${S.members.map((n) => { const a = answersFor(m, n)[s.date] || ""; return `<span class="pill ${a}${n === S.me ? " me" : ""}" title="${esc(n)}: ${a ? LABEL[a] : "no answer yet"}">${esc(short3(n))}</span>`; }).join("")}</div></div>`;
+    }).join("");
+
+    const waiting = S.members.filter((n) => { const a = answersFor(m, n); return !liveDates.some((d) => a[d]); });
+    const notes = Object.values(resp).filter((r) => r.note && S.members.indexOf(r.name) >= 0);
+    if (notes.length) h += `<div class="waiting">${notes.map((r) => `<div><b>${esc(r.name)}:</b> ${esc(r.note)}</div>`).join("")}</div>`;
+    if (!m.locked && liveDates.length) {
+      h += `<div class="waiting">${waiting.length ? `Waiting on <b>${waiting.map(esc).join(", ")}</b>.` : "Everyone has answered."}</div>`;
+    }
+
+    // Host tools
+    if (host) {
+      h += `<div class="host-tools"><div class="label">${isHost ? "Host tools" : "Host tools (helping " + esc(m.host) + ")"}${!m.locked ? ". Tap Lock in on a night once it's settled." : ""}</div>
+        ${!m.locked && waiting.length ? `<button class="btn dark small" data-act="nudge">Text a reminder</button>` : ""}
+        ${m.locked ? `<button class="btn dark small" data-act="announce">Text the group</button><button class="btn ghost small" data-act="unlock">Unlock date</button>` : ""}
+        <button class="btn ghost small" data-act="edit">Edit nights &amp; details</button>
+        <button class="btn ghost small" data-act="cancel">Cancel meeting</button></div>`;
+    } else {
+      h += `<div style="margin-top:14px;display:flex;gap:14px;flex-wrap:wrap">${!m.locked && waiting.length ? `<button class="link-btn" data-act="nudge">Text a reminder</button>` : ""}<button class="link-btn" data-act="hostmode">Helping ${esc(m.host)}? Host tools</button></div>`;
+    }
+    return h + `</section>`;
+  }
+
+  function saveText(id) {
+    const s = S.saving[id];
+    if (s === "saving") return "Saving...";
+    if (s === "saved") return "Saved.";
+    if (s === "error") return "Couldn't save. Tap any answer to try again.";
+    return "";
+  }
+
+  function wireHome() {
+    const pb = $("#planBtn"); if (pb) pb.onclick = () => openForm(null);
+    app.querySelectorAll(".meeting").forEach((card) => {
+      const m = S.meetings.find((x) => x.id === card.dataset.id); if (!m) return;
+      card.querySelectorAll(".ans-row").forEach((row) => row.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => setAnswer(m, row.dataset.date, b.dataset.a))));
+      card.querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => { m.dates.filter((d) => d >= today()).forEach((d) => draftFor(m).answers[d] = b.dataset.all); queueSave(m); render(); }));
+      const ni = card.querySelector(".note-in");
+      if (ni) ni.oninput = () => { draftFor(m).note = ni.value; queueSave(m, 1200, true); };
+      card.querySelectorAll("[data-lock]").forEach((b) => (b.onclick = () => lockDate(m, b.dataset.lock)));
+      card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
+    });
+  }
+
+  /* ---------- answers ---------- */
+  function draftFor(m) {
+    if (!S.drafts[m.id]) {
+      const r = responsesFor(m)[S.me];
+      S.drafts[m.id] = { answers: Object.assign({}, (r && r.answers) || {}), note: (r && r.note) || "", dirty: false };
+    }
+    return S.drafts[m.id];
+  }
+  function setAnswer(m, date, a) {
+    const d = draftFor(m);
+    d.answers[date] = d.answers[date] === a ? "" : a;
+    if (!d.answers[date]) delete d.answers[date];
+    queueSave(m);
+    render();
+  }
+  const timers = {};
+  function queueSave(m, wait, noRender) {
+    draftFor(m).dirty = true;
+    clearTimeout(timers[m.id]);
+    timers[m.id] = setTimeout(() => saveAnswers(m), wait || 700);
+    if (!noRender) S.saving[m.id] = "saving";
+    else { const el = document.querySelector(`.meeting[data-id="${m.id}"] .save-state`); if (el) { el.textContent = "Saving..."; el.classList.remove("err"); } }
+  }
+  async function saveAnswers(m) {
+    const d = draftFor(m);
+    const sent = JSON.stringify(d);
+    S.saving[m.id] = "saving";
+    try {
+      const r = await apiPost({ action: "respond", id: m.id, answers: d.answers, note: d.note });
+      if (!r.ok) throw new Error(r.error);
+      // Mirror locally so the grid is right without waiting for a reload.
+      let mine = S.responses.find((x) => x.meetingId === m.id && x.name === S.me);
+      if (!mine) { mine = { meetingId: m.id, name: S.me }; S.responses.push(mine); }
+      mine.answers = Object.assign({}, d.answers); mine.note = d.note;
+      if (JSON.stringify(draftFor(m)) === sent) d.dirty = false;
+      S.saving[m.id] = "saved";
+    } catch (e) {
+      S.saving[m.id] = "error";
+    }
+    updateSaveState(m);
+  }
+  function updateSaveState(m) {
+    // Avoid re-rendering while someone is typing a note.
+    const el = document.querySelector(`.meeting[data-id="${m.id}"] .save-state`);
+    if (document.activeElement && document.activeElement.classList.contains("note-in")) {
+      if (el) { el.textContent = saveText(m.id); el.classList.toggle("err", S.saving[m.id] === "error"); }
+      return;
+    }
+    render();
+  }
+
+  /* ---------- host actions ---------- */
+  async function lockDate(m, date) {
+    if (!confirm(`Lock in ${longDate(date)} for everyone?`)) return;
+    const r = await apiPost({ action: "lock", id: m.id, date });
+    if (!r.ok) return toast(r.error || "Couldn't lock it in.");
+    m.locked = date; m.status = "set"; render();
+    toast("Locked in. Let the guys know.");
+    setTimeout(() => { if (confirm("Send the date to the group text now?")) shareText(announceText(m)); }, 300);
+  }
+  async function act(m, what) {
+    if (what === "hostmode") { S.hostMode[m.id] = true; return render(); }
+    if (what === "showmine") { S.hostMode["mine-" + m.id] = true; return render(); }
+    if (what === "edit") return openForm(m);
+    if (what === "ics") return downloadIcs(m);
+    if (what === "nudge") {
+      const liveDates = m.dates.filter((d) => d >= today());
+      const waiting = S.members.filter((n) => { const a = answersFor(m, n); return !liveDates.some((d) => a[d]); });
+      return shareText(`Book club: still need nights from ${waiting.join(", ")}. ${m.host} is hosting. Mark what works here: ${SITE}`);
+    }
+    if (what === "announce") return shareText(announceText(m));
+    if (what === "unlock") {
+      if (!confirm("Unlock the date so people can keep answering?")) return;
+      const r = await apiPost({ action: "unlock", id: m.id });
+      if (!r.ok) return toast(r.error || "Couldn't unlock.");
+      m.locked = ""; m.status = "open"; return render();
+    }
+    if (what === "cancel") {
+      if (!confirm(`Cancel this meeting at ${m.host}'s? It comes off the list for everyone.`)) return;
+      const r = await apiPost({ action: "cancel", id: m.id });
+      if (!r.ok) return toast(r.error || "Couldn't cancel.");
+      S.meetings = S.meetings.filter((x) => x.id !== m.id); render(); toast("Meeting cancelled.");
+    }
+  }
+  function announceText(m) {
+    return `Book club is set: ${longDate(m.locked)}${m.time ? " at " + fmtTime(m.time) : ""}, at ${m.host}'s.${m.book ? " Book: " + m.book + "." : ""} Details: ${SITE}`;
+  }
+  function eventTimes(m) {
+    const t = /^(\d{1,2}):(\d{2})$/.exec(m.time || "") ? m.time : "19:00";
+    const [h, mi] = t.split(":").map(Number);
+    const start = parse(m.locked); start.setHours(h, mi, 0, 0);
+    const end = new Date(start.getTime() + 3 * 3600 * 1000);
+    const f = (d) => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
+    return { start: f(start), end: f(end) };
+  }
+  function gcalUrl(m) {
+    const t = eventTimes(m);
+    const p = new URLSearchParams({ action: "TEMPLATE", text: "Books, Bourbon & Beer at " + m.host + "'s", dates: t.start + "/" + t.end, ctz: "America/Chicago",
+      details: (m.book ? "Book: " + m.book + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE });
+    return "https://calendar.google.com/calendar/render?" + p.toString();
+  }
+  function downloadIcs(m) {
+    const t = eventTimes(m);
+    const e = (s) => String(s).replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//geogeniuses//bookclub//EN", "BEGIN:VEVENT",
+      "UID:bbb-" + m.id + "@geogeniuses.win", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+      "DTSTART;TZID=America/Chicago:" + t.start, "DTEND;TZID=America/Chicago:" + t.end,
+      "SUMMARY:" + e("Books, Bourbon & Beer at " + m.host + "'s"),
+      "DESCRIPTION:" + e((m.book ? "Book: " + m.book + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE),
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    a.download = "book-club.ics"; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* ---------- plan / edit form ---------- */
+  function openForm(m) {
+    const editing = !!m;
+    const rot = rotation();
+    const suggested = (rot.find((r) => !r.booked) || rot[0] || { name: S.me }).name;
+    const F = {
+      host: editing ? m.host : S.me,
+      dates: new Set(editing ? m.dates : []),
+      time: editing ? (m.time || "19:00") : "19:00",
+      book: editing ? m.book : "", notes: editing ? m.notes : ""
+    };
+    const first = F.dates.size ? parse([...F.dates].sort()[0]) : new Date();
+    let view = new Date(first.getFullYear(), first.getMonth(), 1);
+    const nowMonth = new Date(); nowMonth.setDate(1); nowMonth.setHours(0, 0, 0, 0);
+    const takenByOthers = new Set();
+    S.meetings.forEach((x) => { if (!editing || x.id !== m.id) (x.locked ? [x.locked] : x.dates).forEach((d) => takenByOthers.add(d)); });
+
+    const root = $("#overlayRoot");
+    root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${editing ? "Edit meeting" : "Plan a meeting"}">
+      <div class="sheet-head"><h2>${editing ? "Edit meeting" : "Plan the next meeting"}</h2><button class="x" id="closeF" aria-label="Close">&times;</button></div>
+      <div class="field"><div class="lab">Who's hosting?</div>${editing ? "" : `<div class="help">Next up by rotation: ${esc(suggested)}${suggested === S.me ? " (that's you)" : ""}</div>`}
+        <div class="chips" id="hostChips"></div></div>
+      <div class="field"><div class="lab">Which nights is the house open?</div><div class="help">Tap every night that works for the host. Everyone else picks from these.</div>
+        <div class="cal"><div class="cal-head"><button class="cal-nav" id="prevM" aria-label="Previous month">&lsaquo;</button><b id="calTitle"></b><button class="cal-nav" id="nextM" aria-label="Next month">&rsaquo;</button></div>
+        <div class="cal-grid" id="calGrid"></div></div>
+        <div class="picked" id="picked"></div></div>
+      <div class="field"><label for="fTime">Start time</label><input type="time" id="fTime" value="${esc(F.time)}"></div>
+      <div class="field"><label for="fBook">Book <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fBook" maxlength="150" placeholder="Title and author" value="${esc(F.book)}"></div>
+      <div class="field"><label for="fNotes">Notes <span style="font-weight:500;color:var(--muted)">(optional)</span></label><textarea id="fNotes" maxlength="500" placeholder="Address, what to bring, parking, anything else">${esc(F.notes)}</textarea></div>
+      <div class="form-err" id="fErr"></div>
+      <div class="sheet-foot"><button class="btn ghost" id="cancelF">Cancel</button><button class="btn primary" style="flex:1" id="saveF">${editing ? "Save changes" : "Send it out"}</button></div>
+    </div></div>`;
+    const close = () => { root.innerHTML = ""; document.body.style.overflow = ""; };
+    document.body.style.overflow = "hidden";
+    $("#closeF").onclick = close; $("#cancelF").onclick = close;
+    $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+
+    function drawHosts() {
+      $("#hostChips").innerHTML = S.members.map((n) => `<button class="chip${F.host === n ? " on" : ""}" data-n="${esc(n)}">${av(n)}${esc(n)}${n === S.me ? " <small>you</small>" : ""}</button>`).join("");
+      $("#hostChips").querySelectorAll(".chip").forEach((c) => (c.onclick = () => { F.host = c.dataset.n; drawHosts(); }));
+    }
+    function drawCal() {
+      $("#calTitle").textContent = MONL[view.getMonth()] + " " + view.getFullYear();
+      $("#prevM").disabled = view <= nowMonth;
+      const t = today();
+      let h = ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
+      const start = view.getDay(); const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+      for (let i = 0; i < start; i++) h += `<div></div>`;
+      for (let d = 1; d <= days; d++) {
+        const s = ymd(new Date(view.getFullYear(), view.getMonth(), d));
+        const cls = ["day", F.dates.has(s) ? "on" : "", s === t ? "today" : "", takenByOthers.has(s) ? "taken" : ""].join(" ");
+        h += `<button class="${cls}" data-d="${s}" ${s < t ? "disabled" : ""} aria-pressed="${F.dates.has(s)}" aria-label="${longDate(s)}">${d}</button>`;
+      }
+      $("#calGrid").innerHTML = h;
+      $("#calGrid").querySelectorAll(".day:not(:disabled)").forEach((b) => (b.onclick = () => {
+        F.dates.has(b.dataset.d) ? F.dates.delete(b.dataset.d) : F.dates.add(b.dataset.d); drawCal();
+      }));
+      const list = [...F.dates].sort();
+      $("#picked").innerHTML = list.length ? `<b>${list.length} night${list.length > 1 ? "s" : ""}:</b> ${list.map(shortDate).join(" · ")}` +
+        (takenByOthers.size ? `<br>A dot means another meeting already has that night.` : "") : "No nights picked yet.";
+    }
+    $("#prevM").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); drawCal(); };
+    $("#nextM").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); drawCal(); };
+    drawHosts(); drawCal();
+
+    $("#saveF").onclick = async () => {
+      const dates = [...F.dates].sort();
+      const err = $("#fErr");
+      if (!dates.length) { err.textContent = "Pick at least one night."; return; }
+      if (editing) {
+        const lost = m.dates.filter((d) => !F.dates.has(d) && S.responses.some((r) => r.meetingId === m.id && r.answers && r.answers[d]));
+        if (lost.length && !confirm(`People already answered for ${lost.map(shortDate).join(", ")}. Remove ${lost.length > 1 ? "those nights" : "that night"} anyway?`)) return;
+      }
+      const btn = $("#saveF"); btn.disabled = true; btn.textContent = "Saving...";
+      const body = { action: editing ? "update" : "create", id: editing ? m.id : undefined, host: F.host, dates,
+        time: $("#fTime").value || "", book: $("#fBook").value.trim(), notes: $("#fNotes").value.trim() };
+      try {
+        const r = await apiPost(body);
+        if (!r.ok) throw new Error(r.error);
+        close();
+        await refresh();
+        if (!editing) {
+          toast("Sent out. Now let the guys know.");
+          setTimeout(() => {
+            if (confirm("Send a message to the group text now?")) shareText(`Book club: ${F.host === S.me ? "I'm" : F.host + " is"} hosting next. Pick which nights work for you: ${SITE}`);
+          }, 300);
+        } else toast("Saved.");
+      } catch (e) {
+        btn.disabled = false; btn.textContent = editing ? "Save changes" : "Send it out";
+        err.textContent = e.message || "Couldn't save. Try again.";
+      }
+    };
+  }
+
+  /* ---------- boot ---------- */
+  $("#meBtn").onclick = () => { if (confirm("Switch to a different name?")) { S.me = ""; localStorage.removeItem("bbb.me"); S.drafts = {}; render(); } };
+  $("#brand").onclick = (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
+  setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !(document.activeElement && document.activeElement.classList.contains("note-in"))) refresh(true); }, 60000);
+  refresh();
+})();
+</script>
+</body>
+</html>
