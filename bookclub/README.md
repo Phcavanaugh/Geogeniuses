@@ -17,7 +17,13 @@ Until step 5, the page runs in preview mode and saves only on the device you're 
 ## Tabs
 - **Members**: one name per row, in hosting order. The app suggests whoever follows the last host.
 - **History**: every meeting. The app adds a row when a host locks in a date. Fix typos here anytime.
-- **Scores**: one row per person per book.
+- **Scores**: final scores, one row per person per book.
+- **Prescores**: scores going in, before the discussion. Seeded from LXIII on.
+
+At the meeting, anyone taps **Score this book** and enters everyone's prescore and final score on one sheet.
+
+## Updating the script
+After pasting a new `Code.gs`: run **setup** once, then Deploy > Manage deployments > pencil > Version: **New version** > Deploy. The URL stays the same.
 - **Meetings / Responses**: written by the app for scheduling.
 
 Honor system, no logins. Anyone can open host tools to help the host.

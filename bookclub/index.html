@@ -216,6 +216,27 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 .cat-text{font-size:15.5px;line-height:1.45}
 .cat-books{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
 .cat-books b{color:var(--ink);font-weight:700}
+.score-head{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
+.avg.pre{font-size:28px;color:var(--muted)}
+.score-head.dark .avg{color:var(--paper)}.score-head.dark .avg.pre{color:#cdb898}.score-head.dark .avg small{color:#cdb898}
+.sc-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14.5px;font-variant-numeric:tabular-nums}
+.sc-table th{font:700 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 6px 6px}
+.sc-table td{padding:5px 6px;border-top:1px solid var(--line);text-align:right;color:var(--muted)}
+.sc-table td:first-child,.sc-table th:first-child{text-align:left;padding-left:0}
+.sc-table td b{color:var(--ink)}
+.sc-table .who{display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
+.sc-table .who .av{width:22px;height:22px;font-size:10.5px}
+.sc-table tr.mine b{color:var(--amber-2)}
+.sc-table .delta{font-size:12px;width:44px}.sc-table .delta.up{color:var(--yes)}.sc-table .delta.down{color:var(--no)}
+.sc-table.dark td{border-color:rgba(255,255,255,.1);color:#cdb898}.sc-table.dark td b,.sc-table.dark .who{color:var(--paper)}.sc-table.dark th{color:#cdb898}
+.sc-table.dark tr.mine b{color:var(--honey)}.sc-table.dark .delta.up{color:#7fc08f}.sc-table.dark .delta.down{color:#e49488}
+.ss-grid{display:grid;grid-template-columns:1fr 84px 84px;gap:6px 8px;align-items:center;margin-top:6px}
+.ss-h{font:700 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:center}
+.ss-name{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;min-width:0}
+.ss-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss-name .av{width:26px;height:26px;font-size:12px}
+.ss-in{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;font:800 17px/1 var(--body);background:#fff}
+.ss-in:focus{border-color:var(--amber);outline:none}
 .badge.old{color:#cdb898;font:700 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;padding:9px 6px}
 .old-head{font:800 15px/1.2 var(--display);color:var(--paper);margin-top:12px}
 .badge.hi{background:#3d7a4c;color:#fff}.badge.lo{background:#7a3a33;color:#fff}.badge.none{color:#8a7558;font-family:var(--body);font-size:13px}
@@ -285,12 +306,10 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   const S = {
     me: localStorage.getItem("bbb.me") || "",
     members: DEFAULT_MEMBERS.slice(),
-    meetings: [], responses: [], history: [], scores: [], oldScores: [],
+    meetings: [], responses: [], history: [], scores: [], prescores: [], oldScores: [],
     drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
     hostMode: {},      // meetingId -> true when a non-host opens host tools
-    peek: {},          // meeting number -> true once someone peeks at scores before scoring
-    editScore: {},     // meeting number -> true while editing your own score
     open: null,        // meeting number expanded in the library
     sort: "new", libAll: false,
     loaded: false
@@ -337,9 +356,9 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 
   /* ---------- backend (Apps Script, or local preview) ---------- */
   const Local = {
-    db() { try { return Object.assign({ meetings: [], responses: [], history: [], scores: [] }, JSON.parse(localStorage.getItem("bbb.preview") || "{}")); } catch (e) { return { meetings: [], responses: [], history: [], scores: [] }; } },
+    db() { try { return Object.assign({ meetings: [], responses: [], history: [], scores: [], prescores: [] }, JSON.parse(localStorage.getItem("bbb.preview") || "{}")); } catch (e) { return { meetings: [], responses: [], history: [], scores: [], prescores: [] }; } },
     save(db) { localStorage.setItem("bbb.preview", JSON.stringify(db)); },
-    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
+    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores, prescores: db.prescores, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
     sync(db, m) {
       const i = db.history.findIndex((h) => h.meetingId === m.id);
       if (!m.locked || m.status === "cancelled") { if (i >= 0) db.history.splice(i, 1); return; }
@@ -349,6 +368,15 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     },
     post(b) {
       const db = this.db(); const now = new Date().toISOString();
+      if (b.action === "scoresheet") {
+        b.rows.forEach((row) => {
+          [["scores", "score"], ["prescores", "pre"]].forEach(([tab, key]) => {
+            db[tab] = db[tab].filter((x) => !(x[0] === b.n && x[1] === row.name));
+            if (row[key] !== "") db[tab].push([b.n, row.name, +row[key]]);
+          });
+        });
+        this.save(db); return { ok: true };
+      }
       if (b.action === "score") {
         const i = db.scores.findIndex((x) => x[0] === b.n && x[1] === b.name);
         if (i >= 0) db.scores.splice(i, 1);
@@ -394,7 +422,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
       S.meetings = d.meetings || []; S.responses = d.responses || [];
       S.history = (d.history || []).slice().sort((a, b) => a.n - b.n);
-      S.scores = d.scores || [];
+      S.scores = d.scores || []; S.prescores = d.prescores || [];
       Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
       S.loaded = true;
       if (S.me && S.members.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
@@ -525,45 +553,103 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   }
 
   /* ----- scores ----- */
-  function scoreSummary(n, dark) {
-    const list = scoresFor(n).sort((a, b) => b.score - a.score);
-    if (!list.length) return `<div class="muted-note">No scores yet.</div>`;
-    const avg = avgFor(n);
-    return `<div class="score-head"><div class="avg" ${dark ? 'style="color:var(--paper)"' : ""}>${fmtScore(avg)}<small ${dark ? 'style="color:#cdb898"' : ""}>average of ${list.length}</small></div></div>
-      <div class="score-list">${list.map((x) => `<div class="sc${x.name === S.me ? " mine" : ""}">${av(x.name)}<span>${esc(x.name)}</span><b>${fmtScore(x.score)}</b></div>`).join("")}</div>`;
+  function preFor(n) { return S.prescores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
+  function preAvg(n) { const s = preFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  // One row per person: prescore and final score for book n.
+  function scoreRows(n) {
+    const map = {};
+    preFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).pre = x.score; });
+    scoresFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).score = x.score; });
+    return Object.values(map).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.pre ?? -1) - (a.pre ?? -1));
   }
-  function scoreEditor(n) {
-    const mine = myScore(n);
-    const v = mine == null ? 50 : mine;
-    return `<div class="editor" data-n="${n}">
-      <div class="row"><input class="score-num" type="number" inputmode="decimal" min="0" max="100" step="any" value="${mine == null ? "" : fmtScore(mine)}" placeholder="0-100" aria-label="Your score">
-      <input class="score-range" type="range" min="0" max="100" step="1" value="${Math.round(v)}" aria-label="Score slider"></div>
-      <div class="scale-text">${mine == null ? "Slide or type a score." : `<b>${Math.floor(mine / 10) * 10}s:</b> ` + esc(scaleFor(mine))}</div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary small score-save">${mine == null ? "Save my score" : "Update my score"}</button>
-      ${mine != null ? `<button class="link-btn score-clear">Remove my score</button>` : ""}</div>
-      <details style="margin-top:12px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
-    </div>`;
+  function scoreSummary(n, dark) {
+    const rows = scoreRows(n);
+    if (!rows.length) return `<div class="muted-note">No scores yet.</div>`;
+    const avg = avgFor(n), pavg = preAvg(n);
+    const fin = scoresFor(n).length, pre = preFor(n).length;
+    const fmt = (v) => v == null ? "--" : fmtScore(v);
+    return `<div class="score-head${dark ? " dark" : ""}">
+        <div class="avg">${fmt(avg)}<small>final average${fin ? " of " + fin : ""}</small></div>
+        ${pavg != null ? `<div class="avg pre">${fmtScore(pavg)}<small>prescore average${pre ? " of " + pre : ""}</small></div>` : ""}</div>
+      <table class="sc-table${dark ? " dark" : ""}"><thead><tr><th></th><th>Pre</th><th>Final</th><th></th></tr></thead><tbody>
+      ${rows.map((x) => { const d = x.pre != null && x.score != null ? x.score - x.pre : null;
+        return `<tr class="${x.name === S.me ? "mine" : ""}"><td><span class="who">${av(x.name)}${esc(x.name)}</span></td><td>${fmt(x.pre)}</td><td><b>${fmt(x.score)}</b></td>
+        <td class="delta ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d == null || Math.abs(d) < 0.05 ? "" : (d > 0 ? "+" : "") + fmtScore(d)}</td></tr>`; }).join("")}
+      </tbody></table>`;
+  }
+  function currentBook() {
+    const done = S.history.filter(isDone);
+    return done[done.length - 1];
   }
   function lastMeetingBlock() {
-    const done = S.history.filter(isDone);
-    const h = done[done.length - 1];
+    const h = currentBook();
     if (!h) return "";
-    const mine = myScore(h.n);
-    const show = mine != null || S.peek[h.n];
-    let x = `<div class="section-label">Score the last book</div><section class="card" data-score-card="${h.n}">
+    const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
+    const tonight = m && m.locked === today();
+    let x = `<div class="section-label">${tonight ? "Tonight's book" : "Current book"}</div><section class="card" data-score-card="${h.n}">
       <div class="kicker">Meeting ${roman(h.n)} · ${monthYear(h)} at ${esc(h.host)}'s</div>
-      <div class="m-head" style="margin-top:2px"><div style="min-width:0"><h2>${byLine(h.book || "Book not listed", h.author)}</h2></div></div>`;
-    if (mine == null || S.editScore[h.n]) {
-      x += `<h3>${mine == null ? "Your score" : "Change your score"}</h3>` + scoreEditor(h.n);
-    } else {
-      x += `<div class="muted-note" style="margin-top:12px">You gave it <b style="color:var(--ink)">${fmtScore(mine)}</b>. <button class="link-btn" data-edit-score="${h.n}">Change</button></div>`;
-    }
-    if (show) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
-    else {
-      const c = scoresFor(h.n).length;
-      x += `<div class="muted-note peek">${c ? `${c} ${c === 1 ? "guy has" : "guys have"} scored it. Scores stay hidden until you add yours.` : "Nobody has scored it yet."} ${c ? `<button class="link-btn" data-peek="${h.n}">Peek anyway</button>` : ""}</div>`;
-    }
+      <div class="m-head" style="margin-top:2px"><div style="min-width:0"><h2>${byLine(h.book || "Book not listed", h.author)}</h2></div></div>
+      <button class="btn primary block" data-sheet="${h.n}" style="margin-top:14px">Score this book</button>
+      <div class="muted-note" style="text-align:center">Prescores and final scores for everyone. Anyone can enter them.</div>`;
+    if (scoreRows(h.n).length) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
     return x + `</section>`;
+  }
+
+  /* ----- scoresheet: one person enters everyone's scores ----- */
+  function openScoresheet(n) {
+    const h = S.history.find((x) => x.n === n); if (!h) return;
+    const have = scoreRows(n);
+    const names = S.members.slice();
+    have.forEach((r) => { if (names.indexOf(r.name) < 0) names.push(r.name); });
+    const val = (name, key) => { const r = have.find((x) => x.name === name); return r && r[key] != null ? String(r[key]) : ""; };
+    const root = $("#overlayRoot");
+    root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Scoresheet">
+      <div class="sheet-head"><h2>Scoresheet</h2><button class="x" id="closeS" aria-label="Close">&times;</button></div>
+      <div class="kicker" style="margin-top:4px">Meeting ${roman(n)} · ${esc(h.host)}'s</div>
+      <div style="font:800 19px/1.2 var(--display);margin:2px 0 4px">${esc(h.book || "Book not listed")}</div>
+      <p class="hint">Enter a prescore and a final score for each guy, 0 to 100. Leave a box blank if he didn't give one.</p>
+      <div class="ss-grid"><div class="ss-h"></div><div class="ss-h">Pre</div><div class="ss-h">Final</div>
+      ${names.map((nm, i) => `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>
+        <input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "pre")}" aria-label="${esc(nm)} prescore" placeholder="--">
+        <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "score")}" aria-label="${esc(nm)} final score" placeholder="--">`).join("")}
+      </div>
+      <button class="link-btn" id="addGuest" style="margin-top:10px">+ Add someone else</button>
+      <details style="margin-top:14px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
+      <div class="form-err" id="sErr"></div>
+      <div class="sheet-foot"><button class="btn ghost" id="cancelS">Cancel</button><button class="btn primary" style="flex:1" id="saveS">Save scores</button></div>
+    </div></div>`;
+    const close = () => { root.innerHTML = ""; document.body.style.overflow = ""; };
+    document.body.style.overflow = "hidden";
+    $("#closeS").onclick = close; $("#cancelS").onclick = close;
+    $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+    root.querySelectorAll(".ss-in").forEach((inp) => inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return; e.preventDefault();
+      const all = [...root.querySelectorAll(".ss-in")]; const nx = all[all.indexOf(inp) + 1]; if (nx) nx.focus(); else $("#saveS").focus();
+    }));
+    $("#addGuest").onclick = () => {
+      const nm = (prompt("Name?") || "").trim(); if (!nm) return;
+      const grid = root.querySelector(".ss-grid");
+      grid.insertAdjacentHTML("beforeend", `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>
+        <input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} prescore">
+        <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} final score">`);
+    };
+    $("#saveS").onclick = async () => {
+      const rows = {}; let bad = "";
+      root.querySelectorAll(".ss-in").forEach((inp) => {
+        const nm = inp.dataset.name, v = inp.value.trim();
+        rows[nm] = rows[nm] || { name: nm, pre: "", score: "" };
+        if (v !== "") { const f = parseFloat(v); if (isNaN(f) || f < 0 || f > 100 || !/^\d*\.?\d+$/.test(v)) bad = bad || nm; else rows[nm][inp.dataset.key] = String(f); }
+      });
+      if (bad) { $("#sErr").textContent = `Check ${bad}'s scores: numbers from 0 to 100.`; return; }
+      const list = Object.values(rows);
+      const btn = $("#saveS"); btn.disabled = true; btn.textContent = "Saving...";
+      const r = await apiPost({ action: "scoresheet", n, rows: list }).catch(() => ({ ok: false }));
+      if (!r.ok) { btn.disabled = false; btn.textContent = "Save scores"; $("#sErr").textContent = r.error || "Couldn't save. Try again."; return; }
+      const touched = new Set(list.map((x) => x.name));
+      S.scores = S.scores.filter((x) => !(x[0] === n && touched.has(x[1]))).concat(list.filter((x) => x.score !== "").map((x) => [n, x.name, +x.score]));
+      S.prescores = S.prescores.filter((x) => !(x[0] === n && touched.has(x[1]))).concat(list.filter((x) => x.pre !== "").map((x) => [n, x.name, +x.pre]));
+      close(); render(); toast("Scores saved.");
+    };
   }
 
   /* ----- scoring ----- */
@@ -573,6 +659,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     let x = `<div class="section-label">Scoring</div><section class="card">
       <h2 class="score-title">How we score</h2>
       <p class="score-intro">Every book gets a score from 0 to 100. These are the club's scoring categories. Land anywhere in between.</p>
+      <p class="score-intro">Each guy gives two scores: a prescore going in, before the discussion, and a final score after. Averages and rankings use the final score.</p>
       <ol class="cats">`;
     x += SCALE.slice().reverse().map(([k, text]) => {
       const band = scored.filter((b) => Math.floor(Math.round(b.avg * 10) / 100) * 10 === k).sort((a, b) => b.avg - a.avg);
@@ -610,10 +697,10 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
         <span class="badge ${cls}">${hasOld ? "old" : avg == null ? "--" : fmtScore(avg)}</span></button>`;
       if (open) {
         const olds = oldFor(h.n);
-        r += `<div class="lib-detail">${olds.length && !scoresFor(h.n).length ? "" : scoreSummary(h.n, true)}`;
+        r += `<div class="lib-detail">${olds.length && !scoreRows(h.n).length ? "" : scoreSummary(h.n, true)}`;
         if (olds.length) r += `<div class="old-head">Old scoring system, ${oldScale(h.n)}</div><div class="muted-note" style="margin-top:2px">Shown as recorded. Not counted in averages or rankings.</div>
           <div class="score-list">${olds.map((x) => `<div class="sc">${av(x.name)}<span>${esc(x.name)}</span><b>${esc(x.raw)}</b></div>`).join("")}</div>`;
-        if (isDone(h)) r += S.editScore[h.n] ? scoreEditor(h.n) : myScore(h.n) == null ? `<div class="muted-note"><button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Add my score</button></div>` : `<div class="muted-note">Your score: <b style="color:var(--paper)">${fmtScore(myScore(h.n))}</b> <button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Change</button></div>`;
+        if (isDone(h)) r += `<button class="btn light small" data-sheet="${h.n}" style="margin-top:12px">${scoreRows(h.n).length ? "Edit scores" : "Enter scores"}</button>`;
         r += `</div>`;
       }
       return r + `</div>`;
@@ -713,36 +800,12 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       card.querySelectorAll("[data-lock]").forEach((b) => (b.onclick = () => lockDate(m, b.dataset.lock)));
       card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
     });
-    app.querySelectorAll(".editor").forEach(wireEditor);
-    app.querySelectorAll("[data-peek]").forEach((b) => (b.onclick = () => { S.peek[+b.dataset.peek] = true; render(); }));
-    app.querySelectorAll("[data-edit-score]").forEach((b) => (b.onclick = () => { S.editScore[+b.dataset.editScore] = true; render(); }));
+    app.querySelectorAll("[data-sheet]").forEach((b) => (b.onclick = () => openScoresheet(+b.dataset.sheet)));
     app.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { S.sort = b.dataset.sort; render(); }));
     app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const n = +b.dataset.open; S.open = S.open === n ? null : n; render(); }));
     const more = $("#libMore"); if (more) more.onclick = () => { S.libAll = true; render(); };
   }
-  function wireEditor(ed) {
-    const n = +ed.dataset.n;
-    const num = ed.querySelector(".score-num"), rng = ed.querySelector(".score-range"), txt = ed.querySelector(".scale-text");
-    const show = (v) => { txt.innerHTML = isNaN(v) ? "Slide or type a score." : `<b>${Math.max(0, Math.min(100, Math.floor(v / 10) * 10))}s:</b> ` + esc(scaleFor(v)); };
-    rng.oninput = () => { num.value = rng.value; show(+rng.value); };
-    num.oninput = () => { const v = parseFloat(num.value); if (!isNaN(v)) rng.value = Math.round(Math.max(0, Math.min(100, v))); show(v); };
-    ed.querySelector(".score-save").onclick = async (e) => {
-      const v = parseFloat(num.value);
-      if (isNaN(v) || v < 0 || v > 100) return toast("Pick a score from 0 to 100.");
-      e.target.disabled = true; e.target.textContent = "Saving...";
-      const r = await apiPost({ action: "score", n, score: String(v) }).catch(() => ({ ok: false }));
-      if (!r.ok) { e.target.disabled = false; e.target.textContent = "Save my score"; return toast(r.error || "Couldn't save. Try again."); }
-      S.scores = S.scores.filter((x) => !(x[0] === n && x[1] === S.me)).concat([[n, S.me, v]]);
-      S.editScore[n] = false; render(); toast("Score saved.");
-    };
-    const clr = ed.querySelector(".score-clear");
-    if (clr) clr.onclick = async () => {
-      if (!confirm("Remove your score for this book?")) return;
-      const r = await apiPost({ action: "score", n, score: "" }).catch(() => ({ ok: false }));
-      if (!r.ok) return toast(r.error || "Couldn't remove it.");
-      S.scores = S.scores.filter((x) => !(x[0] === n && x[1] === S.me)); S.editScore[n] = false; render();
-    };
-  }
+
 
   /* ---------- answers ---------- */
   function draftFor(m) {
