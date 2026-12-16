@@ -3,7 +3,8 @@
 The Omaha chapter (Chewy's Hui). Same app as /bookclub, with its own Google Sheet.
 
 The host picks the nights their house is open. Everyone marks each night Can do, If needed, or Can't.
-The page flags the best night and the host locks it in. After the meeting someone enters everyone's 0-100 score.
+The page flags the best night and the host locks it in. Before the meeting each guy enters a prescore, hidden until someone certifies them at the meeting.
+Afterward someone enters everyone's final 0-100 score.
 The library shows every meeting since I (June 2024) with the group's average score and any quotes.
 
 ## Setup (about 5 minutes)
@@ -20,8 +21,10 @@ Until step 5, the page runs in preview mode and saves only on the device you're 
 - **Members**: Chewy, Mark, Buey, Rob, Andy, Matt, in hosting order. The app suggests whoever follows the last host.
 - **Emeritus**: Jon. Former members can see everything and be scored, but don't schedule or host.
 - **History**: every meeting. The Quote column shows under the book in the library. Fix typos here anytime.
-- **Scores**: one row per person per book.
-- **Prescores / Reveals**: unused for now. Prescores are switched off in index.html (`PRESCORES = false`).
+- **Scores**: final scores, one row per person per book.
+- **Prescores**: scores going in. Each guy enters his own in the app; they stay hidden until someone taps Certify & reveal.
+  The old sheet had none, so this starts empty. (To turn the feature off, set `PRESCORES = false` in index.html.)
+- **Reveals**: which meetings have had their prescores certified.
 - **Meetings / Responses**: written by the app for scheduling.
 
 ## Updating the script

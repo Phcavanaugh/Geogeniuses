@@ -7,7 +7,8 @@
  *   History   — every meeting: number, year, month, book, author, host, whiskey and quote (both optional). Seeded with meetings I–XXV.
  *               The app adds a row when a host locks in a date.
  *   Scores    — 0–100 scores by meeting number. Seeded with every score from the old "Chewy's Hui Book Club" sheet.
- *   Prescores — not used by the Omaha club for now (the page has them switched off). The tab is still made.
+ *   Prescores — 0–100 scores going in, before the discussion. Starts empty: the old sheet didn't have them.
+ *               For meetings set up in the app they stay hidden until someone certifies them at the meeting.
  *   Reveals   — written by the app: which meetings' prescores have been certified and revealed.
  *   Meetings  — written by the app: upcoming meetings, the nights offered, the locked-in date.
  *   Responses — written by the app: one row per person per meeting with their answers.
