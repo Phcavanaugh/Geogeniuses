@@ -288,6 +288,9 @@ h3{font:italic 700 19px/1.2 var(--display);margin:24px 0 4px}
 .sheet-foot{margin-top:18px;display:flex;gap:8px}
 
 .toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--label);padding:11px 16px;border-radius:8px;font-weight:600;font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:90vw;text-align:center}
+.omaha{max-width:260px;margin:26px auto 20px;text-align:center;color:var(--kraft-ink);opacity:.42}
+.omaha svg{display:block;width:100%;height:auto}
+.omaha small{display:block;margin-top:6px;font:italic 500 12px/1.2 var(--display);letter-spacing:.06em}
 .foot{color:var(--kraft-ink);font-size:13px;text-align:center;margin-top:30px;line-height:1.7}
 .foot a,.foot button{color:var(--ink);background:none;border:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
@@ -437,6 +440,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   <main id="app"><div class="loading">Loading the club...</div></main>
   <div class="foot" id="foot" hidden>Honor system. Pick your own name.<br><a href="#" id="refreshLink">Refresh</a><span id="a2hsLinkWrap" hidden><br><button id="a2hsLink">Add the club to your home screen</button></span></div>
 </div>
+<div class="omaha"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 70" fill="currentColor"><path d="M0 66.5h340" stroke="currentColor" stroke-width="1" fill="none"/><path d="M232 69h104M244 71.5h80" stroke="currentColor" stroke-width=".6" fill="none" opacity=".7"/><rect x="4" y="54" width="14" height="12"/><rect x="19" y="49" width="10" height="17"/><rect x="30" y="56" width="12" height="10"/><rect x="44" y="36" width="34" height="30"/><rect x="80" y="50" width="9" height="16"/><rect x="91" y="22" width="16" height="44"/><rect x="109" y="47" width="10" height="19"/><path d="M121 66V24h4v-6h3V9h3v-4h2v4h3v9h3v6h4v42z"/><rect x="145" y="40" width="13" height="26"/><rect x="160" y="52" width="11" height="14"/><rect x="173" y="44" width="9" height="22"/><rect x="184" y="56" width="16" height="10"/><rect x="202" y="51" width="10" height="15"/><rect x="214" y="58" width="12" height="8"/><g stroke="currentColor" fill="none" stroke-linecap="round"><path d="M228 62.5 C255 60, 285 60, 336 62.5" stroke-width="1.6"/><path d="M262 64V30M300 64V30" stroke-width="2.2"/><path d="M262 32L238 62M262 36L247 61.5M262 40L254 61M262 32L286 60.6M262 36L277 60.6M262 40L270 60.7" stroke-width=".55"/><path d="M300 32L276 60.6M300 36L285 60.6M300 40L292 60.7M300 32L324 61.8M300 36L315 61.4M300 40L308 61" stroke-width=".55"/></g></svg><small>Omaha, Nebraska &middot; 41&deg;15&prime;N 95&deg;56&prime;W</small></div>
 <div id="overlayRoot"></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -447,8 +451,8 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   const API = (window.BOOKCLUB_API || "").trim();
   const PREVIEW = !API;
   const SITE = "https://geogeniuses.win/bookclub-omaha";
-  // The Omaha club doesn't do prescores. Set this to true to turn them on (enter, hide, certify & reveal).
-  const PRESCORES = false;
+  // Prescores: each guy enters one before the meeting; they stay hidden until certified. Set to false to turn them off.
+  const PRESCORES = true;
   const DEFAULT_MEMBERS = ["Chewy", "Mark", "Buey", "Rob", "Andy", "Matt"];
   const DEFAULT_EMERITUS = ["Jon"];
   const COLORS = ["#a9681c", "#3d6b7a", "#7a3d52", "#4d7a3d", "#6b4f9a", "#a8423a", "#2f6f63", "#8a6a2a", "#5b5f70", "#9a5a2f"];
