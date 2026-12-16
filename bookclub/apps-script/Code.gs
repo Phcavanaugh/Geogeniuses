@@ -3,6 +3,7 @@
  *
  * Tabs (the "setup" function creates them the first time):
  *   Members   — one name per row, IN HOSTING ORDER. The app suggests whoever comes after the last host.
+ *   Emeritus  — former members. They can see everything, enter prescores and be scored, but don't schedule or host.
  *   History   — every meeting: number, year, month, book, author, host, whiskey (optional). Seeded with meetings I–CV.
  *               The app adds a row when a host locks in a date.
  *   Scores    — final 0–100 scores by meeting number. Seeded with the scores from XXXV on.
@@ -16,8 +17,9 @@
  * Paste the web app URL (ends in /exec) into bookclub/config.js.
  */
 
-var MEMBERS = 'Members', HISTORY = 'History', SCORES = 'Scores', PRESCORES = 'Prescores', REVEALS = 'Reveals', MEETINGS = 'Meetings', RESPONSES = 'Responses';
+var MEMBERS = 'Members', EMERITUS = 'Emeritus', HISTORY = 'History', SCORES = 'Scores', PRESCORES = 'Prescores', REVEALS = 'Reveals', MEETINGS = 'Meetings', RESPONSES = 'Responses';
 var START_MEMBERS = ['Szymon', 'Chris', 'Jof', 'Pete', 'Joe', 'Dana', 'John', 'Brian'];
+var START_EMERITUS = ['Chewy', 'James', 'Jess', 'Josh', 'Pat'];
 var HISTORY_HEADERS = ['#', 'Year', 'Month', 'Book', 'Author', 'Host', 'Meeting ID', 'Whiskey'];
 var SCORE_HEADERS = ['#', 'Name', 'Score', 'Updated'];
 var PRESCORE_HEADERS = ['#', 'Name', 'Prescore', 'Updated'];
@@ -38,6 +40,13 @@ function setup() {
     m.getRange(1, 1, rows.length, 1).setValues(rows);
     m.getRange(1, 1).setFontWeight('bold');
     m.setFrozenRows(1);
+  }
+  var em = ss.getSheetByName(EMERITUS) || ss.insertSheet(EMERITUS);
+  if (em.getLastRow() < 2) {
+    var er = [['Name']].concat(START_EMERITUS.map(function (n) { return [n]; }));
+    em.getRange(1, 1, er.length, 1).setValues(er);
+    em.getRange(1, 1).setFontWeight('bold');
+    em.setFrozenRows(1);
   }
   var h = sheet_(HISTORY, HISTORY_HEADERS, false);
   if (h.getLastRow() < 2) {
@@ -92,6 +101,13 @@ function members_() {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MEMBERS);
   if (!sh || sh.getLastRow() < 2) return START_MEMBERS.slice();
   return rows_(sh, 1).map(function (r) { return str_(r[0]); }).filter(function (n) { return n; });
+}
+
+function emeritus_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(EMERITUS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var active = members_();
+  return rows_(sh, 1).map(function (r) { return str_(r[0]); }).filter(function (n) { return n && active.indexOf(n) < 0; });
 }
 
 function history_() {
@@ -177,6 +193,7 @@ function doGet(e) {
     return json_({
       ok: true,
       members: members_(),
+      emeritus: emeritus_(),
       history: hist.map(function (h) { return { n: h.n, year: h.year, month: h.month, book: h.book, author: h.author, host: h.host, meetingId: h.meetingId, whiskey: h.whiskey }; }),
       scores: scores_().map(function (x) { return [x.n, x.name, x.score]; }),
       // Hidden prescores are left out, except your own; prescoreStatus says who has entered one.
@@ -199,8 +216,13 @@ function doPost(e) {
     var b = JSON.parse((e.postData && e.postData.contents) || '{}');
     var who = str_(b.name);
     var members = members_();
-    if (members.indexOf(who) < 0) return json_({ ok: false, error: 'Pick your name first.' });
+    var emeritus = emeritus_();
+    var isMember = members.indexOf(who) >= 0, isEmeritus = emeritus.indexOf(who) >= 0;
+    if (!isMember && !isEmeritus) return json_({ ok: false, error: 'Pick your name first.' });
     var now = new Date().toISOString();
+    // Emeritus members can score, prescore, certify and add whiskey, but scheduling is for current members.
+    var scoringActions = { whiskey: 1, prescore: 1, reveal: 1, scoresheet: 1, score: 1 };
+    if (!isMember && !scoringActions[b.action]) return json_({ ok: false, error: 'Scheduling is for current members.' });
 
     if (b.action === 'score') {
       var n = Number(b.n);
