@@ -713,7 +713,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
 
   const isEm = () => !!S.me && S.members.indexOf(S.me) < 0 && S.emeritus.indexOf(S.me) >= 0;
   function renderPicker() {
-    app.innerHTML = `<img class="hero-art" src="img/hero.webp" alt="" width="900" height="600"><h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
+    app.innerHTML = `<img class="hero-art" src="img/hero.webp?v=2" alt="" width="900" height="600"><h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
       <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>
       ${S.emeritus.length ? `<div class="section-label">Emeritus</div><p class="sub" style="margin-top:-4px">Former members. See everything and score the book whenever you make it to a meeting.</p>
       <div class="names em">${S.emeritus.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>` : ""}`;
@@ -738,7 +738,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     if (isEm()) h += `<div class="em-note">You're signed in as emeritus. You can see everything, enter a prescore and get scored at any meeting you make. Scheduling is for current members.</div>`;
     if (!up.length) {
       const next = nextHost();
-      h += `<section class="card empty-label"><img class="hero-art in-card" src="img/hero.webp" alt="" width="900" height="600"><div class="label-head"><div class="host">Next meeting</div><div class="numeral">${roman(maxN() + 1)}</div>${ORN}
+      h += `<section class="card empty-label"><img class="hero-art in-card" src="img/hero.webp?v=2" alt="" width="900" height="600"><div class="label-head"><div class="host">Next meeting</div><div class="numeral">${roman(maxN() + 1)}</div>${ORN}
         <p>Not on the calendar yet. ${next === S.me ? "You're" : esc(next) + " is"} up next to host.</p></div>
         ${isEm() ? "" : `<button class="btn primary block" id="planBtn">${next === S.me ? "Pick my nights" : "Plan the next meeting"}</button>`}</section>`;
     } else {
