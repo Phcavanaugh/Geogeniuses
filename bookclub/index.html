@@ -82,6 +82,14 @@ h1{font:italic 700 34px/1.1 var(--display);color:var(--ink);margin:26px 2px 6px}
 .pour{margin-top:8px;font-size:14.5px;color:var(--ink-2)}
 .pour b{font:italic 700 16px/1.2 var(--display);color:var(--ink)}
 .lib-detail .pour{margin:12px 0 4px}
+.last-row{display:flex;align-items:center;gap:14px}
+.numeral.xs{font-size:34px;flex:none;min-width:54px;color:var(--red);margin:0}
+.last-row .what{flex:1;min-width:0}
+.last-row .what b{display:block;font:italic 700 18px/1.2 var(--display)}
+.last-row .what span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.avg.sm{font-size:30px;text-align:right;flex:none}
+.avg.sm small{font-size:11.5px}
+.last-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .notes{margin:14px 0 0;padding:10px 12px;background:var(--label-2);border-left:3px solid var(--ink);border-radius:0 6px 6px 0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* It's set: a stamped date */
@@ -593,6 +601,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       h += up.map((m) => meetingCard(m, up)).join("");
       h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
     }
+    h += currentBookBlock(up);
     h += lastMeetingBlock();
     h += rotationBlock();
     app.innerHTML = h;
@@ -653,26 +662,52 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       <div class="scale-text pre-scale">${mine == null ? "" : `<b>${Math.floor(Math.min(mine, 100) / 10) * 10}s:</b> ` + esc(scaleFor(mine))}</div>
       ${hiddenNote(n)}</div>`;
   }
-  function currentBook() {
-    const done = S.history.filter(isDone);
-    return done[done.length - 1];
-  }
-  function lastMeetingBlock() {
-    const h = currentBook();
-    if (!h) return "";
+  // A meeting is over the day after its date. Old meetings (no app date) count as over once their month arrives.
+  function isOver(h) {
     const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
-    const tonight = m && m.locked === today();
-    const open = isRevealed(h.n);
-    let x = `<div class="section-label">${tonight ? "Tonight's book" : "Current book"}</div><section class="card" data-score-card="${h.n}">
-      <div class="label-head"><div class="host">${MONL[(h.month || 1) - 1]} ${h.year} at ${esc(h.host)}'s</div>
-        <div class="numeral sm" aria-label="Meeting ${roman(h.n)}">${roman(h.n)}</div>${ORN}
-        <h2>${esc(h.book || "Book not listed")}</h2>${h.author ? `<div class="by">by ${esc(h.author)}</div>` : ""}${pour(h.whiskey, h.n)}</div>`;
-    if (!open) x += prescoreBox(h.n);
-    x += `<button class="btn primary block" data-sheet="${h.n}" style="margin-top:14px">Score this book</button>
-      <div class="muted-note" style="text-align:center">Final scores for everyone, plus prescores for anyone who hasn't entered one. Anyone can do it.</div>`;
-    if (!open) x += `<button class="btn dark block" data-reveal="${h.n}" style="margin-top:12px">Certify &amp; reveal prescores</button>`;
-    if (scoresFor(h.n).length || (open && preFor(h.n).length)) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
+    if (m && m.locked) return m.locked < today();
+    return isDone(h);
+  }
+  // Current book: the one being read now, meaning the next meeting's book. It moves on once that meeting is over.
+  function currentBookBlock(up) {
+    const m = up[0];
+    if (!m || (!m.book && !m.locked)) return "";
+    const hn = S.history.find((x) => x.meetingId === m.id);
+    const num = hn ? hn.n : meetingNumber(m, up);
+    const tonight = m.locked === today();
+    const when = m.locked ? (tonight ? "Tonight" : shortDate(m.locked)) : "Date not set yet";
+    let x = `<div class="section-label">${tonight ? "Tonight's book" : "Current book"}</div><section class="card" ${hn ? `data-score-card="${hn.n}"` : ""}>
+      <div class="label-head"><div class="host">${when} at ${m.host === S.me ? "your place" : esc(m.host) + "'s"}</div>
+        <div class="numeral sm" aria-label="Meeting ${roman(num)}">${roman(num)}</div>${ORN}
+        <h2 class="${m.book ? "" : "tbd"}">${m.book ? esc(m.book) : "Book to be announced"}</h2>${m.author ? `<div class="by">by ${esc(m.author)}</div>` : ""}
+        ${hn ? pour(hn.whiskey, hn.n) : m.whiskey ? pour(m.whiskey) : ""}</div>`;
+    if (!hn) return x + `<div class="muted-note" style="text-align:center;margin-top:12px">Prescores open once ${m.host === S.me ? "you lock" : esc(m.host) + " locks"} in a date.</div></section>`;
+    const open = isRevealed(hn.n);
+    if (!open) x += prescoreBox(hn.n);
+    if (tonight) {
+      x += `<button class="btn primary block" data-sheet="${hn.n}" style="margin-top:16px">Score this book</button>
+        <div class="muted-note" style="text-align:center">Final scores for everyone, plus prescores for anyone who hasn't entered one. Anyone can do it.</div>`;
+      if (!open) x += `<button class="btn dark block" data-reveal="${hn.n}" style="margin-top:12px">Certify &amp; reveal prescores</button>`;
+      if (scoresFor(hn.n).length || (open && preFor(hn.n).length)) x += `<h3>The verdict</h3>` + scoreSummary(hn.n);
+    } else {
+      x += `<div class="muted-note" style="text-align:center;margin-top:12px">Final scores get entered at the meeting.</div>`;
+    }
     return x + `</section>`;
+  }
+  // Last meeting: the most recent one that's over, kept small. Late scores can still go in.
+  function lastMeetingBlock() {
+    const done = S.history.filter(isOver);
+    const h = done[done.length - 1];
+    if (!h) return "";
+    const avg = avgFor(h.n);
+    const open = isRevealed(h.n);
+    return `<div class="section-label">Last meeting</div><section class="card last">
+      <div class="last-row"><div class="numeral xs">${roman(h.n)}</div>
+        <div class="what"><b>${esc(h.book || "Book not listed")}</b><span>${MONL[(h.month || 1) - 1]} ${h.year} at ${esc(h.host)}'s${h.whiskey ? `, with ${esc(h.whiskey)}` : ""}</span></div>
+        <div class="avg sm">${avg == null ? "--" : fmtScore(avg)}<small>${avg == null ? "no scores" : "final avg"}</small></div></div>
+      <div class="last-actions"><button class="btn small" data-goto="${h.n}">See all scores</button><button class="btn small" data-sheet="${h.n}">Edit scores</button>
+      ${open ? "" : `<button class="btn small dark" data-reveal="${h.n}">Certify &amp; reveal prescores</button>`}</div>
+    </section>`;
   }
   async function revealPrescores(n) {
     const ins = preIn(n);
@@ -831,10 +866,6 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
         <div class="actions"><a class="btn light small" target="_blank" rel="noopener" href="${gcalUrl(m)}">Add to Google Calendar</a><button class="btn light small" data-act="ics">Add to iPhone calendar</button></div></div>`;
     }
 
-    if (m.locked && m.locked > today()) {
-      const hn = S.history.find((x) => x.meetingId === m.id);
-      if (hn && !isRevealed(hn.n)) h += prescoreBox(hn.n);
-    }
 
     const mine = answersFor(m, S.me);
     const draft = S.drafts[m.id];
@@ -904,6 +935,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
     });
     app.querySelectorAll("[data-sheet]").forEach((b) => (b.onclick = () => openScoresheet(+b.dataset.sheet)));
+    app.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => { S.open = +b.dataset.goto; S.libAll = true; S.sort = "new"; location.hash = "library"; }));
     app.querySelectorAll("[data-whiskey]").forEach((b) => (b.onclick = () => editWhiskey(+b.dataset.whiskey)));
     app.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => revealPrescores(+b.dataset.reveal)));
     app.querySelectorAll(".pre-box").forEach((box) => {
@@ -1180,7 +1212,12 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   /* ---------- boot ---------- */
   $("#meBtn").onclick = () => { if (confirm("Switch to a different name?")) { S.me = ""; localStorage.removeItem("bbb.me"); S.drafts = {}; render(); } };
   $("#brand").onclick = (e) => { e.preventDefault(); if (location.hash) location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); };
-  window.addEventListener("hashchange", () => { if (S.loaded && S.me) { render(); window.scrollTo(0, 0); } });
+  window.addEventListener("hashchange", () => {
+    if (!S.loaded || !S.me) return;
+    render();
+    const el = tabNow() === "library" && S.open != null && document.querySelector(`[data-open="${S.open}"]`);
+    if (el) { el.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); } else window.scrollTo(0, 0);
+  });
   $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
   setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !busy()) refresh(true); }, 60000);
