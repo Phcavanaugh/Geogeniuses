@@ -237,6 +237,14 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 .ss-name .av{width:26px;height:26px;font-size:12px}
 .ss-in{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;font:800 17px/1 var(--body);background:#fff}
 .ss-in:focus{border-color:var(--amber);outline:none}
+.pre-box{margin-top:16px;padding:14px;border-radius:16px;background:var(--paper-2)}
+.pre-row{display:flex;gap:8px;align-items:center}
+.pre-in{width:110px;border:1.5px solid var(--line);border-radius:12px;padding:10px;font:800 22px/1 var(--display);text-align:center;background:#fff}
+.pre-box .scale-text{min-height:0;margin:8px 0 0}
+.hidden-note{margin-top:10px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.hidden-note b{color:var(--ink)}
+.hidden-note.dark{color:#cdb898}.hidden-note.dark b{color:var(--paper)}
+.ss-locked{text-align:center;font:700 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1.5px dashed var(--line);border-radius:10px;padding:13px 4px;background:rgba(255,255,255,.4)}
 .badge.old{color:#cdb898;font:700 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;padding:9px 6px}
 .old-head{font:800 15px/1.2 var(--display);color:var(--paper);margin-top:12px}
 .badge.hi{background:#3d7a4c;color:#fff}.badge.lo{background:#7a3a33;color:#fff}.badge.none{color:#8a7558;font-family:var(--body);font-size:13px}
@@ -306,7 +314,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   const S = {
     me: localStorage.getItem("bbb.me") || "",
     members: DEFAULT_MEMBERS.slice(),
-    meetings: [], responses: [], history: [], scores: [], prescores: [], oldScores: [],
+    meetings: [], responses: [], history: [], scores: [], prescores: [], preStatus: [], revealed: [], oldScores: [],
     drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
     hostMode: {},      // meetingId -> true when a non-host opens host tools
@@ -358,7 +366,13 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   const Local = {
     db() { try { return Object.assign({ meetings: [], responses: [], history: [], scores: [], prescores: [] }, JSON.parse(localStorage.getItem("bbb.preview") || "{}")); } catch (e) { return { meetings: [], responses: [], history: [], scores: [], prescores: [] }; } },
     save(db) { localStorage.setItem("bbb.preview", JSON.stringify(db)); },
-    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores, prescores: db.prescores, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
+    all(me) {
+      const db = this.db(); const rev = db.revealed || [];
+      const open = (n) => { const h = db.history.find((x) => x.n === n); return !h || !h.meetingId || rev.indexOf(n) >= 0; };
+      return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores,
+        prescores: db.prescores.filter((x) => open(x[0]) || x[1] === me), prescoreStatus: db.prescores.filter((x) => !open(x[0])).map((x) => [x[0], x[1]]),
+        revealed: rev, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses };
+    },
     sync(db, m) {
       const i = db.history.findIndex((h) => h.meetingId === m.id);
       if (!m.locked || m.status === "cancelled") { if (i >= 0) db.history.splice(i, 1); return; }
@@ -368,9 +382,12 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     },
     post(b) {
       const db = this.db(); const now = new Date().toISOString();
+      if (b.action === "prescore") { b.rows = [{ name: b.name, pre: b.score }]; b.action = "scoresheet"; }
+      if (b.action === "reveal") { db.revealed = (db.revealed || []).concat([b.n]); this.save(db); return { ok: true }; }
       if (b.action === "scoresheet") {
         b.rows.forEach((row) => {
           [["scores", "score"], ["prescores", "pre"]].forEach(([tab, key]) => {
+            if (row[key] === undefined || row[key] === null) return;
             db[tab] = db[tab].filter((x) => !(x[0] === b.n && x[1] === row.name));
             if (row[key] !== "") db[tab].push([b.n, row.name, +row[key]]);
           });
@@ -404,8 +421,8 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     }
   };
   async function apiAll() {
-    if (PREVIEW) return Local.all();
-    const r = await fetch(API + "?action=all&t=" + Date.now());
+    if (PREVIEW) return Local.all(S.me);
+    const r = await fetch(API + "?action=all&name=" + encodeURIComponent(S.me || "") + "&t=" + Date.now());
     return r.json();
   }
   async function apiPost(body) {
@@ -422,7 +439,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
       S.meetings = d.meetings || []; S.responses = d.responses || [];
       S.history = (d.history || []).slice().sort((a, b) => a.n - b.n);
-      S.scores = d.scores || []; S.prescores = d.prescores || [];
+      S.scores = d.scores || []; S.prescores = d.prescores || []; S.preStatus = d.prescoreStatus || []; S.revealed = d.revealed || [];
       Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
       S.loaded = true;
       if (S.me && S.members.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
@@ -432,7 +449,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       const b = $("#retry"); if (b) b.onclick = () => refresh();
     }
   }
-  const busy = () => { const a = document.activeElement; return a && (a.classList.contains("note-in") || a.classList.contains("score-num")); };
+  const busy = () => { const a = document.activeElement; return a && (a.classList.contains("note-in") || a.classList.contains("pre-in")); };
 
   /* ---------- derived data ---------- */
   function isLive(m) { const t = today(); return m.locked ? m.locked >= t : m.dates.some((d) => d >= t); }
@@ -512,7 +529,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     app.innerHTML = `<h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
       <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>`;
     app.querySelectorAll(".name-btn").forEach((b) => (b.onclick = () => {
-      S.me = b.dataset.name; localStorage.setItem("bbb.me", S.me); window.scrollTo(0, 0); render();
+      S.me = b.dataset.name; localStorage.setItem("bbb.me", S.me); window.scrollTo(0, 0); render(); refresh(true);
     }));
   }
 
@@ -555,27 +572,49 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   /* ----- scores ----- */
   function preFor(n) { return S.prescores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
   function preAvg(n) { const s = preFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  // Old meetings are always open. Meetings set up in the app keep prescores hidden until someone certifies them.
+  function isRevealed(n) { const h = S.history.find((x) => x.n === n); return !h || !h.meetingId || S.revealed.indexOf(n) >= 0; }
+  function preIn(n) { return S.preStatus.filter((x) => x[0] === n).map((x) => x[1]); }
+  function myPre(n) { const x = S.prescores.find((y) => y[0] === n && y[1] === S.me); return x ? +x[2] : null; }
   // One row per person: prescore and final score for book n.
   function scoreRows(n) {
     const map = {};
-    preFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).pre = x.score; });
+    if (isRevealed(n)) preFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).pre = x.score; });
     scoresFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).score = x.score; });
     return Object.values(map).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.pre ?? -1) - (a.pre ?? -1));
   }
+  function hiddenNote(n, dark) {
+    const ins = preIn(n);
+    const waiting = S.members.filter((m) => ins.indexOf(m) < 0);
+    return `<div class="hidden-note${dark ? " dark" : ""}"><b>Prescores are hidden</b> until someone certifies them at the meeting.
+      ${ins.length ? `In so far (${ins.length} of ${S.members.length}): ${ins.map(esc).join(", ")}.` : "Nobody has entered one yet."}${ins.length && waiting.length ? ` Waiting on ${waiting.map(esc).join(", ")}.` : ""}</div>`;
+  }
   function scoreSummary(n, dark) {
+    const open = isRevealed(n);
     const rows = scoreRows(n);
-    if (!rows.length) return `<div class="muted-note">No scores yet.</div>`;
-    const avg = avgFor(n), pavg = preAvg(n);
+    if (!rows.length) return open ? `<div class="muted-note">No scores yet.</div>` : hiddenNote(n, dark);
+    const avg = avgFor(n), pavg = open ? preAvg(n) : null;
     const fin = scoresFor(n).length, pre = preFor(n).length;
     const fmt = (v) => v == null ? "--" : fmtScore(v);
     return `<div class="score-head${dark ? " dark" : ""}">
         <div class="avg">${fmt(avg)}<small>final average${fin ? " of " + fin : ""}</small></div>
         ${pavg != null ? `<div class="avg pre">${fmtScore(pavg)}<small>prescore average${pre ? " of " + pre : ""}</small></div>` : ""}</div>
-      <table class="sc-table${dark ? " dark" : ""}"><thead><tr><th></th><th>Pre</th><th>Final</th><th></th></tr></thead><tbody>
+      ${open ? "" : hiddenNote(n, dark)}
+      <table class="sc-table${dark ? " dark" : ""}"><thead><tr><th></th>${open ? "<th>Pre</th>" : ""}<th>Final</th><th></th></tr></thead><tbody>
       ${rows.map((x) => { const d = x.pre != null && x.score != null ? x.score - x.pre : null;
-        return `<tr class="${x.name === S.me ? "mine" : ""}"><td><span class="who">${av(x.name)}${esc(x.name)}</span></td><td>${fmt(x.pre)}</td><td><b>${fmt(x.score)}</b></td>
+        return `<tr class="${x.name === S.me ? "mine" : ""}"><td><span class="who">${av(x.name)}${esc(x.name)}</span></td>${open ? `<td>${fmt(x.pre)}</td>` : ""}<td><b>${fmt(x.score)}</b></td>
         <td class="delta ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d == null || Math.abs(d) < 0.05 ? "" : (d > 0 ? "+" : "") + fmtScore(d)}</td></tr>`; }).join("")}
       </tbody></table>`;
+  }
+  // Your own prescore, entered privately before the meeting.
+  function prescoreBox(n) {
+    const mine = myPre(n);
+    return `<div class="pre-box" data-pre-n="${n}"><h3 style="margin-top:0">Your prescore</h3>
+      <p class="hint">Score it going in, 0 to 100. Only you can see it until the scores are certified at the meeting.</p>
+      <div class="pre-row"><input class="pre-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0-100" value="${mine == null ? "" : String(mine)}" aria-label="Your prescore">
+      <button class="btn primary small pre-save">${mine == null ? "Save prescore" : "Update"}</button></div>
+      <div class="scale-text pre-scale">${mine == null ? "" : `<b>${Math.floor(Math.min(mine, 100) / 10) * 10}s:</b> ` + esc(scaleFor(mine))}</div>
+      ${hiddenNote(n)}</div>`;
   }
   function currentBook() {
     const done = S.history.filter(isDone);
@@ -586,34 +625,54 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     if (!h) return "";
     const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
     const tonight = m && m.locked === today();
+    const open = isRevealed(h.n);
     let x = `<div class="section-label">${tonight ? "Tonight's book" : "Current book"}</div><section class="card" data-score-card="${h.n}">
       <div class="kicker">Meeting ${roman(h.n)} · ${monthYear(h)} at ${esc(h.host)}'s</div>
-      <div class="m-head" style="margin-top:2px"><div style="min-width:0"><h2>${byLine(h.book || "Book not listed", h.author)}</h2></div></div>
-      <button class="btn primary block" data-sheet="${h.n}" style="margin-top:14px">Score this book</button>
-      <div class="muted-note" style="text-align:center">Prescores and final scores for everyone. Anyone can enter them.</div>`;
-    if (scoreRows(h.n).length) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
+      <div class="m-head" style="margin-top:2px"><div style="min-width:0"><h2>${byLine(h.book || "Book not listed", h.author)}</h2></div></div>`;
+    if (!open) x += prescoreBox(h.n);
+    x += `<button class="btn primary block" data-sheet="${h.n}" style="margin-top:14px">Score this book</button>
+      <div class="muted-note" style="text-align:center">Final scores for everyone, plus prescores for anyone who hasn't entered one. Anyone can do it.</div>`;
+    if (!open) x += `<button class="btn dark block" data-reveal="${h.n}" style="margin-top:12px">Certify &amp; reveal prescores</button>`;
+    if (scoresFor(h.n).length || (open && preFor(h.n).length)) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
     return x + `</section>`;
+  }
+  async function revealPrescores(n) {
+    const ins = preIn(n);
+    const waiting = S.members.filter((m) => ins.indexOf(m) < 0);
+    if (!confirm(`Certify and reveal the prescores for meeting ${roman(n)}?${waiting.length ? `\n\nNo prescore yet from ${waiting.join(", ")}.` : ""}\n\nEveryone will be able to see them.`)) return;
+    const r = await apiPost({ action: "reveal", n }).catch(() => ({ ok: false }));
+    if (!r.ok) return toast(r.error || "Couldn't reveal them. Try again.");
+    $("#overlayRoot").innerHTML = ""; document.body.style.overflow = "";
+    await refresh(); toast("Prescores revealed.");
   }
 
   /* ----- scoresheet: one person enters everyone's scores ----- */
   function openScoresheet(n) {
     const h = S.history.find((x) => x.n === n); if (!h) return;
+    const open = isRevealed(n);
+    const ins = open ? [] : preIn(n);
     const have = scoreRows(n);
     const names = S.members.slice();
-    have.forEach((r) => { if (names.indexOf(r.name) < 0) names.push(r.name); });
+    have.concat(ins.map((name) => ({ name }))).forEach((r) => { if (names.indexOf(r.name) < 0) names.push(r.name); });
     const val = (name, key) => { const r = have.find((x) => x.name === name); return r && r[key] != null ? String(r[key]) : ""; };
+    // Before the reveal, prescores already in stay hidden and locked (except your own).
+    const preCell = (nm) => {
+      if (!open && nm === S.me && myPre(n) != null) return `<input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${String(myPre(n))}" aria-label="${esc(nm)} prescore">`;
+      if (!open && ins.indexOf(nm) >= 0) return `<div class="ss-locked" title="Entered, hidden until certified">hidden</div>`;
+      return `<input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${open ? val(nm, "pre") : ""}" aria-label="${esc(nm)} prescore" placeholder="--">`;
+    };
     const root = $("#overlayRoot");
     root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Scoresheet">
       <div class="sheet-head"><h2>Scoresheet</h2><button class="x" id="closeS" aria-label="Close">&times;</button></div>
       <div class="kicker" style="margin-top:4px">Meeting ${roman(n)} · ${esc(h.host)}'s</div>
       <div style="font:800 19px/1.2 var(--display);margin:2px 0 4px">${esc(h.book || "Book not listed")}</div>
-      <p class="hint">Enter a prescore and a final score for each guy, 0 to 100. Leave a box blank if he didn't give one.</p>
+      <p class="hint">${open ? "Enter a prescore and a final score for each guy, 0 to 100. Leave a box blank if he didn't give one." : "Enter each guy's final score, 0 to 100. Prescores marked hidden are already in; fill in any that are missing."}</p>
       <div class="ss-grid"><div class="ss-h"></div><div class="ss-h">Pre</div><div class="ss-h">Final</div>
-      ${names.map((nm, i) => `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>
-        <input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "pre")}" aria-label="${esc(nm)} prescore" placeholder="--">
+      ${names.map((nm) => `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>${preCell(nm)}
         <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "score")}" aria-label="${esc(nm)} final score" placeholder="--">`).join("")}
       </div>
       <button class="link-btn" id="addGuest" style="margin-top:10px">+ Add someone else</button>
+      ${open ? "" : `<button class="btn dark block" id="revealS" style="margin-top:14px">Certify &amp; reveal prescores</button>`}
       <details style="margin-top:14px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
       <div class="form-err" id="sErr"></div>
       <div class="sheet-foot"><button class="btn ghost" id="cancelS">Cancel</button><button class="btn primary" style="flex:1" id="saveS">Save scores</button></div>
@@ -622,6 +681,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     document.body.style.overflow = "hidden";
     $("#closeS").onclick = close; $("#cancelS").onclick = close;
     $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+    if ($("#revealS")) $("#revealS").onclick = () => revealPrescores(n);
     root.querySelectorAll(".ss-in").forEach((inp) => inp.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return; e.preventDefault();
       const all = [...root.querySelectorAll(".ss-in")]; const nx = all[all.indexOf(inp) + 1]; if (nx) nx.focus(); else $("#saveS").focus();
@@ -636,19 +696,19 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     $("#saveS").onclick = async () => {
       const rows = {}; let bad = "";
       root.querySelectorAll(".ss-in").forEach((inp) => {
-        const nm = inp.dataset.name, v = inp.value.trim();
-        rows[nm] = rows[nm] || { name: nm, pre: "", score: "" };
-        if (v !== "") { const f = parseFloat(v); if (isNaN(f) || f < 0 || f > 100 || !/^\d*\.?\d+$/.test(v)) bad = bad || nm; else rows[nm][inp.dataset.key] = String(f); }
+        const nm = inp.dataset.name, key = inp.dataset.key, v = inp.value.trim();
+        rows[nm] = rows[nm] || { name: nm };
+        // Hidden prescores: a blank box means "not entered here", so it is not sent and nothing is erased.
+        if (v === "") { if (key === "score" || open) rows[nm][key] = ""; return; }
+        const f = parseFloat(v);
+        if (isNaN(f) || f < 0 || f > 100 || !/^\d*\.?\d+$/.test(v)) bad = bad || nm; else rows[nm][key] = String(f);
       });
       if (bad) { $("#sErr").textContent = `Check ${bad}'s scores: numbers from 0 to 100.`; return; }
       const list = Object.values(rows);
       const btn = $("#saveS"); btn.disabled = true; btn.textContent = "Saving...";
       const r = await apiPost({ action: "scoresheet", n, rows: list }).catch(() => ({ ok: false }));
       if (!r.ok) { btn.disabled = false; btn.textContent = "Save scores"; $("#sErr").textContent = r.error || "Couldn't save. Try again."; return; }
-      const touched = new Set(list.map((x) => x.name));
-      S.scores = S.scores.filter((x) => !(x[0] === n && touched.has(x[1]))).concat(list.filter((x) => x.score !== "").map((x) => [n, x.name, +x.score]));
-      S.prescores = S.prescores.filter((x) => !(x[0] === n && touched.has(x[1]))).concat(list.filter((x) => x.pre !== "").map((x) => [n, x.name, +x.pre]));
-      close(); render(); toast("Scores saved.");
+      close(); await refresh(); toast("Scores saved.");
     };
   }
 
@@ -659,7 +719,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
     let x = `<div class="section-label">Scoring</div><section class="card">
       <h2 class="score-title">How we score</h2>
       <p class="score-intro">Every book gets a score from 0 to 100. These are the club's scoring categories. Land anywhere in between.</p>
-      <p class="score-intro">Each guy gives two scores: a prescore going in, before the discussion, and a final score after. Averages and rankings use the final score.</p>
+      <p class="score-intro">Each guy gives two scores: a prescore going in, before the discussion, and a final score after. Enter your prescore in the app ahead of time. It stays hidden until someone certifies the prescores at the meeting. Averages and rankings use the final score.</p>
       <ol class="cats">`;
     x += SCALE.slice().reverse().map(([k, text]) => {
       const band = scored.filter((b) => Math.floor(Math.round(b.avg * 10) / 100) * 10 === k).sort((a, b) => b.avg - a.avg);
@@ -733,6 +793,11 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
         <div class="actions"><a class="btn light small" target="_blank" rel="noopener" href="${gcalUrl(m)}">Add to Google Calendar</a><button class="btn light small" data-act="ics">Add to iPhone calendar</button></div></div>`;
     }
 
+    if (m.locked && m.locked > today()) {
+      const hn = S.history.find((x) => x.meetingId === m.id);
+      if (hn && !isRevealed(hn.n)) h += prescoreBox(hn.n);
+    }
+
     const mine = answersFor(m, S.me);
     const draft = S.drafts[m.id];
     const myNote = draft ? draft.note : ((resp[S.me] && resp[S.me].note) || "");
@@ -801,6 +866,20 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
     });
     app.querySelectorAll("[data-sheet]").forEach((b) => (b.onclick = () => openScoresheet(+b.dataset.sheet)));
+    app.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => revealPrescores(+b.dataset.reveal)));
+    app.querySelectorAll(".pre-box").forEach((box) => {
+      const n = +box.dataset.preN, inp = box.querySelector(".pre-in"), txt = box.querySelector(".pre-scale");
+      inp.oninput = () => { const v = parseFloat(inp.value); txt.innerHTML = isNaN(v) || v < 0 || v > 100 ? "" : `<b>${Math.floor(Math.min(v, 99.99) / 10) * 10}s:</b> ` + esc(scaleFor(v)); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector(".pre-save").click(); } };
+      box.querySelector(".pre-save").onclick = async (e) => {
+        const raw = inp.value.trim(); const v = parseFloat(raw);
+        if (raw !== "" && (isNaN(v) || v < 0 || v > 100 || !/^\d*\.?\d+$/.test(raw))) return toast("Pick a score from 0 to 100.");
+        e.target.disabled = true; e.target.textContent = "Saving...";
+        const r = await apiPost({ action: "prescore", n, score: raw === "" ? "" : String(v) }).catch(() => ({ ok: false }));
+        if (!r.ok) { e.target.disabled = false; e.target.textContent = "Save prescore"; return toast(r.error || "Couldn't save. Try again."); }
+        inp.blur(); await refresh(); toast(raw === "" ? "Prescore removed." : "Prescore saved. It stays hidden until it's certified.");
+      };
+    });
     app.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { S.sort = b.dataset.sort; render(); }));
     app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const n = +b.dataset.open; S.open = S.open === n ? null : n; render(); }));
     const more = $("#libMore"); if (more) more.onclick = () => { S.libAll = true; render(); };

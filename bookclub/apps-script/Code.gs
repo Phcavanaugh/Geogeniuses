@@ -7,6 +7,8 @@
  *               The app adds a row when a host locks in a date.
  *   Scores    — final 0–100 scores by meeting number. Seeded with the scores from XXXV on.
  *   Prescores — 0–100 scores going in, before the discussion. Seeded from LXIII on.
+ *               For meetings set up in the app they stay hidden until someone certifies them at the meeting.
+ *   Reveals   — written by the app: which meetings' prescores have been certified and revealed.
  *   Meetings  — written by the app: upcoming meetings, the nights offered, the locked-in date.
  *   Responses — written by the app: one row per person per meeting with their answers.
  *
@@ -14,11 +16,12 @@
  * Paste the web app URL (ends in /exec) into bookclub/config.js.
  */
 
-var MEMBERS = 'Members', HISTORY = 'History', SCORES = 'Scores', PRESCORES = 'Prescores', MEETINGS = 'Meetings', RESPONSES = 'Responses';
+var MEMBERS = 'Members', HISTORY = 'History', SCORES = 'Scores', PRESCORES = 'Prescores', REVEALS = 'Reveals', MEETINGS = 'Meetings', RESPONSES = 'Responses';
 var START_MEMBERS = ['Szymon', 'Chris', 'Jof', 'Pete', 'Joe', 'Dana', 'John', 'Brian'];
 var HISTORY_HEADERS = ['#', 'Year', 'Month', 'Book', 'Author', 'Host', 'Meeting ID'];
 var SCORE_HEADERS = ['#', 'Name', 'Score', 'Updated'];
 var PRESCORE_HEADERS = ['#', 'Name', 'Prescore', 'Updated'];
+var REVEAL_HEADERS = ['#', 'Revealed at', 'By'];
 var MEETING_HEADERS = ['ID', 'Host', 'Book', 'Author', 'Time', 'Notes', 'Dates offered', 'Locked date', 'Status', 'Created', 'Updated'];
 var RESPONSE_HEADERS = ['Meeting ID', 'Name', 'Answers', 'Note', 'Updated'];
 var ANSWERS = { yes: 1, maybe: 1, no: 1 };
@@ -52,6 +55,7 @@ function setup() {
     var pr = SEED.prescores.map(function (r) { return r.concat(['']); });
     p.getRange(2, 1, pr.length, PRESCORE_HEADERS.length).setValues(pr);
   }
+  sheet_(REVEALS, REVEAL_HEADERS, false);
   sheet_(MEETINGS, MEETING_HEADERS, true);
   sheet_(RESPONSES, RESPONSE_HEADERS, true);
   var old = ss.getSheetByName('Sheet1');
@@ -130,6 +134,18 @@ function responses_() {
   }).filter(function (x) { return x.meetingId && x.name; });
 }
 
+function revealed_() {
+  var set = {};
+  rows_(sheet_(REVEALS, REVEAL_HEADERS, false), 1).forEach(function (r) { if (Number(r[0])) set[Number(r[0])] = true; });
+  return set;
+}
+/** Old meetings (no app meeting ID) are always open; app meetings open once certified. */
+function isRevealedFn_(hist) {
+  var rev = revealed_(), fromApp = {};
+  hist.forEach(function (h) { if (h.meetingId) fromApp[h.n] = true; });
+  return function (n) { return !fromApp[n] || !!rev[n]; };
+}
+
 /** Keep the History tab in step with a meeting's locked date. */
 function syncHistory_(m) {
   var sh = sheet_(HISTORY, HISTORY_HEADERS, false);
@@ -149,12 +165,19 @@ function syncHistory_(m) {
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (q.action === 'all') {
+    var hist = history_();
+    var open = isRevealedFn_(hist);
+    var me = str_(q.name);
+    var pres = scores_(PRESCORES);
     return json_({
       ok: true,
       members: members_(),
-      history: history_().map(function (h) { return { n: h.n, year: h.year, month: h.month, book: h.book, author: h.author, host: h.host, meetingId: h.meetingId }; }),
+      history: hist.map(function (h) { return { n: h.n, year: h.year, month: h.month, book: h.book, author: h.author, host: h.host, meetingId: h.meetingId }; }),
       scores: scores_().map(function (x) { return [x.n, x.name, x.score]; }),
-      prescores: scores_(PRESCORES).map(function (x) { return [x.n, x.name, x.score]; }),
+      // Hidden prescores are left out, except your own; prescoreStatus says who has entered one.
+      prescores: pres.filter(function (x) { return open(x.n) || (me && x.name === me); }).map(function (x) { return [x.n, x.name, x.score]; }),
+      prescoreStatus: pres.filter(function (x) { return !open(x.n); }).map(function (x) { return [x.n, x.name]; }),
+      revealed: Object.keys(revealed_()).map(Number),
       meetings: meetings_().filter(function (m) { return m.status !== 'cancelled'; }).map(function (m) {
         return { id: m.id, host: m.host, book: m.book, author: m.author, time: m.time, notes: m.notes, dates: m.dates, locked: m.locked, status: m.status, created: m.created };
       }),
@@ -185,6 +208,21 @@ function doPost(e) {
       var sc = Math.round(parseFloat(raw) * 10000) / 10000;
       if (isNaN(sc) || sc < 0 || sc > 100) return json_({ ok: false, error: 'Scores go from 0 to 100.' });
       ss.getRange(mineS ? mineS.row : ss.getLastRow() + 1, 1, 1, SCORE_HEADERS.length).setValues([[n, who, sc, now]]);
+      return json_({ ok: true });
+    }
+
+    if (b.action === 'prescore') {
+      var pn = Number(b.n);
+      if (!history_().some(function (h) { return h.n === pn; })) return json_({ ok: false, error: 'That meeting needs a locked-in date first.' });
+      var pr = String(b.score == null ? '' : b.score).trim();
+      if (pr !== '') { var pf = parseFloat(pr); if (isNaN(pf) || pf < 0 || pf > 100) return json_({ ok: false, error: 'Scores go from 0 to 100.' }); }
+      saveColumn_(PRESCORES, pn, [{ name: who, pre: pr }], 'pre', now);
+      return json_({ ok: true });
+    }
+    if (b.action === 'reveal') {
+      var rn = Number(b.n);
+      if (!history_().some(function (h) { return h.n === rn; })) return json_({ ok: false, error: 'Unknown meeting.' });
+      if (!revealed_()[rn]) sheet_(REVEALS, REVEAL_HEADERS, false).appendRow([rn, now, who]);
       return json_({ ok: true });
     }
 
@@ -269,7 +307,8 @@ function saveColumn_(tab, n, list, key, now) {
   list.forEach(function (row) {
     var who = clip_(row.name, 40);
     if (!who) return;
-    var raw = String(row[key] == null ? '' : row[key]).trim();
+    if (row[key] === undefined || row[key] === null) return; // not sent: leave as is (hidden prescores)
+    var raw = String(row[key]).trim();
     var at = existing[who];
     if (raw === '') { if (at) deletes.push(at); return; }
     var v = Math.round(parseFloat(raw) * 10000) / 10000;
