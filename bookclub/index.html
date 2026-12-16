@@ -51,6 +51,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .tabs{position:sticky;top:0;z-index:5;display:flex;margin:14px -14px 0;padding:8px 14px 0;background:var(--kraft) var(--noise);border-bottom:1.5px solid var(--ink)}
 .tabs a{flex:1;text-align:center;padding:9px 4px 10px;color:var(--kraft-ink);font-weight:600;font-size:15px;text-decoration:none;border:1.5px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1.5px}
 .quote{font:italic 500 17px/1.35 var(--display);color:var(--ink-2);margin:10px 0 4px;padding-left:12px;border-left:3px solid var(--rule)}
+.city{max-width:260px;margin:26px auto 20px;text-align:center;color:var(--kraft-ink);opacity:.42}
+.city svg{display:block;width:100%;height:auto}
+.city small{display:block;margin-top:6px;font:italic 500 12px/1.2 var(--display);letter-spacing:.06em}
 .oma-link{display:block;text-align:center;margin:14px 0 0;color:var(--kraft-ink);font-weight:600;font-size:14px}
 .tabs a.on{color:var(--ink);background:var(--label);border-color:var(--ink)}
 
@@ -439,6 +442,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   <main id="app"><div class="loading">Loading the club...</div></main>
   <div class="foot" id="foot" hidden>Honor system. Pick your own name.<br><a href="#" id="refreshLink">Refresh</a><span id="a2hsLinkWrap" hidden><br><button id="a2hsLink">Add the club to your home screen</button></span></div>
 </div>
+<div class="city"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 70" fill="currentColor"><path d="M0 66.5h340" stroke="currentColor" stroke-width="1" fill="none"/><path d="M250 69h86M262 71.5h66" stroke="currentColor" stroke-width=".6" fill="none" opacity=".7"/><rect x="2" y="55" width="12" height="11"/><rect x="15" y="48" width="10" height="18"/><rect x="26" y="52" width="9" height="14"/><rect x="36" y="40" width="11" height="26"/><path d="M48 66V30h5V20h4V11h10v7h4v8h4v40z"/><path d="M59.5 11V1M64.5 11V3" stroke="currentColor" stroke-width="1" fill="none"/><rect x="77" y="46" width="10" height="20"/><rect x="88" y="38" width="12" height="28"/><rect x="101" y="50" width="9" height="16"/><path d="M112 66V31h2v-6h2v-6h2v-6h2v-4h1.2V3h.6v6H122v4h2v6h2v6h2v6h2v35z"/><rect x="132" y="44" width="9" height="22"/><rect x="143" y="15" width="13" height="51"/><rect x="157" y="42" width="10" height="24"/><rect x="168" y="50" width="8" height="16"/><rect x="178" y="36" width="7" height="30" rx="3.5"/><rect x="187" y="36" width="7" height="30" rx="3.5"/><rect x="196" y="47" width="11" height="19"/><rect x="208" y="41" width="8" height="25"/><path d="M218 66l3.5-50h11l3.5 50z"/><path d="M224.5 16V4M229.5 16V4" stroke="currentColor" stroke-width="1" fill="none"/><rect x="238" y="52" width="10" height="14"/><g stroke="currentColor" fill="none" stroke-linecap="round"><path d="M250 62.5H336" stroke-width="1.6"/><circle cx="296" cy="40" r="17" stroke-width="1.4"/><circle cx="296" cy="40" r="2" stroke-width="1"/><path d="M296 23v34M279 40h34M284 28l24 24M308 28l-24 24" stroke-width=".55"/><path d="M296 40l-7 22.5M296 40l7 22.5" stroke-width="1.2"/></g></svg><small>Chicago, Illinois &middot; 41&deg;53&prime;N 87&deg;38&prime;W</small></div>
 <div id="overlayRoot"></div>
 <div class="toast" id="toast" hidden></div>
 
