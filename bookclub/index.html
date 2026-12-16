@@ -82,6 +82,10 @@ h1{font:italic 700 34px/1.1 var(--display);color:var(--ink);margin:26px 2px 6px}
 .pour{margin-top:8px;font-size:14.5px;color:var(--ink-2)}
 .pour b{font:italic 700 16px/1.2 var(--display);color:var(--ink)}
 .lib-detail .pour{margin:12px 0 4px}
+.em-note{margin:14px 0 0;padding:10px 12px;border-radius:8px;border:1.5px solid var(--ink);background:var(--label);font-size:14px;line-height:1.45}
+.names.em .name-btn{font-size:15.5px;padding:10px 12px;background:var(--label-2);box-shadow:0 2px 0 var(--ink-2);border-color:var(--ink-2)}
+.ss-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:14px;color:var(--muted)}
+.ss-add .chip{font-size:13.5px}
 .last-row{display:flex;align-items:center;gap:14px}
 .numeral.xs{font-size:34px;flex:none;min-width:54px;color:var(--red);margin:0}
 .last-row .what{flex:1;min-width:0}
@@ -320,6 +324,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   const PREVIEW = !API;
   const SITE = "https://geogeniuses.win/bookclub";
   const DEFAULT_MEMBERS = ["Szymon", "Chris", "Jof", "Pete", "Joe", "Dana", "John", "Brian"];
+  const DEFAULT_EMERITUS = ["Chewy", "James", "Jess", "Josh", "Pat"];
   const COLORS = ["#a9681c", "#3d6b7a", "#7a3d52", "#4d7a3d", "#6b4f9a", "#a8423a", "#2f6f63", "#8a6a2a", "#5b5f70", "#9a5a2f"];
   const LABEL = { yes: "Can do", maybe: "If needed", no: "Can't" };
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -342,7 +347,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
 
   const S = {
     me: localStorage.getItem("bbb.me") || "",
-    members: DEFAULT_MEMBERS.slice(),
+    members: DEFAULT_MEMBERS.slice(), emeritus: DEFAULT_EMERITUS.slice(),
     meetings: [], responses: [], history: [], scores: [], prescores: [], preStatus: [], revealed: [], oldScores: [],
     drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
@@ -408,7 +413,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     all(me) {
       const db = this.db(); const rev = db.revealed || [];
       const open = (n) => { const h = db.history.find((x) => x.n === n); return !h || !h.meetingId || rev.indexOf(n) >= 0; };
-      return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores,
+      return { ok: true, members: DEFAULT_MEMBERS.slice(), emeritus: DEFAULT_EMERITUS.slice(), history: db.history, scores: db.scores,
         prescores: db.prescores.filter((x) => open(x[0]) || x[1] === me), prescoreStatus: db.prescores.filter((x) => !open(x[0])).map((x) => [x[0], x[1]]),
         revealed: rev, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses };
     },
@@ -481,13 +486,14 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       const d = await apiAll();
       if (!d.ok) throw new Error(d.error || "Couldn't load.");
       S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
+      S.emeritus = Array.isArray(d.emeritus) ? d.emeritus : DEFAULT_EMERITUS.slice();
       S.meetings = d.meetings || []; S.responses = d.responses || [];
       S.history = (d.history || []).slice().sort((a, b) => a.n - b.n);
       S.scores = d.scores || []; S.prescores = d.prescores || []; S.preStatus = d.prescoreStatus || []; S.revealed = d.revealed || [];
       Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
       const first = !S.loaded;
       S.loaded = true;
-      if (S.me && S.members.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
+      if (S.me && S.members.indexOf(S.me) < 0 && S.emeritus.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
       if (!busy()) render();
       if (first) maybeA2HS();
     } catch (e) {
@@ -571,9 +577,12 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     renderHome();
   }
 
+  const isEm = () => !!S.me && S.members.indexOf(S.me) < 0 && S.emeritus.indexOf(S.me) >= 0;
   function renderPicker() {
     app.innerHTML = `<h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
-      <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>`;
+      <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>
+      ${S.emeritus.length ? `<div class="section-label">Emeritus</div><p class="sub" style="margin-top:-4px">Former members. See everything and score the book whenever you make it to a meeting.</p>
+      <div class="names em">${S.emeritus.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>` : ""}`;
     app.querySelectorAll(".name-btn").forEach((b) => (b.onclick = () => {
       S.me = b.dataset.name; localStorage.setItem("bbb.me", S.me); window.scrollTo(0, 0); render(); refresh(true); maybeA2HS();
     }));
@@ -591,15 +600,16 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     if (t === "scoring") { app.innerHTML = tabsBar() + scoringBlock(); return wireHome(); }
     const up = upcoming();
     let h = tabsBar();
+    if (isEm()) h += `<div class="em-note">You're signed in as emeritus. You can see everything, enter a prescore and get scored at any meeting you make. Scheduling is for current members.</div>`;
     if (!up.length) {
       const next = nextHost();
       h += `<section class="card empty-label"><div class="label-head"><div class="host">Next meeting</div><div class="numeral">${roman(maxN() + 1)}</div>${ORN}
         <p>Not on the calendar yet. ${next === S.me ? "You're" : esc(next) + " is"} up next to host.</p></div>
-        <button class="btn primary block" id="planBtn">${next === S.me ? "Pick my nights" : "Plan the next meeting"}</button></section>`;
+        ${isEm() ? "" : `<button class="btn primary block" id="planBtn">${next === S.me ? "Pick my nights" : "Plan the next meeting"}</button>`}</section>`;
     } else {
       h += `<div class="section-label">${up.length > 1 ? "Coming up" : "Next meeting"}</div>`;
       h += up.map((m) => meetingCard(m, up)).join("");
-      h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
+      if (!isEm()) h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
     }
     h += currentBookBlock(up);
     h += lastMeetingBlock();
@@ -633,7 +643,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const ins = preIn(n);
     const waiting = S.members.filter((m) => ins.indexOf(m) < 0);
     return `<div class="hidden-note${dark ? " dark" : ""}"><b>Prescores are hidden</b> until someone certifies them at the meeting.
-      ${ins.length ? `In so far (${ins.length} of ${S.members.length}): ${ins.map(esc).join(", ")}.` : "Nobody has entered one yet."}${ins.length && waiting.length ? ` Waiting on ${waiting.map(esc).join(", ")}.` : ""}</div>`;
+      ${ins.length ? `In so far: ${ins.map(esc).join(", ")}.` : "Nobody has entered one yet."}${ins.length && waiting.length ? ` Waiting on ${waiting.map(esc).join(", ")}.` : ""}</div>`;
   }
   function scoreSummary(n, dark) {
     const open = isRevealed(n);
@@ -726,6 +736,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const ins = open ? [] : preIn(n);
     const have = scoreRows(n);
     const names = S.members.slice();
+    if (isEm()) names.push(S.me);
     have.concat(ins.map((name) => ({ name }))).forEach((r) => { if (names.indexOf(r.name) < 0) names.push(r.name); });
     const val = (name, key) => { const r = have.find((x) => x.name === name); return r && r[key] != null ? String(r[key]) : ""; };
     // Before the reveal, prescores already in stay hidden and locked (except your own).
@@ -744,7 +755,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       ${names.map((nm) => `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>${preCell(nm)}
         <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "score")}" aria-label="${esc(nm)} final score" placeholder="--">`).join("")}
       </div>
-      <button class="link-btn" id="addGuest" style="margin-top:10px">+ Add someone else</button>
+      <div class="ss-add"><span>Add:</span>${S.emeritus.filter((e) => names.indexOf(e) < 0).map((e) => `<button class="chip ss-em" data-em="${esc(e)}">${av(e)}${esc(e)}</button>`).join("")}<button class="link-btn" id="addGuest">Someone else</button></div>
       ${open ? "" : `<button class="btn dark block" id="revealS" style="margin-top:14px">Certify &amp; reveal prescores</button>`}
       <details style="margin-top:14px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
       <div class="form-err" id="sErr"></div>
@@ -759,13 +770,16 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       if (e.key !== "Enter") return; e.preventDefault();
       const all = [...root.querySelectorAll(".ss-in")]; const nx = all[all.indexOf(inp) + 1]; if (nx) nx.focus(); else $("#saveS").focus();
     }));
-    $("#addGuest").onclick = () => {
-      const nm = (prompt("Name?") || "").trim(); if (!nm) return;
+    const addRow = (nm) => {
+      if (root.querySelector(`.ss-in[data-name="${CSS.escape(nm)}"]`)) return;
       const grid = root.querySelector(".ss-grid");
       grid.insertAdjacentHTML("beforeend", `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>
         <input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} prescore">
         <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} final score">`);
+      const added = root.querySelectorAll(`.ss-in[data-name="${CSS.escape(nm)}"]`); if (added[0]) added[0].focus();
     };
+    root.querySelectorAll(".ss-em").forEach((b) => (b.onclick = () => { addRow(b.dataset.em); b.remove(); }));
+    $("#addGuest").onclick = () => { const nm = (prompt("Name?") || "").trim(); if (nm) addRow(nm); };
     $("#saveS").onclick = async () => {
       const rows = {}; let bad = "";
       root.querySelectorAll(".ss-in").forEach((inp) => {
@@ -872,7 +886,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const myNote = draft ? draft.note : ((resp[S.me] && resp[S.me].note) || "");
     const liveDates = m.dates.filter((d) => d >= today());
     const answeredCount = liveDates.filter((d) => mine[d]).length;
-    const showMine = !m.locked || S.hostMode["mine-" + m.id];
+    const showMine = !isEm() && (!m.locked || S.hostMode["mine-" + m.id]);
     if (showMine && liveDates.length) {
       h += `<h3>${m.locked ? "Your answers" : "Can you make it?"}</h3>
         <p class="hint">${answeredCount === liveDates.length ? "You've answered every night. Change anything anytime." : "Tap one for each night " + (isHost ? "you offered." : esc(m.host) + " can host.")}</p>
@@ -881,7 +895,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
           <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[d] === a ? "on" : ""}" aria-pressed="${mine[d] === a}">${LABEL[a]}</button>`).join("")}</div></div>`).join("") +
         `</div><input class="note-in" type="text" maxlength="300" placeholder="Anything to add? (optional)" value="${esc(myNote)}">
         <div class="save-state ${S.saving[m.id] === "error" ? "err" : ""}">${saveText(m.id)}</div>`;
-    } else if (m.locked) {
+    } else if (m.locked && !isEm()) {
       h += `<div style="margin-top:12px"><button class="link-btn" data-act="showmine">Change my answers</button></div>`;
     }
 
@@ -903,7 +917,9 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
       h += `<div class="waiting">${waiting.length ? `Waiting on <b>${waiting.map(esc).join(", ")}</b>.` : "Everyone has answered."}</div>`;
     }
 
-    if (host) {
+    if (isEm()) {
+      // Emeritus members see the meeting but don't schedule it.
+    } else if (host) {
       h += `<div class="host-tools"><div class="label">${isHost ? "Host tools" : "Host tools (helping " + esc(m.host) + ")"}${!m.locked ? ". Tap Lock in on a night once it's settled." : ""}</div>
         ${!m.locked && waiting.length ? `<button class="btn dark small" data-act="nudge">Text a reminder</button>` : ""}
         ${m.locked ? `<button class="btn dark small" data-act="announce">Text the group</button><button class="btn ghost small" data-act="unlock">Unlock date</button>` : ""}
