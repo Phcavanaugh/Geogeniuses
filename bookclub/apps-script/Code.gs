@@ -3,7 +3,7 @@
  *
  * Tabs (the "setup" function creates them the first time):
  *   Members   — one name per row, IN HOSTING ORDER. The app suggests whoever comes after the last host.
- *   History   — every meeting: number, year, month, book, author, host. Seeded with meetings I–CV.
+ *   History   — every meeting: number, year, month, book, author, host, whiskey (optional). Seeded with meetings I–CV.
  *               The app adds a row when a host locks in a date.
  *   Scores    — final 0–100 scores by meeting number. Seeded with the scores from XXXV on.
  *   Prescores — 0–100 scores going in, before the discussion. Seeded from LXIII on.
@@ -18,11 +18,11 @@
 
 var MEMBERS = 'Members', HISTORY = 'History', SCORES = 'Scores', PRESCORES = 'Prescores', REVEALS = 'Reveals', MEETINGS = 'Meetings', RESPONSES = 'Responses';
 var START_MEMBERS = ['Szymon', 'Chris', 'Jof', 'Pete', 'Joe', 'Dana', 'John', 'Brian'];
-var HISTORY_HEADERS = ['#', 'Year', 'Month', 'Book', 'Author', 'Host', 'Meeting ID'];
+var HISTORY_HEADERS = ['#', 'Year', 'Month', 'Book', 'Author', 'Host', 'Meeting ID', 'Whiskey'];
 var SCORE_HEADERS = ['#', 'Name', 'Score', 'Updated'];
 var PRESCORE_HEADERS = ['#', 'Name', 'Prescore', 'Updated'];
 var REVEAL_HEADERS = ['#', 'Revealed at', 'By'];
-var MEETING_HEADERS = ['ID', 'Host', 'Book', 'Author', 'Time', 'Notes', 'Dates offered', 'Locked date', 'Status', 'Created', 'Updated'];
+var MEETING_HEADERS = ['ID', 'Host', 'Book', 'Author', 'Time', 'Notes', 'Dates offered', 'Locked date', 'Status', 'Created', 'Updated', 'Whiskey'];
 var RESPONSE_HEADERS = ['Meeting ID', 'Name', 'Answers', 'Note', 'Updated'];
 var ANSWERS = { yes: 1, maybe: 1, no: 1 };
 
@@ -41,7 +41,7 @@ function setup() {
   }
   var h = sheet_(HISTORY, HISTORY_HEADERS, false);
   if (h.getLastRow() < 2) {
-    var hr = SEED.history.map(function (r) { return r.concat(['']); });
+    var hr = SEED.history.map(function (r) { return r.concat(['', '']); });
     h.getRange(2, 4, hr.length, 2).setNumberFormat('@');
     h.getRange(2, 1, hr.length, HISTORY_HEADERS.length).setValues(hr);
   }
@@ -56,7 +56,10 @@ function setup() {
     p.getRange(2, 1, pr.length, PRESCORE_HEADERS.length).setValues(pr);
   }
   sheet_(REVEALS, REVEAL_HEADERS, false);
-  sheet_(MEETINGS, MEETING_HEADERS, true);
+  var mt = sheet_(MEETINGS, MEETING_HEADERS, true);
+  // Tabs made by an earlier version: add the Whiskey column header.
+  if (!str_(h.getRange(1, 8).getValue())) h.getRange(1, 8).setValue('Whiskey').setFontWeight('bold');
+  if (!str_(mt.getRange(1, 12).getValue())) { mt.getRange(1, 12).setValue('Whiskey').setFontWeight('bold'); mt.getRange(1, 12, mt.getMaxRows(), 1).setNumberFormat('@'); }
   sheet_(RESPONSES, RESPONSE_HEADERS, true);
   var old = ss.getSheetByName('Sheet1');
   if (old && old.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(old);
@@ -94,7 +97,7 @@ function members_() {
 function history_() {
   return rows_(sheet_(HISTORY, HISTORY_HEADERS, false), HISTORY_HEADERS.length).map(function (r, i) {
     return { row: i + 2, n: Number(r[0]) || 0, year: Number(r[1]) || 0, month: Number(r[2]) || 0,
-      book: str_(r[3]), author: str_(r[4]), host: str_(r[5]), meetingId: str_(r[6]) };
+      book: str_(r[3]), author: str_(r[4]), host: str_(r[5]), meetingId: str_(r[6]), whiskey: str_(r[7]) };
   }).filter(function (h) { return h.n > 0; });
 }
 
@@ -111,13 +114,13 @@ function meetings_() {
     return {
       row: i + 2, id: str_(r[0]), host: str_(r[1]), book: str_(r[2]), author: str_(r[3]), time: str_(r[4]), notes: str_(r[5]),
       dates: str_(r[6]).split(/[,\s]+/).filter(isDate_).sort(),
-      locked: isDate_(str_(r[7])) ? str_(r[7]) : '', status: str_(r[8]) || 'open', created: str_(r[9])
+      locked: isDate_(str_(r[7])) ? str_(r[7]) : '', status: str_(r[8]) || 'open', created: str_(r[9]), whiskey: str_(r[11])
     };
   }).filter(function (m) { return m.id; });
 }
 function writeMeeting_(m) {
   var sh = sheet_(MEETINGS, MEETING_HEADERS, true);
-  var row = [m.id, m.host, m.book, m.author, m.time, m.notes, m.dates.join(', '), m.locked, m.status, m.created, new Date().toISOString()];
+  var row = [m.id, m.host, m.book, m.author, m.time, m.notes, m.dates.join(', '), m.locked, m.status, m.created, new Date().toISOString(), m.whiskey || ''];
   var at = m.row || sh.getLastRow() + 1;
   sh.getRange(at, 1, 1, row.length).setNumberFormat('@').setValues([row]);
 }
@@ -159,7 +162,9 @@ function syncHistory_(m) {
   var n = mine ? mine.n : all.reduce(function (a, h) { return Math.max(a, h.n); }, 0) + 1;
   var at = mine ? mine.row : sh.getLastRow() + 1;
   sh.getRange(at, 4, 1, 2).setNumberFormat('@');
-  sh.getRange(at, 1, 1, HISTORY_HEADERS.length).setValues([[n, y, mo, m.book, m.author, m.host, m.id]]);
+  sh.getRange(at, 8).setNumberFormat('@');
+  var whiskey = m.whiskey || (mine && mine.whiskey) || '';
+  sh.getRange(at, 1, 1, HISTORY_HEADERS.length).setValues([[n, y, mo, m.book, m.author, m.host, m.id, whiskey]]);
 }
 
 function doGet(e) {
@@ -172,14 +177,14 @@ function doGet(e) {
     return json_({
       ok: true,
       members: members_(),
-      history: hist.map(function (h) { return { n: h.n, year: h.year, month: h.month, book: h.book, author: h.author, host: h.host, meetingId: h.meetingId }; }),
+      history: hist.map(function (h) { return { n: h.n, year: h.year, month: h.month, book: h.book, author: h.author, host: h.host, meetingId: h.meetingId, whiskey: h.whiskey }; }),
       scores: scores_().map(function (x) { return [x.n, x.name, x.score]; }),
       // Hidden prescores are left out, except your own; prescoreStatus says who has entered one.
       prescores: pres.filter(function (x) { return open(x.n) || (me && x.name === me); }).map(function (x) { return [x.n, x.name, x.score]; }),
       prescoreStatus: pres.filter(function (x) { return !open(x.n); }).map(function (x) { return [x.n, x.name]; }),
       revealed: Object.keys(revealed_()).map(Number),
       meetings: meetings_().filter(function (m) { return m.status !== 'cancelled'; }).map(function (m) {
-        return { id: m.id, host: m.host, book: m.book, author: m.author, time: m.time, notes: m.notes, dates: m.dates, locked: m.locked, status: m.status, created: m.created };
+        return { id: m.id, host: m.host, book: m.book, author: m.author, time: m.time, notes: m.notes, dates: m.dates, locked: m.locked, status: m.status, created: m.created, whiskey: m.whiskey };
       }),
       responses: responses_().map(function (x) { return { meetingId: x.meetingId, name: x.name, answers: x.answers, note: x.note }; })
     });
@@ -211,6 +216,16 @@ function doPost(e) {
       return json_({ ok: true });
     }
 
+    if (b.action === 'whiskey') {
+      var wn = Number(b.n), wv = clip_(b.whiskey, 100);
+      var wh = history_().filter(function (h) { return h.n === wn; })[0];
+      if (!wh) return json_({ ok: false, error: 'Unknown meeting.' });
+      var hs = sheet_(HISTORY, HISTORY_HEADERS, false);
+      hs.getRange(wh.row, 8).setNumberFormat('@').setValue(wv);
+      var wm = wh.meetingId && findMeeting_(wh.meetingId);
+      if (wm) { wm.whiskey = wv; writeMeeting_(wm); }
+      return json_({ ok: true });
+    }
     if (b.action === 'prescore') {
       var pn = Number(b.n);
       if (!history_().some(function (h) { return h.n === pn; })) return json_({ ok: false, error: 'That meeting needs a locked-in date first.' });
@@ -249,7 +264,7 @@ function doPost(e) {
       if (!dates.length) return json_({ ok: false, error: 'Pick at least one date.' });
       var id = Utilities.getUuid().slice(0, 8);
       writeMeeting_({ id: id, host: host, book: clip_(b.book, 150), author: clip_(b.author, 100), time: clip_(b.time, 40), notes: clip_(b.notes, 500),
-        dates: dates, locked: '', status: 'open', created: now });
+        dates: dates, locked: '', status: 'open', created: now, whiskey: clip_(b.whiskey, 100) });
       return json_({ ok: true, id: id });
     }
 
@@ -261,7 +276,7 @@ function doPost(e) {
       if (!nd.length) return json_({ ok: false, error: 'Keep at least one date.' });
       var nh = str_(b.host) || m.host;
       if (members.indexOf(nh) < 0) return json_({ ok: false, error: 'Unknown host.' });
-      m.host = nh; m.book = clip_(b.book, 150); m.author = clip_(b.author, 100); m.time = clip_(b.time, 40); m.notes = clip_(b.notes, 500); m.dates = nd;
+      m.host = nh; m.book = clip_(b.book, 150); m.author = clip_(b.author, 100); m.time = clip_(b.time, 40); m.notes = clip_(b.notes, 500); m.dates = nd; m.whiskey = clip_(b.whiskey, 100);
       if (nd.indexOf(m.locked) < 0) { m.locked = ''; m.status = 'open'; }
       writeMeeting_(m); syncHistory_(m);
       return json_({ ok: true });
