@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c6a678">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Book Club">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Books, Bourbon &amp; Beer · Omaha</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Libre+Franklin:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --kraft:#c6a678; --kraft-dk:#a98a5e; --kraft-ink:#4a3826;
+  --label:#fbf6ea; --label-2:#f2e9d6; --rule:#ddcfb5;
+  --ink:#1c1814; --ink-2:#4b4036; --muted:#7a6a5a;
+  --red:#a3262a; --green:#2f5d3a; --brass:#9c7420;
+  --yes:#2f5d3a; --yes-bg:#dde8d9; --maybe:#9c7420; --maybe-bg:#f3e6c6; --no:#a3262a; --no-bg:#f5dcd8; --none:#c9b897;
+  --display:"Bodoni Moda",Didot,"Bodoni 72",Georgia,serif; --body:"Libre Franklin",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  /* older names still used in markup */
+  --paper:var(--label); --paper-2:var(--label-2); --line:var(--rule); --amber:var(--ink); --amber-2:var(--red); --honey:var(--red);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--ink);font:400 15.5px/1.5 var(--body);-webkit-text-size-adjust:100%}
+html{--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background:var(--kraft) var(--noise)}
+body{background:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px max(48px,env(safe-area-inset-bottom))}
+
+/* Masthead */
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(18px,env(safe-area-inset-top)) 2px 4px}
+.brand{text-decoration:none;color:var(--ink);line-height:1}
+.brand b{display:block;font:italic 700 clamp(22px,6.4vw,28px)/1 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.brand small{display:block;font:500 12.5px/1 var(--body);color:var(--kraft-ink);margin-top:5px;letter-spacing:.02em}
+.me{display:flex;align-items:center;gap:8px;background:transparent;border:1.5px solid var(--ink);border-radius:999px;padding:3px 12px 3px 3px;font-weight:600;font-size:14px;color:var(--ink)}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font:700 14px/1 var(--display);color:#fbf6ea;flex:none}
+
+.banner{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--label);border:1.5px dashed var(--ink-2);color:var(--ink);font-size:13.5px;line-height:1.4}
+
+/* Tabs: printed index tabs */
+.tabs{position:sticky;top:0;z-index:5;display:flex;margin:14px -14px 0;padding:8px 14px 0;background:var(--kraft) var(--noise);border-bottom:1.5px solid var(--ink)}
+.tabs a{flex:1;text-align:center;padding:9px 4px 10px;color:var(--kraft-ink);font-weight:600;font-size:15px;text-decoration:none;border:1.5px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1.5px}
+.tabs a.on{color:var(--ink);background:var(--label);border-color:var(--ink)}
+
+/* Section headings on the kraft */
+.section-label{font:italic 700 22px/1.2 var(--display);color:var(--ink);margin:30px 2px 10px}
+h1{font:italic 700 34px/1.1 var(--display);color:var(--ink);margin:26px 2px 6px}
+.sub{color:var(--kraft-ink);margin:0 2px 18px;font-size:15.5px}
+.names{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.name-btn{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;border:1.5px solid var(--ink);background:var(--label);color:var(--ink);font-weight:600;font-size:17px;text-align:left;box-shadow:0 2px 0 var(--ink)}
+.name-btn:active{transform:translateY(2px);box-shadow:none}
+
+/* Labels (cards) */
+.card{position:relative;background:var(--label);border-radius:12px;padding:20px 18px;margin-bottom:14px;box-shadow:0 1px 0 rgba(60,40,20,.25),0 10px 24px -14px rgba(60,40,20,.7)}
+.card::before{content:"";position:absolute;inset:6px;border:1px solid var(--rule);border-radius:8px;pointer-events:none}
+.kicker{font:500 13.5px/1.35 var(--body);color:var(--muted)}
+.meta{color:var(--ink-2);font-size:14.5px;line-height:1.45}
+
+/* The label head: the meeting's numeral is the one loud thing */
+.label-head{text-align:center;padding:2px 4px 4px}
+.numeral{font:900 clamp(64px,22vw,96px)/.9 var(--display);letter-spacing:-.02em;color:var(--ink);margin:2px 0 2px;font-variant-numeric:lining-nums}
+.numeral.sm{font-size:clamp(44px,14vw,58px)}
+.rule-orn{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--red);margin:6px auto 10px;max-width:220px}
+.rule-orn::before,.rule-orn::after{content:"";flex:1;height:1px;background:var(--ink)}
+.rule-orn svg{flex:none}
+.label-head .host{font:500 14px/1.3 var(--body);color:var(--ink-2)}
+.label-head h2{font:italic 700 26px/1.15 var(--display);margin:6px 0 2px;letter-spacing:-.005em;text-wrap:balance}
+.label-head h2.tbd{font-weight:400;color:var(--muted)}
+.label-head .by{font:400 15px/1.3 var(--body);color:var(--ink-2)}
+.label-head .meta{margin-top:6px}
+.m-head{display:flex;gap:12px;align-items:flex-start}
+.m-head h2{font:italic 700 24px/1.15 var(--display);margin:3px 0 4px}
+.pour{margin-top:8px;font-size:13.5px;color:var(--muted)}
+.lib-detail .pour{margin:12px 0 4px}
+.em-note{margin:14px 0 0;padding:10px 12px;border-radius:8px;border:1.5px solid var(--ink);background:var(--label);font-size:14px;line-height:1.45}
+.names.em .name-btn{font-size:15.5px;padding:10px 12px;background:var(--label-2);box-shadow:0 2px 0 var(--ink-2);border-color:var(--ink-2)}
+.ss-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:14px;color:var(--muted)}
+.ss-add .chip{font-size:13.5px}
+/* Badges, hero art */
+img.av{background:none;object-fit:cover;border-radius:50%}
+.hero-art{display:block;width:min(78%,340px);height:auto;margin:18px auto -6px;mix-blend-mode:multiply}
+.hero-art.in-card{width:min(70%,280px);margin:0 auto 4px}
+/* Score strip */
+.strip{margin-top:14px}
+.strip-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.strip-key i{display:inline-block;vertical-align:-1px;margin-right:5px}
+.k-pre{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink-2);box-sizing:border-box}
+.k-fin{width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.k-avg{width:2px;height:12px;border-left:2px dashed var(--red)}
+.strip-axis,.strip-row{display:grid;grid-template-columns:96px 1fr 40px;gap:10px;align-items:center}
+.axis-track{position:relative;height:14px;margin:0 7px}
+.axis-track b{position:absolute;top:0;transform:translateX(-50%);font:500 11px/1 var(--body);color:var(--muted)}
+.strip-row{width:100%;padding:6px 0;background:none;border:0;border-top:1px solid var(--rule);text-align:left;color:var(--ink)}
+.strip-row .who{display:flex;align-items:center;gap:8px;min-width:0;font-size:14.5px;font-weight:500}
+.strip-row .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip-row .who .av{width:22px;height:22px;font-size:11px}
+.strip-row .val{text-align:right;font:800 15px/1 var(--display);font-variation-settings:"opsz" 11;font-variant-numeric:lining-nums tabular-nums}
+.strip-row.mine .val{color:var(--red)}
+.strip-row.on{background:var(--label-2)}
+.track{position:relative;height:22px;margin:0 7px;background:linear-gradient(var(--rule),var(--rule)) center/100% 1px no-repeat}
+.track .avg-line{position:absolute;top:0;bottom:0;border-left:2px dashed var(--red);transform:translateX(-1px);opacity:.75}
+.track .span{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--ink-2)}
+.track .span.up{background:var(--green)}.track .span.down{background:var(--red)}
+.track .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;box-sizing:border-box}
+.track .dot.pre{background:transparent;border:2px solid var(--ink-2);z-index:2;box-shadow:0 0 0 1.5px var(--label)}
+.track .dot.fin{background:var(--ink);box-shadow:0 0 0 2px var(--label)}
+.strip-say{min-height:20px;font-size:13.5px;color:var(--ink-2);margin-top:6px}
+details.exact{margin-top:8px}
+/* Club */
+.awards{padding:10px 18px}
+.award-list{list-style:none;margin:0;padding:0}
+.award-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.award-list li:first-child{border-top:0}
+.award-list .av{width:40px;height:40px;font-size:17px}
+.award-t{font:italic 700 17px/1.2 var(--display)}
+.award-n{font-size:14px;color:var(--ink-2)}
+.award-n b{color:var(--ink);font-weight:600}
+.member-head{display:flex;align-items:center;gap:14px}
+.member-head .av{width:56px;height:56px;font-size:22px}
+.member-head h2{font:italic 700 24px/1.1 var(--display);margin:0 0 3px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding:12px 0;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--rule)}
+.stat-label{font-size:12px;color:var(--muted);line-height:1.25}
+.stat-num{font:800 26px/1.1 var(--display);font-variation-settings:"opsz" 11;font-variant-numeric:lining-nums;margin-top:3px}
+.stat-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.member-lines{list-style:none;margin:10px 0 0;padding:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.member-lines li{padding:3px 0}
+.member-lines b{font:italic 700 15px/1.3 var(--display);color:var(--ink)}
+.tabs a{font-size:14.5px;padding-left:2px;padding-right:2px}
+/* sturdier numerals for data */
+.avg,.badge,.pre-in,.ss-in,.cat-num,.numeral.xs{font-variation-settings:"opsz" 11}
+/* List / calendar switch */
+.view-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
+.view-row .quick{margin:0}
+.view-toggle{display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.view-toggle button{border:0;background:transparent;padding:5px 12px;font-size:13px;font-weight:600;color:var(--ink)}
+.view-toggle button.on{background:var(--ink);color:var(--label)}
+.acal-month{margin-top:6px}
+.acal-title{font:italic 700 17px/1.2 var(--display);margin:4px 0 6px}
+.acal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.aday{aspect-ratio:1/1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border:1.5px solid transparent;background:transparent;font:600 15px/1 var(--display);color:#c3b496}
+.aday.off.today{box-shadow:inset 0 0 0 1px var(--rule)}
+button.aday{color:var(--ink);cursor:pointer}
+.aday .c{font:600 10px/1 var(--body);opacity:.85}
+.aday.open{background:#fff;border:1.5px dashed var(--ink-2)}
+.aday.a-yes{background:var(--yes);color:#fff}
+.aday.a-maybe{background:var(--maybe);color:#fff}
+.aday.a-no{background:var(--no-bg);color:#8e3a33;text-decoration:line-through}
+.aday.a-no .c{text-decoration:none}
+.aday.sel{outline:2.5px solid var(--ink);outline-offset:2px}
+.aday.locked{box-shadow:0 0 0 2px var(--red)}
+.acal-pick{margin-top:12px;padding:10px 12px;border-top:0;border-radius:8px;background:var(--label-2)}
+.acal-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:10px}
+.acal-key i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px;box-sizing:border-box}
+.acal-key i.a-yes{background:var(--yes)}.acal-key i.a-maybe{background:var(--maybe)}.acal-key i.a-no{background:var(--no-bg);border:1px solid #dcb0a9}.acal-key i.open{background:#fff;border:1.5px dashed var(--ink-2)}
+.last-row{display:flex;align-items:center;gap:14px}
+.numeral.xs{font-size:34px;flex:none;min-width:54px;color:var(--red);margin:0}
+.last-row .what{flex:1;min-width:0}
+.last-row .what b{display:block;font:italic 700 18px/1.2 var(--display)}
+.last-row .what span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.avg.sm{font-size:30px;text-align:right;flex:none}
+.avg.sm small{font-size:11.5px}
+.last-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.notes{margin:14px 0 0;padding:10px 12px;background:var(--label-2);border-left:3px solid var(--ink);border-radius:0 6px 6px 0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* It's set: a stamped date */
+.set{margin:16px 0 4px;padding:14px 14px 16px;border:2px solid var(--red);border-radius:8px;color:var(--red);text-align:center;background:repeating-linear-gradient(-45deg,transparent 0 6px,rgba(163,38,42,.04) 6px 7px)}
+.set .kicker{color:var(--red);font-weight:700}
+.set .big{font:900 26px/1.15 var(--display);margin:4px 0 2px;color:var(--red)}
+.set .meta{color:var(--red)}
+.set .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center}
+
+h3{font:italic 700 19px/1.2 var(--display);margin:24px 0 4px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+
+/* Availability: one joined control per night */
+.ans-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--rule)}
+.ans-row:first-of-type{border-top:0}
+.d{flex:1;min-width:0;line-height:1.15}
+.d b{display:block;font:700 17px/1.1 var(--display)}
+.d span{font-size:13px;color:var(--muted)}
+.seg{display:flex;flex:none;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;border-left:1.5px solid var(--ink);background:transparent;padding:9px 8px;font-size:13px;font-weight:600;color:var(--ink-2);min-width:64px;line-height:1.1}
+.seg button:first-child{border-left:0}
+.seg button[data-a=yes].on{background:var(--yes);color:#fff}
+.seg button[data-a=maybe].on{background:var(--maybe);color:#fff}
+.seg button[data-a=no].on{background:var(--no);color:#fff}
+.quick{display:flex;gap:16px;margin:2px 0 6px}
+.link-btn{background:none;border:0;padding:4px 0;color:var(--red);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.note-in{width:100%;margin-top:10px;border:1.5px solid var(--rule);border-radius:8px;padding:10px 12px;background:#fff;font-size:15px}
+.note-in:focus{border-color:var(--ink);outline:none}
+.save-state{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
+.save-state.err{color:var(--no);font-weight:700}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.drow{padding:10px 10px 11px;border:1px solid var(--rule);border-radius:8px;margin-bottom:8px;background:#fffdf7}
+.drow.best{border:1.5px solid var(--ink)}
+.drow.locked{border:2px solid var(--red)}
+.drow-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:8px}
+.drow-top .when{font:700 16px/1.1 var(--display);white-space:nowrap}
+.tag{font:600 11.5px/1 var(--body);padding:4px 7px;border-radius:4px;background:var(--ink);color:var(--label);white-space:nowrap}
+.tag.green{background:var(--red)}
+.count{margin-left:auto;font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.count b{color:var(--ink)}
+.pills{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.pill{border-radius:5px;padding:5px 0;text-align:center;font:700 11px/1 var(--body);border:1px dashed var(--none);color:#a2906f;background:transparent;overflow:hidden;white-space:nowrap}
+.pill.yes{background:var(--yes);border:1px solid var(--yes);color:#fff}
+.pill.maybe{background:var(--maybe-bg);border:1px solid var(--maybe);color:#6e5212}
+.pill.no{background:var(--no-bg);border:1px solid #dcb0a9;color:#8e3a33;text-decoration:line-through}
+.pill.mine{outline:2px solid var(--ink);outline-offset:1px}
+.lock-btn{border:1.5px solid var(--ink);background:var(--ink);color:var(--label);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-left:6px}
+.waiting{margin-top:10px;font-size:14px;color:var(--ink-2);line-height:1.45}
+.waiting b{color:var(--ink)}
+
+/* Buttons: printed blocks that press down */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--ink);border-radius:8px;padding:12px 18px;font:600 15.5px/1.1 var(--body);text-decoration:none;color:var(--ink);background:var(--label);box-shadow:0 3px 0 var(--ink);transition:transform .06s,box-shadow .06s;margin-bottom:3px}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.btn.primary{background:var(--ink);color:var(--label)}
+.btn.dark{background:var(--red);border-color:var(--ink);color:#fff}
+.btn.ghost,.btn.light{background:var(--label);color:var(--ink)}
+.set .btn.light{background:#fff;border-color:var(--red);color:var(--red);box-shadow:0 3px 0 var(--red)}
+.btn.small{padding:9px 13px;font-size:14px;box-shadow:0 2px 0 var(--ink)}
+.btn.small:active:not(:disabled){transform:translateY(2px)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+
+.host-tools{margin-top:18px;padding-top:12px;border-top:1px dashed var(--rule);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center}
+.host-tools .label{width:100%;font-size:13.5px;color:var(--muted)}
+
+.empty-label{text-align:center;margin-top:22px}
+.empty-label p{margin:4px 0 18px;font-size:15.5px;color:var(--ink-2);line-height:1.5}
+.loading{color:var(--kraft-ink);text-align:center;padding:60px 0;font:italic 600 20px/1 var(--display)}
+
+/* Hosting order */
+.rotation{list-style:none;margin:0;padding:6px 16px;background:var(--label);border-radius:12px;box-shadow:0 1px 0 rgba(60,40,20,.25)}
+.rot{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-weight:600;font-size:15px}
+.rot:first-child{border-top:0}
+.rot .pos{width:22px;font:700 15px/1 var(--display);color:var(--muted);text-align:right}
+.rot .av{width:26px;height:26px;font-size:13px}
+.rot small{margin-left:auto;color:var(--muted);font-weight:400;font-size:13.5px}
+.rot.next small{color:var(--red);font-weight:600}
+
+/* Sheets */
+.overlay{position:fixed;inset:0;background:rgba(28,24,20,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--label);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px 18px max(22px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35)}
+@media (min-width:700px){.overlay{align-items:center}.sheet{border-radius:16px;max-height:90vh}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sheet-head h2{font:italic 700 23px/1.2 var(--display);margin:0}
+.x{border:1.5px solid var(--ink);background:transparent;width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;color:var(--ink)}
+.field{margin-top:18px}
+.field > label,.field > .lab{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.field .help{font-size:13.5px;color:var(--muted);margin:-2px 0 8px}
+.field input[type=text],.field input[type=time],.field textarea{width:100%;border:1.5px solid var(--rule);border-radius:8px;padding:11px 12px;background:#fff;font-size:16px}
+.field input:focus,.field textarea:focus{border-color:var(--ink);outline:none}
+.field textarea{min-height:76px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:7px;padding:4px 12px 4px 4px;border-radius:999px;border:1.5px solid var(--rule);background:#fff;font-weight:600;font-size:14.5px}
+.chip .av{width:24px;height:24px;font-size:12px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--label)}
+.chip small{font-weight:500;color:var(--red);font-size:12px}
+.chip.on small{color:#f0c9c3}
+
+.cal{border:1.5px solid var(--ink);border-radius:10px;background:#fff;padding:10px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-head b{font:italic 700 19px/1 var(--display)}
+.cal-nav{border:1.5px solid var(--ink);background:transparent;width:36px;height:36px;border-radius:50%;font-size:18px;font-weight:700;color:var(--ink)}
+.cal-nav:disabled{opacity:.3}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-dow{text-align:center;font-size:11.5px;font-weight:600;color:var(--muted);padding:4px 0}
+.day{aspect-ratio:1/1;border:0;border-radius:6px;background:transparent;font:600 16px/1 var(--display);color:var(--ink);position:relative}
+.day:hover:not(:disabled){background:var(--label-2)}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--red)}
+.day.on{background:var(--ink);color:var(--label)}
+.day.taken::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--red)}
+.day:disabled{color:#cdbfa8;cursor:default}
+.picked{font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.picked b{color:var(--ink)}
+.form-err{color:var(--no);font-weight:600;font-size:14px;margin-top:12px}
+.sheet-foot{margin-top:18px;display:flex;gap:8px}
+
+.toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--label);padding:11px 16px;border-radius:8px;font-weight:600;font-size:14px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:90vw;text-align:center}
+.foot{color:var(--kraft-ink);font-size:13px;text-align:center;margin-top:30px;line-height:1.7}
+.foot a,.foot button{color:var(--ink);background:none;border:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* Scores */
+.score-head{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+.avg{font:900 46px/1 var(--display);color:var(--ink);letter-spacing:-.02em;font-variant-numeric:lining-nums}
+.avg small{font:500 13px/1.3 var(--body);color:var(--muted);letter-spacing:0;display:block;margin-top:5px}
+.avg.pre{font-size:30px;color:var(--ink-2)}
+.sc-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14.5px;font-variant-numeric:tabular-nums}
+.sc-table th{font:600 12px/1 var(--body);color:var(--muted);text-align:right;padding:0 6px 6px}
+.sc-table td{padding:6px;border-top:1px solid var(--rule);text-align:right;color:var(--ink-2)}
+.sc-table td:first-child,.sc-table th:first-child{text-align:left;padding-left:0}
+.sc-table td b{color:var(--ink)}
+.sc-table .who{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:500}
+.sc-table .who .av{width:22px;height:22px;font-size:11px}
+.sc-table tr.mine b{color:var(--red)}
+.sc-table .delta{font-size:12.5px;width:46px}.sc-table .delta.up{color:var(--green)}.sc-table .delta.down{color:var(--red)}
+.score-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:10px}
+.sc{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.sc .av{width:22px;height:22px;font-size:11px}
+.sc b{margin-left:auto;font-variant-numeric:tabular-nums}
+.scale-text{font-size:14px;line-height:1.45;margin:10px 0 12px;color:var(--ink)}
+.scale-text b{color:var(--red)}
+.scale-list{margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
+.scale-list li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--rule)}
+.scale-list li b{width:30px;flex:none;color:var(--red);font-family:var(--display);text-align:right}
+details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
+.pre-box{margin-top:18px;padding:14px;border-radius:8px;background:var(--label-2);border:1px solid var(--rule)}
+.pre-row{display:flex;gap:8px;align-items:center}
+.pre-in{width:110px;border:1.5px solid var(--ink);border-radius:8px;padding:10px;font:800 24px/1 var(--display);text-align:center;background:#fff}
+.pre-box .scale-text{margin:8px 0 0}
+.pre-box .btn{margin-bottom:2px}
+.hidden-note{margin-top:10px;font-size:13.5px;line-height:1.45;color:var(--ink-2)}
+.hidden-note b{color:var(--ink)}
+.muted-note{font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+
+/* Scoresheet */
+.ss-grid{display:grid;grid-template-columns:1fr 84px 84px;gap:6px 8px;align-items:center;margin-top:6px}
+.ss-grid.no-pre{grid-template-columns:1fr 96px}
+.quote{font:italic 500 17px/1.35 var(--display);color:var(--ink-2);margin:10px 0 4px;padding-left:12px;border-left:3px solid var(--rule)}
+.ss-h{font:600 12.5px/1 var(--body);color:var(--muted);text-align:center}
+.ss-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;min-width:0}
+.ss-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss-name .av{width:26px;height:26px;font-size:13px}
+.ss-in{width:100%;border:1.5px solid var(--rule);border-radius:8px;padding:10px 6px;text-align:center;font:800 18px/1 var(--display);background:#fff}
+.ss-in:focus{border-color:var(--ink);outline:none}
+.ss-locked{text-align:center;font:italic 600 14px/1 var(--display);color:var(--muted);border:1.5px dashed var(--none);border-radius:8px;padding:12px 4px}
+
+/* Scoring tab */
+.score-title{font:italic 700 28px/1.15 var(--display);margin:0 0 6px}
+.score-intro{color:var(--ink-2);font-size:15px;line-height:1.5;margin:0 0 8px}
+.cats{list-style:none;margin:6px 0 0;padding:0}
+.cat{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--rule)}
+.cat:first-child{border-top:1.5px solid var(--ink)}
+.cat-num{flex:none;width:52px;font:900 30px/1 var(--display);color:var(--ink);text-align:right;padding-top:1px}
+.cat-text{font-size:15.5px;line-height:1.5}
+.cat-books{font-size:13.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+.cat-books b{color:var(--ink);font-weight:600}
+
+/* Library: a card catalog */
+.lib-stats{color:var(--kraft-ink);font-size:14.5px;margin:-2px 2px 12px;line-height:1.5}
+.lib-stats b{color:var(--ink);font-weight:600}
+.sortbar{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.sortbar button{border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:600}
+.sortbar button.on{background:var(--ink);color:var(--label)}
+.lib{background:var(--label);border-radius:12px;overflow:hidden;box-shadow:0 1px 0 rgba(60,40,20,.25),0 10px 24px -14px rgba(60,40,20,.7)}
+.lib-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--rule);color:var(--ink);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.lib-item:first-child .lib-row{border-top:0}
+.lib-row .num{font:800 14px/1.1 var(--display);color:var(--red);width:58px;flex:none}
+.lib-row .what{flex:1;min-width:0}
+.lib-row .what b{display:block;font:italic 700 16.5px/1.25 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib-row .what span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;min-width:42px;text-align:right;font:800 18px/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
+.badge.hi{color:var(--green)}.badge.lo{color:var(--red)}
+.badge.none{color:var(--none);font-family:var(--body);font-size:14px}
+.badge.old{color:var(--muted);font:italic 600 13px/1 var(--display)}
+.lib-detail{padding:4px 16px 16px;background:#fffdf7;border-top:1px dashed var(--rule)}
+.old-head{font:italic 700 16px/1.2 var(--display);margin-top:12px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Add to home screen */
+.a2hs .sheet{text-align:left}
+.a2hs-top{display:flex;gap:14px;align-items:center;margin:4px 0 10px}
+.a2hs-top img{width:64px;height:64px;border-radius:15px;box-shadow:0 2px 6px rgba(0,0,0,.25);flex:none}
+.a2hs-top p{margin:0;color:var(--ink-2);font-size:15px;line-height:1.45}
+.steps{margin:6px 0 4px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--rule);font-size:15.5px;line-height:1.45}
+.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font:700 14px/1 var(--display)}
+.steps .glyph{display:inline-flex;vertical-align:-5px;border:1px solid var(--rule);border-radius:6px;padding:2px 4px;background:#fff;margin:0 2px}
+
+/* ---------- Parchment: aged paper and printed ink, less polish ---------- */
+:root{--label:#f2e4c3;--label-2:#e8d5ad;--rule:#c8b086;--well:rgba(255,248,228,.5);
+  --parch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.007' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .48  0 0 0 0 .31  0 0 0 0 .12  .55 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23m%29'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .24  0 0 0 0 .1  0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E");--speck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95  0 0 0 0 .9  0 0 0 0 .8  0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23s%29'/%3E%3C/svg%3E");
+  --burnish:inset 0 0 0 1px rgba(95,62,24,.28),inset 0 0 44px rgba(128,84,30,.24);}
+.card,.lib,.rotation,.sheet,.banner,.em-note,.toast,.tabs a.on,.name-btn{background-color:var(--label);background-image:var(--parch)}
+.card{border-radius:4px;box-shadow:var(--burnish),0 1px 1px rgba(50,30,10,.3),0 8px 16px -12px rgba(50,30,10,.55)}
+.card::before{inset:7px;border-radius:2px;border-color:rgba(120,85,40,.35)}
+.lib,.rotation{border-radius:4px;box-shadow:var(--burnish),0 1px 1px rgba(50,30,10,.3)}
+.sheet{border-radius:6px 6px 0 0;box-shadow:var(--burnish),0 -8px 30px rgba(0,0,0,.35)}
+@media (min-width:700px){.sheet{border-radius:6px}}
+.tabs a.on{border-radius:4px 4px 0 0}
+.banner,.em-note{border-radius:3px}
+.toast{color:var(--ink);border:1.5px solid var(--ink);border-radius:3px}
+.name-btn{border-radius:3px;box-shadow:var(--burnish)}
+.names.em .name-btn{background-color:var(--label-2);box-shadow:var(--burnish)}
+.name-btn:active{transform:none;opacity:.8}
+/* Buttons: stamped ink, no 3D */
+.btn{border-radius:3px;box-shadow:none;margin-bottom:0;background:transparent;transition:opacity .1s}
+.btn:active:not(:disabled),.btn.small:active:not(:disabled){transform:none;box-shadow:none;opacity:.78}
+.btn.small{box-shadow:none}
+.btn.primary{background-color:var(--ink);background-image:var(--speck);color:var(--label)}
+.btn.dark{background-color:var(--red);background-image:var(--speck);color:#fbf1df}
+.btn.ghost,.btn.light{background:transparent}
+.set .btn.light{background:transparent;box-shadow:none}
+.lock-btn,.tag{border-radius:2px}
+.lock-btn{background-image:var(--speck)}
+.sortbar button,.view-toggle,.chip,.me{border-radius:3px}
+/* Fields: written on the page */
+.field input[type=text],.field input[type=time],.note-in{background:var(--well);border:0;border-bottom:1.5px solid var(--ink-2);border-radius:0;padding-left:4px}
+.field textarea{background:var(--well);border:1px solid var(--rule);border-radius:2px}
+.field input:focus,.note-in:focus{border-bottom-color:var(--ink);background:rgba(255,250,235,.75)}
+.pre-in,.ss-in{background:var(--well);border-radius:2px}
+.chip{background:var(--well)}
+.seg{background:var(--well);border-radius:3px}
+.cal{background:transparent;border-radius:3px}
+.cal-nav,.x{background:transparent}
+.day{border-radius:2px}
+.aday{border-radius:3px}
+.aday.open{background:var(--well)}
+.drow{background:var(--well);border-radius:3px}
+.lib-detail{background:rgba(232,213,173,.35)}
+.pre-box{background:rgba(232,213,173,.45);border-radius:3px}
+.acal-pick{background:rgba(232,213,173,.5);border-radius:3px}
+.notes{background:rgba(232,213,173,.5)}
+.set{border-radius:3px}
+.a2hs-top img{border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#" id="brand"><b>Books, Bourbon &amp; Beer</b><small>Omaha · Chewy's Hui · est. MMXXIV</small></a>
+    <button class="me" id="meBtn" hidden></button>
+  </header>
+  <div class="banner" id="previewBanner" hidden>Preview mode: this isn't connected to the Google Sheet yet, so anything you enter only saves on this device.</div>
+  <main id="app"><div class="loading">Loading the club...</div></main>
+  <div class="foot" id="foot" hidden>Honor system. Pick your own name.<br><a href="#" id="refreshLink">Refresh</a><span id="a2hsLinkWrap" hidden><br><button id="a2hsLink">Add the club to your home screen</button></span></div>
+</div>
+<div id="overlayRoot"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js?v=2"></script>
+<script>
+(function () {
+  "use strict";
+  const API = (window.BOOKCLUB_API || "").trim();
+  const PREVIEW = !API;
+  const SITE = "https://geogeniuses.win/bookclub-omaha";
+  // The Omaha club doesn't do prescores. Set this to true to turn them on (enter, hide, certify & reveal).
+  const PRESCORES = false;
+  const DEFAULT_MEMBERS = ["Chewy", "Mark", "Buey", "Rob", "Andy", "Matt"];
+  const DEFAULT_EMERITUS = ["Jon"];
+  const COLORS = ["#a9681c", "#3d6b7a", "#7a3d52", "#4d7a3d", "#6b4f9a", "#a8423a", "#2f6f63", "#8a6a2a", "#5b5f70", "#9a5a2f"];
+  const LABEL = { yes: "Can do", maybe: "If needed", no: "Can't" };
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const DOWL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SCALE = [
+    [0, "This book should not exist – all copies should be destroyed."],
+    [10, "One of the worst books I’ve ever read – I’m going to throw my copy away."],
+    [20, "A dreadful book – one I ordinarily would not have finished."],
+    [30, "Just un-shitty enough to finish, but I will never recommend it to anyone."],
+    [40, "Not my cup of tea, but some people may enjoy this book for reasons I do not fully comprehend."],
+    [50, "Completely and utterly average. Not even bad enough to memorable."],
+    [60, "A decent book. Nothing I’ll be raving about to friends, but it had more good qualities than bad."],
+    [70, "A few major flaws (or lots of minor ones) kept me from loving this book, but overall I really enjoyed it."],
+    [80, "I LOVED this book. I am going to keep an eye out for other books by this author."],
+    [90, "One or two minor quibbles/flaws from a total masterpiece. I would recommend it to almost everyone."],
+    [100, "Motherfucking perfection. This book completely changed my life and/or the way I view the world."]
+  ];
+
+  const S = {
+    me: localStorage.getItem("bbbomaha.me") || "",
+    members: DEFAULT_MEMBERS.slice(), emeritus: DEFAULT_EMERITUS.slice(),
+    view: localStorage.getItem("bbbomaha.view") === "cal" ? "cal" : "list", calSel: {},
+    meetings: [], responses: [], history: [], scores: [], prescores: [], preStatus: [], revealed: [], oldScores: [],
+    drafts: {},        // meetingId -> { answers, note, dirty }
+    saving: {},        // meetingId -> "saving" | "saved" | "error"
+    hostMode: {},      // meetingId -> true when a non-host opens host tools
+    open: null,        // meeting number expanded in the library
+    sort: "new", libAll: false,
+    loaded: false
+  };
+  const $ = (s, el) => (el || document).querySelector(s);
+  const app = $("#app");
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const today = () => ymd(new Date());
+  const shortDate = (s) => { const d = parse(s); return DOW[d.getDay()] + ", " + MON[d.getMonth()] + " " + d.getDate(); };
+  const longDate = (s) => { const d = parse(s); return DOWL[d.getDay()] + ", " + MONL[d.getMonth()] + " " + d.getDate(); };
+  const color = (name) => { const i = S.members.indexOf(name); let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[(i < 0 ? h : i) % COLORS.length]; };
+  const BADGES = ["chewy"];
+  const av = (name) => { const k = String(name || "").toLowerCase();
+    return BADGES.indexOf(k) >= 0 ? `<img class="av badge-img" src="img/badges/${k}.webp" alt="" width="28" height="28" loading="lazy" decoding="async">`
+      : `<span class="av" style="background:${color(name)}">${esc((name || "?").charAt(0).toUpperCase())}</span>`; };
+  const short3 = (name) => name.length <= 4 ? name : name.slice(0, 3);
+  const fmtScore = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  function roman(n) {
+    const map = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+    let s = ""; for (const [v, r] of map) while (n >= v) { s += r; n -= v; } return s;
+  }
+  function fmtTime(t) {
+    if (!t) return "";
+    const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+    if (!m) return t;
+    let h = +m[1]; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+    return h + (m[2] === "00" ? "" : ":" + m[2]) + " " + ap;
+  }
+  const pour = (w, n) => `<div class="pour">${w ? `Whiskey: ${esc(w)}` : ""}${n != null ? ` <button class="link-btn" data-whiskey="${n}">${w ? "Change" : "Add the whiskey"}</button>` : ""}</div>`;
+  async function editWhiskey(n) {
+    const h = S.history.find((x) => x.n === n); if (!h) return;
+    const v = prompt(`Whiskey for meeting ${roman(n)}, ${h.book || "this book"}:`, h.whiskey || "");
+    if (v === null) return;
+    const r = await apiPost({ action: "whiskey", n, whiskey: v.trim() }).catch(() => ({ ok: false }));
+    if (!r.ok) return toast(r.error || "Couldn't save the whiskey.");
+    h.whiskey = v.trim(); render(); toast(v.trim() ? "Whiskey saved." : "Whiskey removed.");
+  }
+  const ORN = `<div class="rule-orn" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 14 14"><path d="M7 0l1.8 5.2L14 7l-5.2 1.8L7 14l-1.8-5.2L0 7l5.2-1.8z" fill="currentColor"/></svg></div>`;
+  const byLine = (book, author) => esc(book || "") + (author ? `<span style="font-weight:600;color:var(--muted);font-style:normal;font-family:var(--body);font-size:15px;display:block;margin-top:3px">by ${esc(author)}</span>` : "");
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in the group text."); }
+    catch (e) { window.prompt("Copy this:", text); }
+  }
+  async function shareText(text) {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    copyText(text);
+  }
+
+  /* ---------- backend (Apps Script, or local preview) ---------- */
+  const Local = {
+    db() { try { return Object.assign({ meetings: [], responses: [], history: [], scores: [], prescores: [] }, JSON.parse(localStorage.getItem("bbbomaha.preview") || "{}")); } catch (e) { return { meetings: [], responses: [], history: [], scores: [], prescores: [] }; } },
+    save(db) { localStorage.setItem("bbbomaha.preview", JSON.stringify(db)); },
+    all(me) {
+      const db = this.db(); const rev = db.revealed || [];
+      const open = (n) => { const h = db.history.find((x) => x.n === n); return !h || !h.meetingId || rev.indexOf(n) >= 0; };
+      return { ok: true, members: DEFAULT_MEMBERS.slice(), emeritus: DEFAULT_EMERITUS.slice(), history: db.history, scores: db.scores,
+        prescores: db.prescores.filter((x) => open(x[0]) || x[1] === me), prescoreStatus: db.prescores.filter((x) => !open(x[0])).map((x) => [x[0], x[1]]),
+        revealed: rev, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses };
+    },
+    sync(db, m) {
+      const i = db.history.findIndex((h) => h.meetingId === m.id);
+      if (!m.locked || m.status === "cancelled") { if (i >= 0) db.history.splice(i, 1); return; }
+      const n = i >= 0 ? db.history[i].n : db.history.reduce((a, h) => Math.max(a, h.n), 0) + 1;
+      const row = { n, year: +m.locked.slice(0, 4), month: +m.locked.slice(5, 7), book: m.book, author: m.author, host: m.host, meetingId: m.id, whiskey: m.whiskey || (i >= 0 && db.history[i].whiskey) || "", quote: (i >= 0 && db.history[i].quote) || "" };
+      if (i >= 0) db.history[i] = row; else db.history.push(row);
+    },
+    post(b) {
+      const db = this.db(); const now = new Date().toISOString();
+      if (b.action === "whiskey") {
+        const hh = db.history.find((x) => x.n === b.n); if (!hh) return { ok: false, error: "Unknown meeting." };
+        hh.whiskey = b.whiskey; const mm = hh.meetingId && db.meetings.find((x) => x.id === hh.meetingId); if (mm) mm.whiskey = b.whiskey;
+        this.save(db); return { ok: true };
+      }
+      if (b.action === "prescore") { b.rows = [{ name: b.name, pre: b.score }]; b.action = "scoresheet"; }
+      if (b.action === "reveal") { db.revealed = (db.revealed || []).concat([b.n]); this.save(db); return { ok: true }; }
+      if (b.action === "scoresheet") {
+        b.rows.forEach((row) => {
+          [["scores", "score"], ["prescores", "pre"]].forEach(([tab, key]) => {
+            if (row[key] === undefined || row[key] === null) return;
+            db[tab] = db[tab].filter((x) => !(x[0] === b.n && x[1] === row.name));
+            if (row[key] !== "") db[tab].push([b.n, row.name, +row[key]]);
+          });
+        });
+        this.save(db); return { ok: true };
+      }
+      if (b.action === "score") {
+        const i = db.scores.findIndex((x) => x[0] === b.n && x[1] === b.name);
+        if (i >= 0) db.scores.splice(i, 1);
+        if (b.score !== "") db.scores.push([b.n, b.name, +b.score]);
+        this.save(db); return { ok: true };
+      }
+      if (b.action === "create") {
+        const id = Math.random().toString(36).slice(2, 10);
+        db.meetings.push({ id, host: b.host, book: b.book || "", author: b.author || "", whiskey: b.whiskey || "", time: b.time || "", notes: b.notes || "", dates: b.dates.slice().sort(), locked: "", status: "open", created: now });
+        this.save(db); return { ok: true, id };
+      }
+      const m = db.meetings.find((x) => x.id === b.id);
+      if (!m) return { ok: false, error: "That meeting is gone." };
+      if (b.action === "update") { Object.assign(m, { host: b.host, book: b.book, author: b.author, whiskey: b.whiskey || "", time: b.time, notes: b.notes, dates: b.dates.slice().sort() }); if (m.dates.indexOf(m.locked) < 0) { m.locked = ""; m.status = "open"; } }
+      if (b.action === "respond") {
+        let r = db.responses.find((x) => x.meetingId === m.id && x.name === b.name);
+        if (!r) { r = { meetingId: m.id, name: b.name }; db.responses.push(r); }
+        r.answers = {}; m.dates.forEach((d) => { if (b.answers[d]) r.answers[d] = b.answers[d]; }); r.note = b.note || "";
+      }
+      if (b.action === "lock") { m.locked = b.date; m.status = "set"; }
+      if (b.action === "unlock") { m.locked = ""; m.status = "open"; }
+      if (b.action === "cancel") { m.status = "cancelled"; }
+      this.sync(db, m);
+      this.save(db); return { ok: true };
+    }
+  };
+  async function apiAll() {
+    if (PREVIEW) return Local.all(S.me);
+    const r = await fetch(API + "?action=all&name=" + encodeURIComponent(S.me || "") + "&t=" + Date.now());
+    return r.json();
+  }
+  async function apiPost(body) {
+    const payload = Object.assign({ name: S.me }, body);
+    if (PREVIEW) { await new Promise((r) => setTimeout(r, 150)); return Local.post(payload); }
+    const r = await fetch(API, { method: "POST", body: JSON.stringify(payload) });
+    return r.json();
+  }
+
+  async function refresh(quiet) {
+    try {
+      const d = await apiAll();
+      if (!d.ok) throw new Error(d.error || "Couldn't load.");
+      S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
+      S.emeritus = Array.isArray(d.emeritus) ? d.emeritus : DEFAULT_EMERITUS.slice();
+      S.meetings = d.meetings || []; S.responses = d.responses || [];
+      S.history = (d.history || []).slice().sort((a, b) => a.n - b.n);
+      S.scores = d.scores || []; S.prescores = d.prescores || []; S.preStatus = d.prescoreStatus || []; S.revealed = d.revealed || [];
+      Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
+      const first = !S.loaded;
+      S.loaded = true;
+      if (S.me && S.members.indexOf(S.me) < 0 && S.emeritus.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbbomaha.me"); }
+      if (!busy()) render();
+      if (first) maybeA2HS();
+    } catch (e) {
+      if (!quiet || !S.loaded) app.innerHTML = `<div class="card"><h3 style="margin-top:0">Couldn't reach the sheet</h3><p class="hint">${esc(e.message || e)}</p><button class="btn primary" id="retry">Try again</button></div>`;
+      const b = $("#retry"); if (b) b.onclick = () => refresh();
+    }
+  }
+  const busy = () => { const a = document.activeElement; return a && (a.classList.contains("note-in") || a.classList.contains("pre-in")); };
+
+  /* ---------- derived data ---------- */
+  function isLive(m) { const t = today(); return m.locked ? m.locked >= t : m.dates.some((d) => d >= t); }
+  function upcoming() {
+    const key = (m) => m.locked || m.dates.find((d) => d >= today()) || "";
+    return S.meetings.filter(isLive).sort((a, b) => key(a).localeCompare(key(b)));
+  }
+  const maxN = () => S.history.reduce((a, h) => Math.max(a, h.n), 0);
+  function meetingNumber(m, up) {
+    const h = S.history.find((x) => x.meetingId === m.id);
+    if (h) return h.n;
+    const open = up.filter((x) => !S.history.some((y) => y.meetingId === x.id));
+    return maxN() + 1 + open.indexOf(m);
+  }
+  function responsesFor(m) {
+    const map = {};
+    S.responses.filter((r) => r.meetingId === m.id).forEach((r) => (map[r.name] = r));
+    return map;
+  }
+  function answersFor(m, name) {
+    if (name === S.me && S.drafts[m.id]) return S.drafts[m.id].answers;
+    const r = responsesFor(m)[name]; return (r && r.answers) || {};
+  }
+  function dateStats(m) {
+    const t = today();
+    return m.dates.map((d) => {
+      const c = { date: d, yes: 0, maybe: 0, no: 0, none: 0, past: d < t };
+      S.members.forEach((n) => { const a = answersFor(m, n)[d]; c[a || "none"]++; });
+      c.can = c.yes + c.maybe;
+      return c;
+    });
+  }
+  function bestDate(stats) {
+    const live = stats.filter((s) => !s.past && (s.yes + s.maybe + s.no) > 0);
+    if (!live.length) return "";
+    live.sort((a, b) => b.can - a.can || b.yes - a.yes || a.no - b.no || a.date.localeCompare(b.date));
+    return live[0].date;
+  }
+  // Hosting order is the Members tab order. Next host = whoever follows the most recent host.
+  function rotation() {
+    const order = S.members;
+    const seq = S.history.map((h) => h.host).concat(upcoming().filter((m) => !S.history.some((h) => h.meetingId === m.id)).map((m) => m.host));
+    let last = "";
+    for (let i = seq.length - 1; i >= 0; i--) if (order.indexOf(seq[i]) >= 0) { last = seq[i]; break; }
+    const start = last ? (order.indexOf(last) + 1) % order.length : 0;
+    const lastHosted = {};
+    S.history.forEach((h) => { if (!lastHosted[h.host] || h.n > lastHosted[h.host].n) lastHosted[h.host] = h; });
+    const booked = new Set(upcoming().map((m) => m.host));
+    return order.map((_, i) => order[(start + i) % order.length]).map((name) => ({ name, last: lastHosted[name], booked: booked.has(name) }));
+  }
+  function nextHost() { return (rotation()[0] || { name: S.me }).name; }
+  function scoresFor(n) { return S.scores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
+  function avgFor(n) { const s = scoresFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  function oldFor(n) { return S.oldScores.filter((x) => x[0] === n).map((x) => ({ name: x[1], raw: x[2] })); }
+  const oldScale = (n) => n <= 13 ? "out of 10" : n <= 24 ? "letter grades" : "out of 5";
+  function myScore(n) { const x = S.scores.find((y) => y[0] === n && y[1] === S.me); return x ? +x[2] : null; }
+  function isDone(h) {
+    const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
+    if (m && m.locked) return m.locked <= today();
+    const now = new Date();
+    return h.year < now.getFullYear() || (h.year === now.getFullYear() && h.month <= now.getMonth() + 1);
+  }
+  const monthYear = (h) => MON[(h.month || 1) - 1] + " " + h.year;
+  const scaleFor = (v) => { const k = Math.max(0, Math.min(100, Math.floor(v / 10) * 10)); return SCALE.find((s) => s[0] === k)[1]; };
+
+  /* ---------- render ---------- */
+  function render() {
+    const mb = $("#meBtn");
+    if (S.me) { mb.hidden = false; mb.innerHTML = av(S.me) + esc(S.me); } else mb.hidden = true;
+    $("#previewBanner").hidden = !PREVIEW;
+    $("#foot").hidden = !S.me;
+    if (!S.me) return renderPicker();
+    renderHome();
+  }
+
+  const isEm = () => !!S.me && S.members.indexOf(S.me) < 0 && S.emeritus.indexOf(S.me) >= 0;
+  function renderPicker() {
+    app.innerHTML = `<img class="hero-art" src="img/hero.webp" alt="" width="900" height="600"><h1>Who's this?</h1><p class="sub">Pick your name. This phone will remember it.</p>
+      <div class="names">${S.members.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>
+      ${S.emeritus.length ? `<div class="section-label">Emeritus</div><p class="sub" style="margin-top:-4px">Former members. See everything and score the book whenever you make it to a meeting.</p>
+      <div class="names em">${S.emeritus.map((n) => `<button class="name-btn" data-name="${esc(n)}">${av(n)}${esc(n)}</button>`).join("")}</div>` : ""}`;
+    app.querySelectorAll(".name-btn").forEach((b) => (b.onclick = () => {
+      S.me = b.dataset.name; localStorage.setItem("bbbomaha.me", S.me); window.scrollTo(0, 0); render(); refresh(true); maybeA2HS();
+    }));
+  }
+
+  const TABS = [["", "Meetings"], ["library", "Library"], ["club", "Club"], ["scoring", "Scoring"]];
+  const tabNow = () => { const t = (location.hash || "").replace("#", ""); return TABS.some((x) => x[0] === t) ? t : ""; };
+  function tabsBar() {
+    const t = tabNow();
+    return `<nav class="tabs" aria-label="Sections">${TABS.map(([k, l]) => `<a href="#${k}" class="${t === k ? "on" : ""}" ${t === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  }
+  function renderHome() {
+    const t = tabNow();
+    if (t === "library") { app.innerHTML = tabsBar() + libraryBlock(); return wireHome(); }
+    if (t === "scoring") { app.innerHTML = tabsBar() + scoringBlock(); return wireHome(); }
+    if (t === "club") { app.innerHTML = tabsBar() + clubBlock(); return wireHome(); }
+    const up = upcoming();
+    let h = tabsBar();
+    if (isEm()) h += `<div class="em-note">You're signed in as emeritus. You can see everything, enter a prescore and get scored at any meeting you make. Scheduling is for current members.</div>`;
+    if (!up.length) {
+      const next = nextHost();
+      h += `<section class="card empty-label"><img class="hero-art in-card" src="img/hero.webp" alt="" width="900" height="600"><div class="label-head"><div class="host">Next meeting</div><div class="numeral">${roman(maxN() + 1)}</div>${ORN}
+        <p>Not on the calendar yet. ${next === S.me ? "You're" : esc(next) + " is"} up next to host.</p></div>
+        ${isEm() ? "" : `<button class="btn primary block" id="planBtn">${next === S.me ? "Pick my nights" : "Plan the next meeting"}</button>`}</section>`;
+    } else {
+      h += `<div class="section-label">${up.length > 1 ? "Coming up" : "Next meeting"}</div>`;
+      h += up.map((m) => meetingCard(m, up)).join("");
+      if (!isEm()) h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
+    }
+    h += currentBookBlock(up);
+    h += lastMeetingBlock();
+    h += rotationBlock();
+    app.innerHTML = h;
+    wireHome();
+  }
+
+  function rotationBlock() {
+    const list = rotation();
+    return `<div class="section-label">Hosting order</div><ol class="rotation">` + list.map((r, i) =>
+      `<li class="rot${i === 0 ? " next" : ""}"><span class="pos">${i + 1}</span>${av(r.name)}${esc(r.name)}<small>${i === 0 && !r.booked ? "Up next" : r.booked ? "On deck" : r.last ? "Last hosted " + monthYear(r.last) : "Hasn't hosted yet"}</small></li>`
+    ).join("") + `</ol>`;
+  }
+
+  /* ----- scores ----- */
+  function preFor(n) { return S.prescores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
+  function preAvg(n) { const s = preFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  // Old meetings are always open. Meetings set up in the app keep prescores hidden until someone certifies them.
+  function isRevealed(n) { if (!PRESCORES) return true; const h = S.history.find((x) => x.n === n); return !h || !h.meetingId || S.revealed.indexOf(n) >= 0; }
+  function preIn(n) { return S.preStatus.filter((x) => x[0] === n).map((x) => x[1]); }
+  function myPre(n) { const x = S.prescores.find((y) => y[0] === n && y[1] === S.me); return x ? +x[2] : null; }
+  // One row per person: prescore and final score for book n.
+  function scoreRows(n) {
+    const map = {};
+    if (isRevealed(n)) preFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).pre = x.score; });
+    scoresFor(n).forEach((x) => { (map[x.name] = map[x.name] || { name: x.name }).score = x.score; });
+    return Object.values(map).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.pre ?? -1) - (a.pre ?? -1));
+  }
+  function hiddenNote(n, dark) {
+    const ins = preIn(n);
+    const waiting = S.members.filter((m) => ins.indexOf(m) < 0);
+    return `<div class="hidden-note${dark ? " dark" : ""}"><b>Prescores are hidden</b> until someone certifies them at the meeting.
+      ${ins.length ? `In so far: ${ins.map(esc).join(", ")}.` : "Nobody has entered one yet."}${ins.length && waiting.length ? ` Waiting on ${waiting.map(esc).join(", ")}.` : ""}</div>`;
+  }
+  function scoreSummary(n, dark) {
+    const open = isRevealed(n);
+    const rows = scoreRows(n);
+    if (!rows.length) return open ? `<div class="muted-note">No scores yet.</div>` : hiddenNote(n, dark);
+    const avg = avgFor(n), pavg = open ? preAvg(n) : null;
+    const fin = scoresFor(n).length, pre = preFor(n).length;
+    const fmt = (v) => v == null ? "--" : fmtScore(v);
+    return `<div class="score-head${dark ? " dark" : ""}">
+        <div class="avg">${fmt(avg)}<small>${PRESCORES ? "final " : ""}average${fin ? " of " + fin : ""}</small></div>
+        ${pavg != null ? `<div class="avg pre">${fmtScore(pavg)}<small>prescore average${pre ? " of " + pre : ""}</small></div>` : ""}</div>
+      ${open ? "" : hiddenNote(n, dark)}
+      ${scoreStrip(n)}
+      <details class="exact"><summary>Show exact scores</summary><table class="sc-table${dark ? " dark" : ""}"><thead><tr><th></th>${open && PRESCORES ? "<th>Pre</th>" : ""}<th>${PRESCORES ? "Final" : "Score"}</th><th></th></tr></thead><tbody>
+      ${rows.map((x) => { const d = x.pre != null && x.score != null ? x.score - x.pre : null;
+        return `<tr class="${x.name === S.me ? "mine" : ""}"><td><span class="who">${av(x.name)}${esc(x.name)}</span></td>${open && PRESCORES ? `<td>${fmt(x.pre)}</td>` : ""}<td><b>${fmt(x.score)}</b></td>
+        <td class="delta ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d == null || Math.abs(d) < 0.05 ? "" : (d > 0 ? "+" : "") + fmtScore(d)}</td></tr>`; }).join("")}
+      </tbody></table></details>`;
+  }
+  // Your own prescore, entered privately before the meeting.
+  function prescoreBox(n) {
+    const mine = myPre(n);
+    return `<div class="pre-box" data-pre-n="${n}"><h3 style="margin-top:0">Your prescore</h3>
+      <p class="hint">Score it going in, 0 to 100. Only you can see it until the scores are certified at the meeting.</p>
+      <div class="pre-row"><input class="pre-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0-100" value="${mine == null ? "" : String(mine)}" aria-label="Your prescore">
+      <button class="btn primary small pre-save">${mine == null ? "Save prescore" : "Update"}</button></div>
+      <div class="scale-text pre-scale">${mine == null ? "" : `<b>${Math.floor(Math.min(mine, 100) / 10) * 10}s:</b> ` + esc(scaleFor(mine))}</div>
+      ${hiddenNote(n)}</div>`;
+  }
+  // A meeting is over the day after its date. Old meetings (no app date) count as over once their month arrives.
+  function isOver(h) {
+    const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
+    if (m && m.locked) return m.locked < today();
+    return isDone(h);
+  }
+  // Current book: the one being read now, meaning the next meeting's book. It moves on once that meeting is over.
+  function currentBookBlock(up) {
+    const m = up[0];
+    if (!m || (!m.book && !m.locked)) return "";
+    const hn = S.history.find((x) => x.meetingId === m.id);
+    const num = hn ? hn.n : meetingNumber(m, up);
+    const tonight = m.locked === today();
+    const when = m.locked ? (tonight ? "Tonight" : shortDate(m.locked)) : "Date not set yet";
+    let x = `<div class="section-label">${tonight ? "Tonight's book" : "Current book"}</div><section class="card" ${hn ? `data-score-card="${hn.n}"` : ""}>
+      <div class="label-head"><div class="host">${when} at ${m.host === S.me ? "your place" : esc(m.host) + "'s"}</div>
+        <div class="numeral sm" aria-label="Meeting ${roman(num)}">${roman(num)}</div>${ORN}
+        <h2 class="${m.book ? "" : "tbd"}">${m.book ? esc(m.book) : "Book to be announced"}</h2>${m.author ? `<div class="by">by ${esc(m.author)}</div>` : ""}
+        ${hn ? pour(hn.whiskey, hn.n) : m.whiskey ? pour(m.whiskey) : ""}</div>`;
+    if (!hn) return x + `<div class="muted-note" style="text-align:center;margin-top:12px">${PRESCORES ? `Prescores open once ${m.host === S.me ? "you lock" : esc(m.host) + " locks"} in a date.` : "Scores get entered at the meeting."}</div></section>`;
+    const open = isRevealed(hn.n);
+    if (!open) x += prescoreBox(hn.n);
+    if (tonight) {
+      x += `<button class="btn primary block" data-sheet="${hn.n}" style="margin-top:16px">Score this book</button>
+        <div class="muted-note" style="text-align:center">${PRESCORES ? "Final scores for everyone, plus prescores for anyone who hasn't entered one." : "One person enters everyone's score."} Anyone can do it.</div>`;
+      if (!open) x += `<button class="btn dark block" data-reveal="${hn.n}" style="margin-top:12px">Certify &amp; reveal prescores</button>`;
+      if (scoresFor(hn.n).length || (open && preFor(hn.n).length)) x += `<h3>The verdict</h3>` + scoreSummary(hn.n);
+    } else {
+      x += `<div class="muted-note" style="text-align:center;margin-top:12px">${PRESCORES ? "Final scores" : "Scores"} get entered at the meeting.</div>`;
+    }
+    return x + `</section>`;
+  }
+  // Last meeting: the most recent one that's over, kept small. Late scores can still go in.
+  function lastMeetingBlock() {
+    const done = S.history.filter(isOver);
+    const h = done[done.length - 1];
+    if (!h) return "";
+    const avg = avgFor(h.n);
+    const open = isRevealed(h.n);
+    return `<div class="section-label">Last meeting</div><section class="card last">
+      <div class="last-row"><div class="numeral xs">${roman(h.n)}</div>
+        <div class="what"><b>${esc(h.book || "Book not listed")}</b><span>${MONL[(h.month || 1) - 1]} ${h.year} at ${esc(h.host)}'s</span></div>
+        <div class="avg sm">${avg == null ? "--" : fmtScore(avg)}<small>${avg == null ? "no scores" : PRESCORES ? "final avg" : "average"}</small></div></div>
+      <div class="last-actions"><button class="btn small" data-goto="${h.n}">See all scores</button><button class="btn small" data-sheet="${h.n}">Edit scores</button>
+      ${open ? "" : `<button class="btn small dark" data-reveal="${h.n}">Certify &amp; reveal prescores</button>`}</div>
+    </section>`;
+  }
+  async function revealPrescores(n) {
+    const ins = preIn(n);
+    const waiting = S.members.filter((m) => ins.indexOf(m) < 0);
+    if (!confirm(`Certify and reveal the prescores for meeting ${roman(n)}?${waiting.length ? `\n\nNo prescore yet from ${waiting.join(", ")}.` : ""}\n\nEveryone will be able to see them.`)) return;
+    const r = await apiPost({ action: "reveal", n }).catch(() => ({ ok: false }));
+    if (!r.ok) return toast(r.error || "Couldn't reveal them. Try again.");
+    $("#overlayRoot").innerHTML = ""; document.body.style.overflow = "";
+    await refresh(); toast("Prescores revealed.");
+  }
+
+  /* ----- scoresheet: one person enters everyone's scores ----- */
+  function openScoresheet(n) {
+    const h = S.history.find((x) => x.n === n); if (!h) return;
+    const open = isRevealed(n);
+    const ins = open ? [] : preIn(n);
+    const have = scoreRows(n);
+    const names = S.members.slice();
+    if (isEm()) names.push(S.me);
+    have.concat(ins.map((name) => ({ name }))).forEach((r) => { if (names.indexOf(r.name) < 0) names.push(r.name); });
+    const val = (name, key) => { const r = have.find((x) => x.name === name); return r && r[key] != null ? String(r[key]) : ""; };
+    // Before the reveal, prescores already in stay hidden and locked (except your own).
+    const preCell = (nm) => {
+      if (!open && nm === S.me && myPre(n) != null) return `<input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${String(myPre(n))}" aria-label="${esc(nm)} prescore">`;
+      if (!open && ins.indexOf(nm) >= 0) return `<div class="ss-locked" title="Entered, hidden until certified">hidden</div>`;
+      return `<input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" autocomplete="off" value="${open ? val(nm, "pre") : ""}" aria-label="${esc(nm)} prescore" placeholder="--">`;
+    };
+    const root = $("#overlayRoot");
+    root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Scoresheet">
+      <div class="sheet-head"><h2>Scoresheet</h2><button class="x" id="closeS" aria-label="Close">&times;</button></div>
+      <div class="kicker" style="margin-top:4px">Meeting ${roman(n)} at ${esc(h.host)}'s</div>
+      <div style="font:800 19px/1.2 var(--display);margin:2px 0 4px">${esc(h.book || "Book not listed")}</div>
+      <p class="hint">${!PRESCORES ? "Enter each guy's score, 0 to 100. Leave a box blank if he didn't give one." : open ? "Enter a prescore and a final score for each guy, 0 to 100. Leave a box blank if he didn't give one." : "Enter each guy's final score, 0 to 100. Prescores marked hidden are already in; fill in any that are missing."}</p>
+      <div class="ss-grid${PRESCORES ? "" : " no-pre"}"><div class="ss-h"></div>${PRESCORES ? `<div class="ss-h">Pre</div>` : ""}<div class="ss-h">${PRESCORES ? "Final" : "Score"}</div>
+      ${names.map((nm) => `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>${PRESCORES ? preCell(nm) : ""}
+        <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" autocomplete="off" value="${val(nm, "score")}" aria-label="${esc(nm)} final score" placeholder="--">`).join("")}
+      </div>
+      <div class="ss-add"><span>Add:</span>${S.emeritus.filter((e) => names.indexOf(e) < 0).map((e) => `<button class="chip ss-em" data-em="${esc(e)}">${av(e)}${esc(e)}</button>`).join("")}<button class="link-btn" id="addGuest">Someone else</button></div>
+      ${open ? "" : `<button class="btn dark block" id="revealS" style="margin-top:14px">Certify &amp; reveal prescores</button>`}
+      <details style="margin-top:14px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
+      <div class="form-err" id="sErr"></div>
+      <div class="sheet-foot"><button class="btn ghost" id="cancelS">Cancel</button><button class="btn primary" style="flex:1" id="saveS">Save scores</button></div>
+    </div></div>`;
+    const close = () => { root.innerHTML = ""; document.body.style.overflow = ""; };
+    document.body.style.overflow = "hidden";
+    $("#closeS").onclick = close; $("#cancelS").onclick = close;
+    $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+    if ($("#revealS")) $("#revealS").onclick = () => revealPrescores(n);
+    root.querySelectorAll(".ss-in").forEach((inp) => inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return; e.preventDefault();
+      const all = [...root.querySelectorAll(".ss-in")]; const nx = all[all.indexOf(inp) + 1]; if (nx) nx.focus(); else $("#saveS").focus();
+    }));
+    const addRow = (nm) => {
+      if (root.querySelector(`.ss-in[data-name="${CSS.escape(nm)}"]`)) return;
+      const grid = root.querySelector(".ss-grid");
+      grid.insertAdjacentHTML("beforeend", `<div class="ss-name">${av(nm)}<span>${esc(nm)}</span></div>
+        ${PRESCORES ? `<input class="ss-in" data-name="${esc(nm)}" data-key="pre" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} prescore">` : ""}
+        <input class="ss-in" data-name="${esc(nm)}" data-key="score" type="text" inputmode="decimal" placeholder="--" aria-label="${esc(nm)} final score">`);
+      const added = root.querySelectorAll(`.ss-in[data-name="${CSS.escape(nm)}"]`); if (added[0]) added[0].focus();
+    };
+    root.querySelectorAll(".ss-em").forEach((b) => (b.onclick = () => { addRow(b.dataset.em); b.remove(); }));
+    $("#addGuest").onclick = () => { const nm = (prompt("Name?") || "").trim(); if (nm) addRow(nm); };
+    $("#saveS").onclick = async () => {
+      const rows = {}; let bad = "";
+      root.querySelectorAll(".ss-in").forEach((inp) => {
+        const nm = inp.dataset.name, key = inp.dataset.key, v = inp.value.trim();
+        rows[nm] = rows[nm] || { name: nm };
+        // Hidden prescores: a blank box means "not entered here", so it is not sent and nothing is erased.
+        if (v === "") { if (key === "score" || open) rows[nm][key] = ""; return; }
+        const f = parseFloat(v);
+        if (isNaN(f) || f < 0 || f > 100 || !/^\d*\.?\d+$/.test(v)) bad = bad || nm; else rows[nm][key] = String(f);
+      });
+      if (bad) { $("#sErr").textContent = `Check ${bad}'s scores: numbers from 0 to 100.`; return; }
+      const list = Object.values(rows);
+      const btn = $("#saveS"); btn.disabled = true; btn.textContent = "Saving...";
+      const r = await apiPost({ action: "scoresheet", n, rows: list }).catch(() => ({ ok: false }));
+      if (!r.ok) { btn.disabled = false; btn.textContent = "Save scores"; $("#sErr").textContent = r.error || "Couldn't save. Try again."; return; }
+      close(); await refresh(); toast("Scores saved.");
+    };
+  }
+
+  /* ----- score strip: one row per guy, prescore ring to final dot on a 0-100 track ----- */
+  function scoreStrip(n) {
+    const open = isRevealed(n);
+    const rows = scoreRows(n).filter((x) => x.score != null || (open && x.pre != null));
+    if (!rows.length) return "";
+    const avg = avgFor(n);
+    const pct = (v) => Math.max(0, Math.min(100, v)).toFixed(2) + "%";
+    const fmt = (v) => v == null ? "--" : fmtScore(v);
+    const hasPre = open && rows.some((x) => x.pre != null);
+    return `<div class="strip" role="group" aria-label="Scores on a 0 to 100 scale">
+      <div class="strip-key">${hasPre ? `<span><i class="k-pre"></i>Prescore</span>` : ""}<span><i class="k-fin"></i>Final</span>${avg != null ? `<span><i class="k-avg"></i>Group average</span>` : ""}</div>
+      <div class="strip-axis"><span></span><div class="axis-track"><b style="left:0">0</b><b style="left:50%">50</b><b style="left:100%">100</b></div><span></span></div>
+      ${rows.map((x) => {
+        const pre = open ? x.pre : null, fin = x.score;
+        const lo = pre != null && fin != null ? Math.min(pre, fin) : null, hi = pre != null && fin != null ? Math.max(pre, fin) : null;
+        const d = pre != null && fin != null ? fin - pre : null;
+        const say = `${x.name}: ${pre != null ? "prescore " + fmt(pre) + ", " : ""}final ${fmt(fin)}${d != null && Math.abs(d) >= 0.05 ? ` (${d > 0 ? "up" : "down"} ${fmtScore(Math.abs(d))})` : ""}`;
+        return `<button class="strip-row${x.name === S.me ? " mine" : ""}" aria-label="${esc(say)}" data-say="${esc(say)}">
+          <span class="who">${av(x.name)}<span>${esc(x.name)}</span></span>
+          <span class="track">${avg != null ? `<i class="avg-line" style="left:${pct(avg)}"></i>` : ""}
+            ${lo != null ? `<i class="span ${d > 0 ? "up" : "down"}" style="left:${pct(lo)};width:calc(${pct(hi)} - ${pct(lo)})"></i>` : ""}
+            ${pre != null ? `<i class="dot pre" style="left:${pct(pre)}"></i>` : ""}
+            ${fin != null ? `<i class="dot fin" style="left:${pct(fin)}"></i>` : ""}</span>
+          <span class="val">${fmt(fin)}</span></button>`;
+      }).join("")}
+      <div class="strip-say" aria-live="polite"></div>
+    </div>`;
+  }
+
+  /* ----- The Club: superlatives and a card per guy ----- */
+  function clubStats() {
+    const books = S.history.map((h) => h.n);
+    const byBook = {};
+    S.scores.forEach(([n, name, v]) => { (byBook[n] = byBook[n] || {})[name] = +v; });
+    const preBy = {};
+    S.prescores.forEach(([n, name, v]) => { if (isRevealed(n)) (preBy[n] = preBy[n] || {})[name] = +v; });
+    const people = {};
+    const P = (name) => (people[name] = people[name] || { name, given: [], vs: [], swings: [], hosted: [], high: null, low: null });
+    Object.keys(byBook).forEach((n) => {
+      n = +n; const sc = byBook[n]; const names = Object.keys(sc);
+      const h = S.history.find((x) => x.n === n);
+      names.forEach((name) => {
+        const p = P(name), v = sc[name];
+        p.given.push(v);
+        const others = names.filter((o) => o !== name).map((o) => sc[o]);
+        if (others.length >= 2) p.vs.push(v - others.reduce((a, b) => a + b, 0) / others.length);
+        if (preBy[n] && preBy[n][name] != null) p.swings.push({ d: v - preBy[n][name], h });
+        if (!p.high || v > p.high.v) p.high = { v, h };
+        if (!p.low || v < p.low.v) p.low = { v, h };
+      });
+    });
+    S.history.forEach((h) => { const p = P(h.host); const a = avgFor(h.n); p.hosted.push({ h, avg: scoresFor(h.n).length >= 3 ? a : null }); });
+    const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    Object.values(people).forEach((p) => {
+      p.avg = mean(p.given); p.critic = p.vs.length >= 5 ? mean(p.vs) : null;
+      // Distance from the group, ignoring direction: how far his score usually lands from everyone else's.
+      p.dev = p.vs.length >= 5 ? mean(p.vs.map(Math.abs)) : null;
+      p.swing = p.swings.length >= 3 ? mean(p.swings.map((s) => Math.abs(s.d))) : null;
+      p.bigSwing = p.swings.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0] || null;
+      const picks = p.hosted.filter((x) => x.avg != null);
+      p.hostAvg = picks.length >= 2 ? mean(picks.map((x) => x.avg)) : null;
+      p.bestPick = picks.slice().sort((a, b) => b.avg - a.avg)[0] || null;
+      // Agrees most with: smallest average gap over at least 8 books both scored.
+      let best = null;
+      Object.keys(people).forEach((o) => {
+        if (o === p.name) return;
+        const gaps = books.filter((n) => byBook[n] && byBook[n][p.name] != null && byBook[n][o] != null).map((n) => Math.abs(byBook[n][p.name] - byBook[n][o]));
+        if (gaps.length >= 8) { const g = mean(gaps); if (!best || g < best.g) best = { name: o, g, count: gaps.length }; }
+      });
+      p.twin = best;
+    });
+    return people;
+  }
+  function clubBlock() {
+    const people = clubStats();
+    const list = Object.values(people);
+    const pick = (arr, key, dir) => arr.filter((p) => p[key] != null).sort((a, b) => dir * (a[key] - b[key]))[0];
+    // Superlatives are for current members only. "Agrees most with" below can still name anyone.
+    const pool = list.filter((p) => S.members.indexOf(p.name) >= 0);
+    const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmtScore(Math.abs(v));
+    const awards = [
+      ["Harshest critic", pick(pool, "critic", 1), (p) => `${sign(p.critic)} against the group`],
+      ["Softest touch", pick(pool, "critic", -1), (p) => `${sign(p.critic)} against the group`],
+      ["Closest to average", pick(pool, "dev", 1), (p) => `usually ${fmtScore(p.dev)} points from the group`],
+      ["Furthest from average", pick(pool, "dev", -1), (p) => `usually ${fmtScore(p.dev)} points from the group`],
+      ["Most persuadable", pick(pool, "swing", -1), (p) => `moves ${fmtScore(p.swing)} points on average`],
+      ["Stubbornest", pick(pool, "swing", 1), (p) => `moves just ${fmtScore(p.swing)} points`],
+      ["Best taste as host", pick(pool, "hostAvg", -1), (p) => `his picks average ${fmtScore(p.hostAvg)}`],
+      ["Most hosted", pool.slice().sort((a, b) => b.hosted.length - a.hosted.length)[0], (p) => `${p.hosted.length} meetings`]
+    ].filter((a) => a[1]);
+    const card = (name) => {
+      const p = people[name] || { name, given: [], hosted: [] };
+      const stat = (label, val, sub) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-num">${val}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ""}</div>`;
+      const bk = (h) => `<b>${esc(h.book || "Book not listed")}</b>`;
+      const lines = [];
+      if (p.high) lines.push(`Favorite: ${bk(p.high.h)} (${fmtScore(p.high.v)})`);
+      if (p.low && p.given.length > 1) lines.push(`Least favorite: ${bk(p.low.h)} (${fmtScore(p.low.v)})`);
+      if (p.bestPick) lines.push(`Best pick as host: ${bk(p.bestPick.h)} (${fmtScore(p.bestPick.avg)})`);
+      if (p.bigSwing && Math.abs(p.bigSwing.d) >= 1) lines.push(`Biggest swing: ${bk(p.bigSwing.h)}, ${p.bigSwing.d > 0 ? "talked up" : "talked down"} ${fmtScore(Math.abs(p.bigSwing.d))}`);
+      if (p.twin) lines.push(`Agrees most with ${esc(p.twin.name)}`);
+      return `<section class="card member">
+        <div class="member-head">${av(name)}<div><h2>${esc(name)}</h2><div class="meta">${p.hosted.length ? `Hosted ${p.hosted.length} time${p.hosted.length > 1 ? "s" : ""}` : "Hasn't hosted yet"}. ${p.given.length ? `Scored ${p.given.length} book${p.given.length > 1 ? "s" : ""}.` : "No scores yet."}</div></div></div>
+        ${p.given.length ? `<div class="stats">
+          ${stat("Average score", fmtScore(p.avg))}
+          ${stat("Against the group", p.critic == null ? "--" : sign(p.critic), p.critic == null ? "Needs more books" : p.critic < 0 ? "Tougher than most" : "Kinder than most")}
+          ${PRESCORES ? stat("Pre to final", p.swing == null ? "--" : fmtScore(p.swing), p.swing == null ? "Needs more prescores" : "Average move") : stat("His picks average", p.hostAvg == null ? "--" : fmtScore(p.hostAvg), p.hostAvg == null ? "Needs two scored picks" : "")}
+        </div>
+        <ul class="member-lines">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>` : ""}
+      </section>`;
+    };
+    return `<div class="section-label">The club</div>
+      <p class="lib-stats">Based on every 0 to 100 score since meeting ${roman((S.history.find((h) => scoresFor(h.n).length) || { n: 1 }).n)}. "Against the group" is how far a guy's score usually sits from everyone else's on the same book.</p>
+      ${awards.length ? `<section class="card awards"><ol class="award-list">${awards.map(([t, p, txt]) => `<li>${av(p.name)}<div><div class="award-t">${t}</div><div class="award-n"><b>${esc(p.name)}</b>, ${txt(p)}</div></div></li>`).join("")}</ol></section>` : ""}
+      <div class="section-label">Members</div>${S.members.map(card).join("")}
+      ${S.emeritus.length ? `<div class="section-label">Emeritus</div>${S.emeritus.map(card).join("")}` : ""}`;
+  }
+
+  /* ----- scoring ----- */
+  function scoringBlock() {
+    const scored = S.history.filter((h) => scoresFor(h.n).length >= 3).map((h) => ({ h, avg: avgFor(h.n) }));
+    const firstNew = S.history.find((h) => scoresFor(h.n).length);
+    let x = `<section class="card" style="margin-top:22px">
+      <h2 class="score-title">How we score</h2>
+      <p class="score-intro">Every book gets a score from 0 to 100. These are the club's scoring categories. Land anywhere in between.</p>
+      ${PRESCORES ? `<p class="score-intro">Each guy gives two scores: a prescore going in, before the discussion, and a final score after. Enter your prescore in the app ahead of time. It stays hidden until someone certifies the prescores at the meeting. Averages and rankings use the final score.</p>` : ""}
+      <ol class="cats">`;
+    x += SCALE.slice().reverse().map(([k, text]) => {
+      const band = scored.filter((b) => Math.floor(Math.round(b.avg * 10) / 100) * 10 === k).sort((a, b) => b.avg - a.avg);
+      return `<li class="cat"><span class="cat-num">${k}</span><div><div class="cat-text">${esc(text)}</div>
+        ${band.length ? `<div class="cat-books">Club averages in the ${k}s: ${band.slice(0, 3).map((b) => `<b>${esc(b.h.book)}</b> (${fmtScore(b.avg)})`).join(", ")}${band.length > 3 ? ` and ${band.length - 3} more` : ""}</div>` : ""}</div></li>`;
+    }).join("");
+    x += `</ol>${firstNew && firstNew.n > 1 ? `<p class="muted-note">This scale has been used since meeting ${roman(firstNew.n)} (${monthYear(firstNew)}). Earlier books were scored out of 10, with letter grades, or out of 5. Those scores are kept in the library but don't count toward averages or rankings.</p>` : ""}</section>`;
+    return x;
+  }
+
+  /* ----- library ----- */
+  function libraryBlock() {
+    if (!S.history.length) return "";
+    const rows = S.history.slice();
+    const scored = rows.filter((h) => scoresFor(h.n).length >= 3);
+    const fav = scored.slice().sort((a, b) => avgFor(b.n) - avgFor(a.n))[0];
+    const worst = scored.slice().sort((a, b) => avgFor(a.n) - avgFor(b.n))[0];
+    if (S.sort === "new") rows.sort((a, b) => b.n - a.n);
+    if (S.sort === "hi") rows.sort((a, b) => (avgFor(b.n) ?? -1) - (avgFor(a.n) ?? -1) || b.n - a.n);
+    if (S.sort === "lo") rows.sort((a, b) => (avgFor(a.n) ?? 999) - (avgFor(b.n) ?? 999) || b.n - a.n);
+    if (S.sort === "mine") rows.sort((a, b) => (hostedBy(b) - hostedBy(a)) || b.n - a.n);
+    const limit = S.libAll ? rows.length : 15;
+    const first = S.history[0];
+    let x = `<div class="section-label">The library</div>
+      <div class="lib-stats"><b>${S.history.length}</b> meetings since ${monthYear(first)}.${fav ? ` Club favorite: <b>${esc(fav.book)}</b> (${fmtScore(avgFor(fav.n))}).` : ""}${worst ? ` Most hated: <b>${esc(worst.book)}</b> (${fmtScore(avgFor(worst.n))}).` : ""}</div>
+      <div class="sortbar">${[["new", "Newest"], ["hi", "Highest rated"], ["lo", "Lowest rated"], ["mine", "My picks"]].map(([k, l]) => `<button data-sort="${k}" class="${S.sort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="lib">`;
+    x += rows.slice(0, limit).map((h) => {
+      const avg = avgFor(h.n);
+      const hasOld = avg == null && oldFor(h.n).length > 0;
+      const cls = hasOld ? "old" : avg == null ? "none" : avg >= 80 ? "hi" : avg < 40 ? "lo" : "";
+      const open = S.open === h.n;
+      let r = `<div class="lib-item"><button class="lib-row" data-open="${h.n}" aria-expanded="${open}"><span class="num">${roman(h.n)}</span>
+        <span class="what"><b>${esc(h.book || "Book not listed")}</b><span>${h.author ? esc(h.author) + ", " : ""}at ${esc(h.host)}'s in ${monthYear(h)}</span></span>
+        <span class="badge ${cls}">${hasOld ? "old" : avg == null ? "--" : fmtScore(avg)}</span></button>`;
+      if (open) {
+        const olds = oldFor(h.n);
+        r += `<div class="lib-detail">${h.quote ? `<div class="quote">${esc(h.quote)}</div>` : ""}${pour(h.whiskey, h.n)}${olds.length && !scoreRows(h.n).length ? "" : scoreSummary(h.n, true)}`;
+        if (olds.length) r += `<div class="old-head">Old scoring system, ${oldScale(h.n)}</div><div class="muted-note" style="margin-top:2px">Shown as recorded. Not counted in averages or rankings.</div>
+          <div class="score-list">${olds.map((x) => `<div class="sc">${av(x.name)}<span>${esc(x.name)}</span><b>${esc(x.raw)}</b></div>`).join("")}</div>`;
+        if (isDone(h)) r += `<button class="btn light small" data-sheet="${h.n}" style="margin-top:12px">${scoreRows(h.n).length ? "Edit scores" : "Enter scores"}</button>`;
+        r += `</div>`;
+      }
+      return r + `</div>`;
+    }).join("");
+    x += `</div>`;
+    if (rows.length > limit) x += `<button class="btn light block" id="libMore" style="margin-top:10px">Show all ${rows.length}</button>`;
+    return x;
+  }
+  const hostedBy = (h) => (h.host === S.me ? 1 : 0);
+
+  /* ----- meeting card ----- */
+  function meetingCard(m, up) {
+    const isHost = m.host === S.me;
+    const host = isHost || S.hostMode[m.id];
+    const stats = dateStats(m);
+    const best = m.locked ? "" : bestDate(stats);
+    const resp = responsesFor(m);
+    const num = meetingNumber(m, up);
+    const meta = [m.time ? fmtTime(m.time) : "", `at ${isHost ? "your place" : esc(m.host) + "'s"}`].filter(Boolean).join(" ");
+    let h = `<section class="card meeting" data-id="${esc(m.id)}">
+      <div class="label-head"><div class="host">${isHost ? "You're hosting" : esc(m.host) + " is hosting"}</div>
+        <div class="numeral" aria-label="Meeting ${roman(num)}">${roman(num)}</div>${ORN}
+        <h2 class="${m.book ? "" : "tbd"}">${m.book ? esc(m.book) : "Book to be announced"}</h2>${m.author ? `<div class="by">by ${esc(m.author)}</div>` : ""}
+        <div class="meta">${meta}</div>${m.whiskey ? pour(m.whiskey) : ""}</div>
+      ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ""}`;
+
+    if (m.locked) {
+      h += `<div class="set"><div class="kicker">It's set</div><div class="big">${longDate(m.locked)}</div>
+        <div class="meta">${[m.time ? fmtTime(m.time) : "", "at " + esc(m.host) + "'s"].filter(Boolean).join(" ")}</div>
+        <div class="actions"><a class="btn light small" target="_blank" rel="noopener" href="${gcalUrl(m)}">Add to Google Calendar</a><button class="btn light small" data-act="ics">Add to iPhone calendar</button></div></div>`;
+    }
+
+
+    const mine = answersFor(m, S.me);
+    const draft = S.drafts[m.id];
+    const myNote = draft ? draft.note : ((resp[S.me] && resp[S.me].note) || "");
+    const liveDates = m.dates.filter((d) => d >= today());
+    const answeredCount = liveDates.filter((d) => mine[d]).length;
+    // A meeting that was set before the app (no answers at all) skips the who-can-make-it grid.
+    const noPoll = !!m.locked && !Object.keys(resp).length && !S.drafts[m.id];
+    const showMine = !isEm() && (!m.locked || S.hostMode["mine-" + m.id]);
+    if (showMine && liveDates.length) {
+      h += `<h3>${m.locked ? "Your answers" : "Can you make it?"}</h3>
+        <p class="hint">${answeredCount === liveDates.length ? "You've answered every night. Change anything anytime." : "Tap one for each night " + (isHost ? "you offered." : esc(m.host) + " can host.")}</p>
+        <div class="view-row"><div class="quick"><button class="link-btn" data-all="yes">All can do</button><button class="link-btn" data-all="no">All can't</button></div>
+          <div class="view-toggle" role="group" aria-label="View">${[["list", "List"], ["cal", "Calendar"]].map(([k, l]) => `<button data-view="${k}" class="${S.view === k ? "on" : ""}" aria-pressed="${S.view === k}">${l}</button>`).join("")}</div></div>
+        ${S.view === "cal" ? availCalendar(m, liveDates, mine, stats) : `<div class="answers">` + liveDates.map((d) => `<div class="ans-row" data-date="${d}"><div class="d"><b>${shortDate(d).split(", ")[0]}</b><span>${shortDate(d).split(", ")[1]}</span></div>
+          <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[d] === a ? "on" : ""}" aria-pressed="${mine[d] === a}">${LABEL[a]}</button>`).join("")}</div></div>`).join("") + `</div>`}
+        <input class="note-in" type="text" maxlength="300" placeholder="Anything to add? (optional)" value="${esc(myNote)}">
+        <div class="save-state ${S.saving[m.id] === "error" ? "err" : ""}">${saveText(m.id)}</div>`;
+    } else if (m.locked && !isEm() && !noPoll) {
+      h += `<div style="margin-top:12px"><button class="link-btn" data-act="showmine">Change my answers</button></div>`;
+    }
+
+    if (!noPoll) h += `<h3>Who can make it</h3>
+      <div class="legend"><span><i style="background:var(--yes)"></i>Can do</span><span><i style="background:var(--maybe-bg);border:1.5px solid var(--maybe)"></i>If needed</span><span><i style="background:var(--no-bg);border:1.5px solid #e3b8b0"></i>Can't</span><span><i style="border:1.5px dashed var(--none)"></i>No answer</span></div>`;
+    if (!noPoll) h += stats.filter((s) => !s.past || s.date === m.locked).map((s) => {
+      const cls = s.date === m.locked ? " locked" : s.date === best ? " best" : "";
+      const tag = s.date === m.locked ? `<span class="tag green">Locked in</span>` : s.date === best ? `<span class="tag">Best so far</span>` : "";
+      const count = `<b>${s.can}</b> of ${S.members.length} can${s.maybe ? ` <span>(${s.maybe} if needed)</span>` : ""}`;
+      const lock = host && !m.locked ? `<button class="lock-btn" data-lock="${s.date}">Lock in</button>` : "";
+      return `<div class="drow${cls}"><div class="drow-top"><span class="when">${shortDate(s.date)}</span>${tag}<span class="count">${count}</span>${lock}</div>
+        <div class="pills">${S.members.map((n) => { const a = answersFor(m, n)[s.date] || ""; return `<span class="pill ${a}${n === S.me ? " mine" : ""}" title="${esc(n)}: ${a ? LABEL[a] : "no answer yet"}">${esc(short3(n))}</span>`; }).join("")}</div></div>`;
+    }).join("");
+
+    const waiting = S.members.filter((n) => { const a = answersFor(m, n); return !liveDates.some((d) => a[d]); });
+    const notes = Object.values(resp).filter((r) => r.note && S.members.indexOf(r.name) >= 0);
+    if (notes.length) h += `<div class="waiting">${notes.map((r) => `<div><b>${esc(r.name)}:</b> ${esc(r.note)}</div>`).join("")}</div>`;
+    if (!m.locked && liveDates.length) {
+      h += `<div class="waiting">${waiting.length ? `Waiting on <b>${waiting.map(esc).join(", ")}</b>.` : "Everyone has answered."}</div>`;
+    }
+
+    if (isEm()) {
+      // Emeritus members see the meeting but don't schedule it.
+    } else if (host) {
+      h += `<div class="host-tools"><div class="label">${isHost ? "Host tools" : "Host tools (helping " + esc(m.host) + ")"}${!m.locked ? ". Tap Lock in on a night once it's settled." : ""}</div>
+        ${!m.locked && waiting.length ? `<button class="btn dark small" data-act="nudge">Text a reminder</button>` : ""}
+        ${m.locked ? `<button class="btn dark small" data-act="announce">Text the group</button><button class="btn ghost small" data-act="unlock">Unlock date</button>` : ""}
+        <button class="btn ghost small" data-act="edit">Edit nights &amp; details</button>
+        <button class="btn ghost small" data-act="cancel">Cancel meeting</button></div>`;
+    } else {
+      h += `<div style="margin-top:14px;display:flex;gap:14px;flex-wrap:wrap">${!m.locked && waiting.length ? `<button class="link-btn" data-act="nudge">Text a reminder</button>` : ""}<button class="link-btn" data-act="hostmode">Helping ${esc(m.host)}? Host tools</button></div>`;
+    }
+    return h + `</section>`;
+  }
+
+  // Calendar view of the offered nights: tap a day, answer it below.
+  function availCalendar(m, liveDates, mine, stats) {
+    let sel = S.calSel[m.id];
+    if (liveDates.indexOf(sel) < 0) sel = liveDates.find((d) => !mine[d]) || liveDates[0];
+    S.calSel[m.id] = sel;
+    const offered = new Set(liveDates);
+    const months = [];
+    liveDates.forEach((d) => { const k = d.slice(0, 7); if (months.indexOf(k) < 0) months.push(k); });
+    const t = today();
+    const st = {}; stats.forEach((x) => (st[x.date] = x));
+    let h = `<div class="acal">`;
+    months.forEach((k) => {
+      const [y, mo] = k.split("-").map(Number);
+      const first = new Date(y, mo - 1, 1), days = new Date(y, mo, 0).getDate();
+      h += `<div class="acal-month"><div class="acal-title">${MONL[mo - 1]} ${y}</div><div class="acal-grid">` +
+        ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
+      // Only the weeks that have an offered night, so the calendar stays short.
+      const cells = [];
+      for (let i = 0; i < first.getDay(); i++) cells.push(null);
+      for (let d = 1; d <= days; d++) cells.push(d);
+      while (cells.length % 7) cells.push(null);
+      const keep = new Set();
+      for (let w = 0; w < cells.length / 7; w++) if (cells.slice(w * 7, w * 7 + 7).some((d) => d && offered.has(ymd(new Date(y, mo - 1, d))))) keep.add(w);
+      for (let i = 0; i < cells.length; i++) {
+        if (!keep.has(Math.floor(i / 7))) continue;
+        const d = cells[i];
+        if (!d) { h += `<div></div>`; continue; }
+        const iso = ymd(new Date(y, mo - 1, d));
+        if (!offered.has(iso)) { h += `<div class="aday off${iso === t ? " today" : ""}">${d}</div>`; continue; }
+        const a = mine[iso] || "", c = st[iso];
+        h += `<button class="aday ${a ? "a-" + a : "open"}${iso === sel ? " sel" : ""}${iso === m.locked ? " locked" : ""}" data-cal="${iso}" aria-pressed="${iso === sel}" aria-label="${longDate(iso)}${a ? ", you said " + LABEL[a] : ", not answered"}${c ? ", " + c.can + " of " + S.members.length + " can" : ""}">
+          <span class="n">${d}</span><span class="c">${c ? c.can + "/" + S.members.length : ""}</span></button>`;
+      }
+      h += `</div></div>`;
+    });
+    h += `<div class="acal-pick ans-row" data-date="${sel}"><div class="d"><b>${shortDate(sel).split(", ")[0]}</b><span>${shortDate(sel).split(", ")[1]}</span></div>
+      <div class="seg">${["yes", "maybe", "no"].map((a) => `<button data-a="${a}" class="${mine[sel] === a ? "on" : ""}" aria-pressed="${mine[sel] === a}">${LABEL[a]}</button>`).join("")}</div></div>
+      <div class="acal-key"><span><i class="a-yes"></i>Can do</span><span><i class="a-maybe"></i>If needed</span><span><i class="a-no"></i>Can't</span><span><i class="open"></i>Not answered</span><span>${Math.min(S.members.length - 1, 4)}/${S.members.length} = how many can</span></div></div>`;
+    return h;
+  }
+
+  function saveText(id) {
+    const s = S.saving[id];
+    if (s === "saving") return "Saving...";
+    if (s === "saved") return "Saved.";
+    if (s === "error") return "Couldn't save. Tap any answer to try again.";
+    return "";
+  }
+
+  function wireHome() {
+    const pb = $("#planBtn"); if (pb) pb.onclick = () => openForm(null);
+    app.querySelectorAll(".meeting").forEach((card) => {
+      const m = S.meetings.find((x) => x.id === card.dataset.id); if (!m) return;
+      card.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { S.view = b.dataset.view; localStorage.setItem("bbbomaha.view", S.view); render(); }));
+      card.querySelectorAll("[data-cal]").forEach((b) => (b.onclick = () => { S.calSel[m.id] = b.dataset.cal; render(); }));
+      card.querySelectorAll(".ans-row").forEach((row) => row.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => setAnswer(m, row.dataset.date, b.dataset.a))));
+      card.querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => { m.dates.filter((d) => d >= today()).forEach((d) => draftFor(m).answers[d] = b.dataset.all); queueSave(m); render(); }));
+      const ni = card.querySelector(".note-in");
+      if (ni) ni.oninput = () => { draftFor(m).note = ni.value; queueSave(m, 1200, true); };
+      card.querySelectorAll("[data-lock]").forEach((b) => (b.onclick = () => lockDate(m, b.dataset.lock)));
+      card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
+    });
+    app.querySelectorAll("[data-sheet]").forEach((b) => (b.onclick = () => openScoresheet(+b.dataset.sheet)));
+    app.querySelectorAll(".strip").forEach((st) => st.querySelectorAll(".strip-row").forEach((r) => (r.onclick = () => {
+      st.querySelectorAll(".strip-row.on").forEach((x) => x !== r && x.classList.remove("on"));
+      r.classList.toggle("on"); st.querySelector(".strip-say").textContent = r.classList.contains("on") ? r.dataset.say : "";
+    })));
+    app.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => { S.open = +b.dataset.goto; S.libAll = true; S.sort = "new"; location.hash = "library"; }));
+    app.querySelectorAll("[data-whiskey]").forEach((b) => (b.onclick = () => editWhiskey(+b.dataset.whiskey)));
+    app.querySelectorAll("[data-reveal]").forEach((b) => (b.onclick = () => revealPrescores(+b.dataset.reveal)));
+    app.querySelectorAll(".pre-box").forEach((box) => {
+      const n = +box.dataset.preN, inp = box.querySelector(".pre-in"), txt = box.querySelector(".pre-scale");
+      inp.oninput = () => { const v = parseFloat(inp.value); txt.innerHTML = isNaN(v) || v < 0 || v > 100 ? "" : `<b>${Math.floor(Math.min(v, 99.99) / 10) * 10}s:</b> ` + esc(scaleFor(v)); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector(".pre-save").click(); } };
+      box.querySelector(".pre-save").onclick = async (e) => {
+        const raw = inp.value.trim(); const v = parseFloat(raw);
+        if (raw !== "" && (isNaN(v) || v < 0 || v > 100 || !/^\d*\.?\d+$/.test(raw))) return toast("Pick a score from 0 to 100.");
+        e.target.disabled = true; e.target.textContent = "Saving...";
+        const r = await apiPost({ action: "prescore", n, score: raw === "" ? "" : String(v) }).catch(() => ({ ok: false }));
+        if (!r.ok) { e.target.disabled = false; e.target.textContent = "Save prescore"; return toast(r.error || "Couldn't save. Try again."); }
+        inp.blur(); await refresh(); toast(raw === "" ? "Prescore removed." : "Prescore saved. It stays hidden until it's certified.");
+      };
+    });
+    app.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { S.sort = b.dataset.sort; render(); }));
+    app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const n = +b.dataset.open; S.open = S.open === n ? null : n; render(); }));
+    const more = $("#libMore"); if (more) more.onclick = () => { S.libAll = true; render(); };
+  }
+
+
+  /* ---------- answers ---------- */
+  function draftFor(m) {
+    if (!S.drafts[m.id]) {
+      const r = responsesFor(m)[S.me];
+      S.drafts[m.id] = { answers: Object.assign({}, (r && r.answers) || {}), note: (r && r.note) || "", dirty: false };
+    }
+    return S.drafts[m.id];
+  }
+  function setAnswer(m, date, a) {
+    const d = draftFor(m);
+    d.answers[date] = d.answers[date] === a ? "" : a;
+    if (!d.answers[date]) delete d.answers[date];
+    queueSave(m);
+    render();
+  }
+  const timers = {};
+  function queueSave(m, wait, noRender) {
+    draftFor(m).dirty = true;
+    clearTimeout(timers[m.id]);
+    timers[m.id] = setTimeout(() => saveAnswers(m), wait || 700);
+    if (!noRender) S.saving[m.id] = "saving";
+    else { const el = document.querySelector(`.meeting[data-id="${m.id}"] .save-state`); if (el) { el.textContent = "Saving..."; el.classList.remove("err"); } }
+  }
+  async function saveAnswers(m) {
+    const d = draftFor(m);
+    const sent = JSON.stringify(d);
+    S.saving[m.id] = "saving";
+    try {
+      const r = await apiPost({ action: "respond", id: m.id, answers: d.answers, note: d.note });
+      if (!r.ok) throw new Error(r.error);
+      let mine = S.responses.find((x) => x.meetingId === m.id && x.name === S.me);
+      if (!mine) { mine = { meetingId: m.id, name: S.me }; S.responses.push(mine); }
+      mine.answers = Object.assign({}, d.answers); mine.note = d.note;
+      if (JSON.stringify(draftFor(m)) === sent) d.dirty = false;
+      S.saving[m.id] = "saved";
+    } catch (e) {
+      S.saving[m.id] = "error";
+    }
+    const el = document.querySelector(`.meeting[data-id="${m.id}"] .save-state`);
+    if (busy()) { if (el) { el.textContent = saveText(m.id); el.classList.toggle("err", S.saving[m.id] === "error"); } return; }
+    render();
+  }
+
+  /* ---------- host actions ---------- */
+  async function lockDate(m, date) {
+    if (!confirm(`Lock in ${longDate(date)} for everyone?`)) return;
+    const r = await apiPost({ action: "lock", id: m.id, date });
+    if (!r.ok) return toast(r.error || "Couldn't lock it in.");
+    await refresh();
+    toast("Locked in. Let the guys know.");
+    const fresh = S.meetings.find((x) => x.id === m.id) || m;
+    setTimeout(() => { if (confirm("Send the date to the group text now?")) shareText(announceText(fresh)); }, 300);
+  }
+  async function act(m, what) {
+    if (what === "hostmode") { S.hostMode[m.id] = true; return render(); }
+    if (what === "showmine") { S.hostMode["mine-" + m.id] = true; return render(); }
+    if (what === "edit") return openForm(m);
+    if (what === "ics") return downloadIcs(m);
+    if (what === "nudge") {
+      const liveDates = m.dates.filter((d) => d >= today());
+      const waiting = S.members.filter((n) => { const a = answersFor(m, n); return !liveDates.some((d) => a[d]); });
+      return shareText(`Book club: still need nights from ${waiting.join(", ")}. ${m.host} is hosting. Mark what works here: ${SITE}`);
+    }
+    if (what === "announce") return shareText(announceText(m));
+    if (what === "unlock") {
+      if (!confirm("Unlock the date so people can keep answering?")) return;
+      const r = await apiPost({ action: "unlock", id: m.id });
+      if (!r.ok) return toast(r.error || "Couldn't unlock.");
+      return refresh();
+    }
+    if (what === "cancel") {
+      if (!confirm(`Cancel this meeting at ${m.host}'s? It comes off the list for everyone.`)) return;
+      const r = await apiPost({ action: "cancel", id: m.id });
+      if (!r.ok) return toast(r.error || "Couldn't cancel.");
+      await refresh(); toast("Meeting cancelled.");
+    }
+  }
+  function announceText(m) {
+    return `Book club is set: ${longDate(m.locked)}${m.time ? " at " + fmtTime(m.time) : ""}, at ${m.host}'s.${m.book ? " Book: " + m.book + (m.author ? " by " + m.author : "") + "." : ""} Details: ${SITE}`;
+  }
+  function eventTimes(m) {
+    const t = /^(\d{1,2}):(\d{2})$/.exec(m.time || "") ? m.time : "19:00";
+    const [h, mi] = t.split(":").map(Number);
+    const start = parse(m.locked); start.setHours(h, mi, 0, 0);
+    const end = new Date(start.getTime() + 3 * 3600 * 1000);
+    const f = (d) => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
+    return { start: f(start), end: f(end) };
+  }
+  function eventDetails(m) { return (m.book ? "Book: " + m.book + (m.author ? " by " + m.author : "") + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE; }
+  function gcalUrl(m) {
+    const t = eventTimes(m);
+    const p = new URLSearchParams({ action: "TEMPLATE", text: "Book club: " + (m.book ? m.book + " at " : "at ") + m.host + "'s", dates: t.start + "/" + t.end, ctz: "America/Chicago", details: eventDetails(m) });
+    return "https://calendar.google.com/calendar/render?" + p.toString();
+  }
+  function downloadIcs(m) {
+    const t = eventTimes(m);
+    const e = (s) => String(s).replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//geogeniuses//bookclub//EN", "BEGIN:VEVENT",
+      "UID:bbbomaha-" + m.id + "@geogeniuses.win", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+      "DTSTART;TZID=America/Chicago:" + t.start, "DTEND;TZID=America/Chicago:" + t.end,
+      "SUMMARY:" + e("Book club: " + (m.book ? m.book + " at " : "at ") + m.host + "'s"), "DESCRIPTION:" + e(eventDetails(m)),
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    a.download = "book-club.ics"; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* ---------- plan / edit form ---------- */
+  function openForm(m) {
+    const editing = !!m;
+    const suggested = nextHost();
+    const F = {
+      host: editing ? m.host : S.me,
+      dates: new Set(editing ? m.dates : []),
+      time: editing ? (m.time || "19:00") : "19:00",
+      book: editing ? m.book : "", author: editing ? (m.author || "") : "", whiskey: editing ? (m.whiskey || "") : "", notes: editing ? m.notes : ""
+    };
+    const first = F.dates.size ? parse([...F.dates].sort()[0]) : new Date();
+    let view = new Date(first.getFullYear(), first.getMonth(), 1);
+    const nowMonth = new Date(); nowMonth.setDate(1); nowMonth.setHours(0, 0, 0, 0);
+    const takenByOthers = new Set();
+    S.meetings.forEach((x) => { if (!editing || x.id !== m.id) (x.locked ? [x.locked] : x.dates).forEach((d) => takenByOthers.add(d)); });
+
+    const root = $("#overlayRoot");
+    root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${editing ? "Edit meeting" : "Plan a meeting"}">
+      <div class="sheet-head"><h2>${editing ? "Edit meeting" : "Plan meeting " + roman(maxN() + 1 + upcoming().filter((x) => !S.history.some((h) => h.meetingId === x.id)).length)}</h2><button class="x" id="closeF" aria-label="Close">&times;</button></div>
+      <div class="field"><div class="lab">Who's hosting?</div>${editing ? "" : `<div class="help">Next up by rotation: ${esc(suggested)}${suggested === S.me ? " (that's you)" : ""}</div>`}
+        <div class="chips" id="hostChips"></div></div>
+      <div class="field"><div class="lab">Which nights is the house open?</div><div class="help">Tap every night that works for the host. Everyone else picks from these.</div>
+        <div class="cal"><div class="cal-head"><button class="cal-nav" id="prevM" aria-label="Previous month">&lsaquo;</button><b id="calTitle"></b><button class="cal-nav" id="nextM" aria-label="Next month">&rsaquo;</button></div>
+        <div class="cal-grid" id="calGrid"></div></div>
+        <div class="picked" id="picked"></div></div>
+      <div class="field"><label for="fTime">Start time</label><input type="time" id="fTime" value="${esc(F.time)}"></div>
+      <div class="field"><label for="fBook">Book <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fBook" maxlength="150" placeholder="Title" value="${esc(F.book)}"></div>
+      <div class="field"><label for="fAuthor">Author <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fAuthor" maxlength="100" placeholder="Author" value="${esc(F.author)}"></div>
+      <div class="field"><label for="fWhiskey">Whiskey <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fWhiskey" maxlength="100" placeholder="Name of the whiskey" value="${esc(F.whiskey)}"></div>
+      <div class="field"><label for="fNotes">Notes <span style="font-weight:500;color:var(--muted)">(optional)</span></label><textarea id="fNotes" maxlength="500" placeholder="Address, what to bring, parking, anything else">${esc(F.notes)}</textarea></div>
+      <div class="form-err" id="fErr"></div>
+      <div class="sheet-foot"><button class="btn ghost" id="cancelF">Cancel</button><button class="btn primary" style="flex:1" id="saveF">${editing ? "Save changes" : "Send it out"}</button></div>
+    </div></div>`;
+    const close = () => { root.innerHTML = ""; document.body.style.overflow = ""; };
+    document.body.style.overflow = "hidden";
+    $("#closeF").onclick = close; $("#cancelF").onclick = close;
+    $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+
+    function drawHosts() {
+      $("#hostChips").innerHTML = S.members.map((n) => `<button class="chip${F.host === n ? " on" : ""}" data-n="${esc(n)}">${av(n)}${esc(n)}${n === S.me ? " <small>you</small>" : n === suggested && !editing ? " <small>up next</small>" : ""}</button>`).join("");
+      $("#hostChips").querySelectorAll(".chip").forEach((c) => (c.onclick = () => { F.host = c.dataset.n; drawHosts(); }));
+    }
+    function drawCal() {
+      $("#calTitle").textContent = MONL[view.getMonth()] + " " + view.getFullYear();
+      $("#prevM").disabled = view <= nowMonth;
+      const t = today();
+      let h = ["S", "M", "T", "W", "T", "F", "S"].map((d) => `<div class="cal-dow">${d}</div>`).join("");
+      const start = view.getDay(); const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+      for (let i = 0; i < start; i++) h += `<div></div>`;
+      for (let d = 1; d <= days; d++) {
+        const s = ymd(new Date(view.getFullYear(), view.getMonth(), d));
+        const cls = ["day", F.dates.has(s) ? "on" : "", s === t ? "today" : "", takenByOthers.has(s) ? "taken" : ""].join(" ");
+        h += `<button class="${cls}" data-d="${s}" ${s < t ? "disabled" : ""} aria-pressed="${F.dates.has(s)}" aria-label="${longDate(s)}">${d}</button>`;
+      }
+      $("#calGrid").innerHTML = h;
+      $("#calGrid").querySelectorAll(".day:not(:disabled)").forEach((b) => (b.onclick = () => {
+        F.dates.has(b.dataset.d) ? F.dates.delete(b.dataset.d) : F.dates.add(b.dataset.d); drawCal();
+      }));
+      const list = [...F.dates].sort();
+      $("#picked").innerHTML = list.length ? `<b>${list.length} night${list.length > 1 ? "s" : ""}:</b> ${list.map(shortDate).join(", ")}` +
+        (takenByOthers.size ? `<br>A dot means another meeting already has that night.` : "") : "No nights picked yet.";
+    }
+    $("#prevM").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); drawCal(); };
+    $("#nextM").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); drawCal(); };
+    drawHosts(); drawCal();
+
+    $("#saveF").onclick = async () => {
+      const dates = [...F.dates].sort();
+      const err = $("#fErr");
+      if (!dates.length) { err.textContent = "Pick at least one night."; return; }
+      if (editing) {
+        const lost = m.dates.filter((d) => !F.dates.has(d) && S.responses.some((r) => r.meetingId === m.id && r.answers && r.answers[d]));
+        if (lost.length && !confirm(`People already answered for ${lost.map(shortDate).join(", ")}. Remove ${lost.length > 1 ? "those nights" : "that night"} anyway?`)) return;
+      }
+      const btn = $("#saveF"); btn.disabled = true; btn.textContent = "Saving...";
+      const body = { action: editing ? "update" : "create", id: editing ? m.id : undefined, host: F.host, dates,
+        time: $("#fTime").value || "", book: $("#fBook").value.trim(), author: $("#fAuthor").value.trim(), whiskey: $("#fWhiskey").value.trim(), notes: $("#fNotes").value.trim() };
+      try {
+        const r = await apiPost(body);
+        if (!r.ok) throw new Error(r.error);
+        close();
+        await refresh();
+        if (!editing) {
+          toast("Sent out. Now let the guys know.");
+          setTimeout(() => {
+            if (confirm("Send a message to the group text now?")) shareText(`Book club: ${F.host === S.me ? "I'm" : F.host + " is"} hosting next. Pick which nights work for you: ${SITE}`);
+          }, 300);
+        } else toast("Saved.");
+      } catch (e) {
+        btn.disabled = false; btn.textContent = editing ? "Save changes" : "Send it out";
+        err.textContent = e.message || "Couldn't save. Try again.";
+      }
+    };
+  }
+
+  /* ---------- add to home screen ---------- */
+  const A2HS = { evt: null };
+  const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function platform() {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+    if (ios) return /FBAN|FBAV|Instagram|GSA\/|LinkedInApp|Snapchat|Twitter|Line\//i.test(ua) ? "ios-inapp" : /CriOS|FxiOS|EdgiOS/.test(ua) ? "ios-other" : "ios";
+    return /Android/i.test(ua) ? "android" : "desktop";
+  }
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); A2HS.evt = e; });
+  window.addEventListener("appinstalled", () => { localStorage.setItem("bbbomaha.a2hs", "done"); });
+  const GLYPH = {
+    share: `<span class="glyph" aria-label="Share"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="#1a6fd6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V1.5M4.5 5 8 1.5 11.5 5"/><path d="M5 7.5H2.5v9h11v-9H11"/></svg></span>`,
+    plus: `<span class="glyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#1c1814" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="M8 5v6M5 8h6"/></svg></span>`,
+    dots: `<span class="glyph" aria-label="Menu"><svg width="6" height="16" viewBox="0 0 6 16" fill="#1c1814"><circle cx="3" cy="2.5" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="3" cy="13.5" r="1.6"/></svg></span>`
+  };
+  function a2hsSteps(pf) {
+    if (pf === "android" && A2HS.evt) return "";
+    if (pf === "android") return `<ol class="steps"><li><span>Tap the menu ${GLYPH.dots} at the top right of Chrome.</span></li><li><span>Tap <b>Add to Home screen</b> (it may say <b>Install app</b>).</span></li><li><span>Tap <b>Add</b>.</span></li></ol>`;
+    const where = pf === "ios-other" ? "in the address bar" : "at the bottom of Safari (top right on an iPad)";
+    return `${pf === "ios-inapp" ? `<p class="hint" style="margin-top:4px">This opened inside another app, which can't add it. Open the menu and choose <b>Open in Safari</b>, then:</p>` : ""}
+      <ol class="steps"><li><span>Tap the Share button ${GLYPH.share} ${where}.</span></li><li><span>Scroll down and tap <b>Add to Home Screen</b> ${GLYPH.plus}</span></li><li><span>Tap <b>Add</b>. The club shows up next to your other apps.</span></li></ol>
+      <p class="muted-note">The first time you open it from the home screen, pick your name once more.</p>`;
+  }
+  function openA2HS() {
+    const pf = platform();
+    localStorage.setItem("bbbomaha.a2hs", "shown");
+    const root = $("#overlayRoot");
+    root.innerHTML = `<div class="overlay a2hs" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="a2hsTitle">
+      <div class="sheet-head"><h2 id="a2hsTitle">Add it to your home screen</h2><button class="x" id="closeA" aria-label="Close">&times;</button></div>
+      <div class="a2hs-top"><img src="img/apple-touch-icon.png" alt=""><p>Add the book club to your phone and it opens like an app. No App Store, nothing to download.</p></div>
+      ${a2hsSteps(pf)}
+      <div class="sheet-foot">${pf === "android" && A2HS.evt ? `<button class="btn ghost" id="laterA">Not now</button><button class="btn primary" style="flex:1" id="installA">Add to home screen</button>` : `<button class="btn primary block" id="laterA">Got it</button>`}</div>
+    </div></div>`;
+    const close = () => { root.innerHTML = ""; document.body.style.overflow = ""; };
+    document.body.style.overflow = "hidden";
+    $("#closeA").onclick = close; $("#laterA").onclick = close;
+    $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
+    const inst = $("#installA");
+    if (inst) inst.onclick = async () => { const e = A2HS.evt; A2HS.evt = null; close(); e.prompt(); try { const c = await e.userChoice; if (c.outcome === "accepted") localStorage.setItem("bbbomaha.a2hs", "done"); } catch (err) {} };
+  }
+  function a2hsAvailable() { return !isStandalone() && platform() !== "desktop"; }
+  function maybeA2HS() {
+    $("#a2hsLinkWrap").hidden = !a2hsAvailable();
+    if (!a2hsAvailable() || localStorage.getItem("bbbomaha.a2hs") || !S.me) return;
+    setTimeout(() => { if (!$("#overlayRoot").innerHTML && S.me) openA2HS(); }, 1500);
+  }
+  $("#a2hsLink").onclick = () => openA2HS();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+  /* ---------- boot ---------- */
+  $("#meBtn").onclick = () => { if (confirm("Switch to a different name?")) { S.me = ""; localStorage.removeItem("bbbomaha.me"); S.drafts = {}; render(); } };
+  $("#brand").onclick = (e) => { e.preventDefault(); if (location.hash) location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); };
+  window.addEventListener("hashchange", () => {
+    if (!S.loaded || !S.me) return;
+    render();
+    const el = tabNow() === "library" && S.open != null && document.querySelector(`[data-open="${S.open}"]`);
+    if (el) { el.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); } else window.scrollTo(0, 0);
+  });
+  $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
+  setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !busy()) refresh(true); }, 60000);
+  fetch("old-scores.json?v=1").then((r) => r.json()).then((d) => { S.oldScores = d || []; if (S.loaded && !busy()) render(); }).catch(() => {});
+  refresh();
+})();
+</script>
+</body>
+</html>
