@@ -754,10 +754,23 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   }
 
   function rotationBlock() {
-    const list = rotation();
-    return `<div class="section-label">Hosting order</div><ol class="rotation">` + list.map((r, i) =>
-      `<li class="rot${i === 0 ? " next" : ""}"><span class="pos">${i + 1}</span>${av(r.name)}${esc(r.name)}<small>${i === 0 && !r.booked ? "Up next" : r.booked ? "On deck" : r.last ? "Last hosted " + monthYear(r.last) : "Hasn't hosted yet"}</small></li>`
-    ).join("") + `</ol>`;
+    // Hosts with a meeting in progress go first, then the rotation picks up after them.
+    const rot = rotation();
+    const hosting = [];
+    upcoming().forEach((m) => {
+      if (hosting.some((x) => x.name === m.host)) return;
+      const r = rot.find((x) => x.name === m.host);
+      if (r) hosting.push(Object.assign({}, r, { mtg: m }));
+    });
+    const list = hosting.concat(rot.filter((r) => !hosting.some((x) => x.name === r.name)));
+    let flagged = false;
+    return `<div class="section-label">Hosting order</div><ol class="rotation">` + list.map((r, i) => {
+      let label, hot = false;
+      if (r.mtg) { label = r.mtg.locked ? "Hosting " + shortDate(r.mtg.locked) : "Planning now"; hot = true; }
+      else if (!flagged) { label = "Up next"; flagged = hot = true; }
+      else label = r.last ? "Last hosted " + monthYear(r.last) : "Hasn't hosted yet";
+      return `<li class="rot${hot ? " next" : ""}"><span class="pos">${i + 1}</span>${av(r.name)}${esc(r.name)}<small>${label}</small></li>`;
+    }).join("") + `</ol>`;
   }
 
   /* ----- scores ----- */
