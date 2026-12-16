@@ -499,7 +499,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
   const shortDate = (s) => { const d = parse(s); return DOW[d.getDay()] + ", " + MON[d.getMonth()] + " " + d.getDate(); };
   const longDate = (s) => { const d = parse(s); return DOWL[d.getDay()] + ", " + MONL[d.getMonth()] + " " + d.getDate(); };
   const color = (name) => { const i = S.members.indexOf(name); let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[(i < 0 ? h : i) % COLORS.length]; };
-  const BADGES = ["chewy", "mark"];
+  const BADGES = ["chewy", "mark", "buey", "rob", "andy", "matt", "jon"];
   const av = (name) => { const k = String(name || "").toLowerCase();
     return BADGES.indexOf(k) >= 0 ? `<img class="av badge-img" src="img/badges/${k}.webp" alt="" width="28" height="28" loading="lazy" decoding="async">`
       : `<span class="av" style="background:${color(name)}">${esc((name || "?").charAt(0).toUpperCase())}</span>`; };
