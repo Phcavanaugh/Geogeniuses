@@ -29,7 +29,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(16px,env(safe-area-inset-top)) 2px 6px;color:var(--paper)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
 .brand svg{flex:none}
-.brand b{display:block;font:800 19px/1.05 var(--display);letter-spacing:-.01em}
+.brand b{display:block;font:800 clamp(16px,4.4vw,19px)/1.05 var(--display);letter-spacing:-.01em;white-space:nowrap}
 .brand small{display:block;font:700 10.5px/1.5 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--honey)}
 .me{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 12px 4px 4px;font-weight:700;font-size:14px;color:var(--paper)}
 .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font:800 13px/1 var(--body);color:#fff;flex:none}
@@ -94,7 +94,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
 .pill.yes{background:var(--yes);border:1.5px solid var(--yes);color:#fff}
 .pill.maybe{background:var(--maybe-bg);border:1.5px solid var(--maybe);color:#7a4f0e}
 .pill.no{background:var(--no-bg);border:1.5px solid #e3b8b0;color:#9a5148;text-decoration:line-through}
-.pill.me{outline:2px solid var(--ink);outline-offset:1px}
+.pill.mine{outline:2px solid var(--ink);outline-offset:1px}
 .lock-btn{border:0;background:var(--ink);color:var(--paper);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;margin-left:6px}
 
 .waiting{margin-top:10px;font-size:14px;color:var(--muted);line-height:1.45}
@@ -171,6 +171,51 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
 .loading{color:#d9c6a8;text-align:center;padding:50px 0;font-size:15px}
 .foot{color:#9c8667;font-size:12.5px;text-align:center;margin-top:26px;line-height:1.5}
 .foot a{color:#cdb898}
+
+/* Scores + library */
+.score-head{display:flex;align-items:baseline;gap:10px}
+.avg{font:800 44px/1 var(--display);color:var(--ink);letter-spacing:-.02em}
+.avg small{font:700 13px/1.3 var(--body);color:var(--muted);letter-spacing:0;display:block;margin-top:4px}
+.score-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:12px}
+.sc{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.sc .av{width:24px;height:24px;font-size:11px}
+.sc b{margin-left:auto;font-variant-numeric:tabular-nums}
+.sc.mine b{color:var(--amber-2)}
+.editor{margin-top:14px;padding:14px;border-radius:16px;background:var(--paper-2)}
+.editor .row{display:flex;align-items:center;gap:10px}
+.editor input[type=number]{width:96px;border:1.5px solid var(--line);border-radius:12px;padding:10px;font:800 22px/1 var(--display);text-align:center;background:#fff}
+.editor input[type=range]{flex:1;accent-color:var(--amber);height:28px}
+.scale-text{font-size:14px;line-height:1.45;margin:10px 0 12px;min-height:40px;color:var(--ink)}
+.scale-text b{color:var(--amber-2)}
+.scale-list{margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
+.scale-list li{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.scale-list li b{width:30px;flex:none;color:var(--amber-2)}
+details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13.5px}
+.lib-stats{color:#d9c6a8;font-size:14px;margin:-2px 2px 10px;line-height:1.45}
+.lib-stats b{color:var(--paper)}
+.sortbar{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.sortbar button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--paper);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.sortbar button.on{background:var(--honey);border-color:var(--honey);color:var(--oak)}
+.lib{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:16px;overflow:hidden}
+.lib-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid rgba(255,255,255,.07);color:var(--paper);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.lib-item:first-child .lib-row{border-top:0}
+.lib-row .num{font:700 12px/1.2 var(--body);color:var(--honey);width:52px;flex:none;letter-spacing:.04em}
+.lib-row .what{flex:1;min-width:0}
+.lib-row .what b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib-row .what span{display:block;font-size:12.5px;color:#cdb898;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;min-width:44px;text-align:center;font:800 15px/1 var(--display);padding:7px 6px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--paper)}
+.badge.hi{background:#3d7a4c;color:#fff}.badge.lo{background:#7a3a33;color:#fff}.badge.none{color:#8a7558;font-family:var(--body);font-size:13px}
+.lib-detail{padding:4px 14px 14px;background:rgba(0,0,0,.18)}
+.lib-detail .score-list{color:var(--paper)}
+.lib-detail .sc.mine b{color:var(--honey)}
+.lib-detail .editor{background:rgba(255,255,255,.06);color:var(--paper)}
+.lib-detail .scale-text{color:var(--paper)}
+.lib-detail .scale-text b{color:var(--honey)}
+.lib-detail .scale-list li{border-color:rgba(255,255,255,.1)}
+.lib-detail .scale-list li b,.lib-detail details summary{color:var(--honey)}
+.muted-note{font-size:13px;color:var(--muted);margin-top:8px}
+.lib-detail .muted-note{color:#cdb898}
+.peek{margin-top:10px}
 </style>
 </head>
 <body>
@@ -202,21 +247,38 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
   const API = (window.BOOKCLUB_API || "").trim();
   const PREVIEW = !API;
   const SITE = "https://geogeniuses.win/bookclub";
-  const DEFAULT_MEMBERS = ["Chris", "Szymon", "Pete", "Jof", "John", "Brian", "Joe", "Dana"];
+  const DEFAULT_MEMBERS = ["Szymon", "Chris", "Jof", "Pete", "Joe", "Dana", "John", "Brian"];
   const COLORS = ["#a9681c", "#3d6b7a", "#7a3d52", "#4d7a3d", "#6b4f9a", "#a8423a", "#2f6f63", "#8a6a2a", "#5b5f70", "#9a5a2f"];
   const LABEL = { yes: "Can do", maybe: "If needed", no: "Can't" };
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const DOWL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SCALE = [
+    [0, "This book should not exist – all copies should be destroyed."],
+    [10, "One of the worst books I’ve ever read – I’m going to throw my copy away."],
+    [20, "A dreadful book – one I ordinarily would not have finished."],
+    [30, "Just un-shitty enough to finish, but I will never recommend it to anyone."],
+    [40, "Not my cup of tea, but some people may enjoy this book for reasons I do not fully comprehend."],
+    [50, "Completely and utterly average. Not even bad enough to be memorable."],
+    [60, "A decent book. Nothing I’ll be raving about to friends, but it had more good qualities than bad."],
+    [70, "A few major flaws (or lots of minor ones) kept me from loving this book, but overall I really enjoyed it."],
+    [80, "I LOVED this book. I am going to keep an eye out for other books by this author."],
+    [90, "One or two minor quibbles/flaws from a total masterpiece. I would recommend it to almost everyone."],
+    [100, "Motherfucking perfection. This book completely changed my life and/or the way I view the world."]
+  ];
 
   const S = {
     me: localStorage.getItem("bbb.me") || "",
     members: DEFAULT_MEMBERS.slice(),
-    meetings: [], responses: [],
-    drafts: {},        // meetingId -> { answers: {date: a}, note }
+    meetings: [], responses: [], history: [], scores: [],
+    drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
     hostMode: {},      // meetingId -> true when a non-host opens host tools
+    peek: {},          // meeting number -> true once someone peeks at scores before scoring
+    editScore: {},     // meeting number -> true while editing your own score
+    open: null,        // meeting number expanded in the library
+    sort: "new", libAll: false,
     loaded: false
   };
   const $ = (s, el) => (el || document).querySelector(s);
@@ -230,10 +292,14 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
   const today = () => ymd(new Date());
   const shortDate = (s) => { const d = parse(s); return DOW[d.getDay()] + ", " + MON[d.getMonth()] + " " + d.getDate(); };
   const longDate = (s) => { const d = parse(s); return DOWL[d.getDay()] + ", " + MONL[d.getMonth()] + " " + d.getDate(); };
-  const pastDate = (s) => { const d = parse(s); return MON[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear(); };
-  const color = (name) => { const i = S.members.indexOf(name); return COLORS[(i < 0 ? name.length : i) % COLORS.length]; };
+  const color = (name) => { const i = S.members.indexOf(name); let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[(i < 0 ? h : i) % COLORS.length]; };
   const av = (name) => `<span class="av" style="background:${color(name)}">${esc((name || "?").charAt(0).toUpperCase())}</span>`;
   const short3 = (name) => name.length <= 4 ? name : name.slice(0, 3);
+  const fmtScore = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  function roman(n) {
+    const map = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+    let s = ""; for (const [v, r] of map) while (n >= v) { s += r; n -= v; } return s;
+  }
   function fmtTime(t) {
     if (!t) return "";
     const m = /^(\d{1,2}):(\d{2})$/.exec(t);
@@ -241,6 +307,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     let h = +m[1]; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
     return h + (m[2] === "00" ? "" : ":" + m[2]) + " " + ap;
   }
+  const byLine = (book, author) => esc(book || "") + (author ? `<span style="font-weight:600;color:var(--muted);font-style:normal;font-family:var(--body);font-size:15px;display:block;margin-top:3px">by ${esc(author)}</span>` : "");
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600);
@@ -256,28 +323,41 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
 
   /* ---------- backend (Apps Script, or local preview) ---------- */
   const Local = {
-    load() { try { return JSON.parse(localStorage.getItem("bbb.preview") || "") } catch (e) { return null } },
-    db() { return this.load() || { meetings: [], responses: [] }; },
+    db() { try { return Object.assign({ meetings: [], responses: [], history: [], scores: [] }, JSON.parse(localStorage.getItem("bbb.preview") || "{}")); } catch (e) { return { meetings: [], responses: [], history: [], scores: [] }; } },
     save(db) { localStorage.setItem("bbb.preview", JSON.stringify(db)); },
-    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
+    all() { const db = this.db(); return { ok: true, members: DEFAULT_MEMBERS.slice(), history: db.history, scores: db.scores, meetings: db.meetings.filter((m) => m.status !== "cancelled"), responses: db.responses }; },
+    sync(db, m) {
+      const i = db.history.findIndex((h) => h.meetingId === m.id);
+      if (!m.locked || m.status === "cancelled") { if (i >= 0) db.history.splice(i, 1); return; }
+      const n = i >= 0 ? db.history[i].n : db.history.reduce((a, h) => Math.max(a, h.n), 0) + 1;
+      const row = { n, year: +m.locked.slice(0, 4), month: +m.locked.slice(5, 7), book: m.book, author: m.author, host: m.host, meetingId: m.id };
+      if (i >= 0) db.history[i] = row; else db.history.push(row);
+    },
     post(b) {
       const db = this.db(); const now = new Date().toISOString();
+      if (b.action === "score") {
+        const i = db.scores.findIndex((x) => x[0] === b.n && x[1] === b.name);
+        if (i >= 0) db.scores.splice(i, 1);
+        if (b.score !== "") db.scores.push([b.n, b.name, +b.score]);
+        this.save(db); return { ok: true };
+      }
       if (b.action === "create") {
         const id = Math.random().toString(36).slice(2, 10);
-        db.meetings.push({ id, host: b.host, book: b.book || "", time: b.time || "", notes: b.notes || "", dates: b.dates.slice().sort(), locked: "", status: "open", created: now });
+        db.meetings.push({ id, host: b.host, book: b.book || "", author: b.author || "", time: b.time || "", notes: b.notes || "", dates: b.dates.slice().sort(), locked: "", status: "open", created: now });
         this.save(db); return { ok: true, id };
       }
       const m = db.meetings.find((x) => x.id === b.id);
       if (!m) return { ok: false, error: "That meeting is gone." };
-      if (b.action === "update") { Object.assign(m, { host: b.host, book: b.book, time: b.time, notes: b.notes, dates: b.dates.slice().sort() }); if (m.dates.indexOf(m.locked) < 0) { m.locked = ""; m.status = "open"; } }
+      if (b.action === "update") { Object.assign(m, { host: b.host, book: b.book, author: b.author, time: b.time, notes: b.notes, dates: b.dates.slice().sort() }); if (m.dates.indexOf(m.locked) < 0) { m.locked = ""; m.status = "open"; } }
       if (b.action === "respond") {
         let r = db.responses.find((x) => x.meetingId === m.id && x.name === b.name);
         if (!r) { r = { meetingId: m.id, name: b.name }; db.responses.push(r); }
-        r.answers = {}; m.dates.forEach((d) => { if (b.answers[d]) r.answers[d] = b.answers[d]; }); r.note = b.note || ""; r.updated = now;
+        r.answers = {}; m.dates.forEach((d) => { if (b.answers[d]) r.answers[d] = b.answers[d]; }); r.note = b.note || "";
       }
       if (b.action === "lock") { m.locked = b.date; m.status = "set"; }
       if (b.action === "unlock") { m.locked = ""; m.status = "open"; }
       if (b.action === "cancel") { m.status = "cancelled"; }
+      this.sync(db, m);
       this.save(db); return { ok: true };
     }
   };
@@ -299,29 +379,31 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       if (!d.ok) throw new Error(d.error || "Couldn't load.");
       S.members = d.members && d.members.length ? d.members : DEFAULT_MEMBERS.slice();
       S.meetings = d.meetings || []; S.responses = d.responses || [];
-      // Keep unsaved taps; otherwise follow the Sheet.
+      S.history = (d.history || []).slice().sort((a, b) => a.n - b.n);
+      S.scores = d.scores || [];
       Object.keys(S.drafts).forEach((id) => { if (!S.drafts[id].dirty && S.saving[id] !== "saving") delete S.drafts[id]; });
       S.loaded = true;
       if (S.me && S.members.indexOf(S.me) < 0) { S.me = ""; localStorage.removeItem("bbb.me"); }
-      render();
+      if (!busy()) render();
     } catch (e) {
       if (!quiet || !S.loaded) app.innerHTML = `<div class="card"><h3 style="margin-top:0">Couldn't reach the sheet</h3><p class="hint">${esc(e.message || e)}</p><button class="btn primary" id="retry">Try again</button></div>`;
       const b = $("#retry"); if (b) b.onclick = () => refresh();
     }
   }
+  const busy = () => { const a = document.activeElement; return a && (a.classList.contains("note-in") || a.classList.contains("score-num")); };
 
   /* ---------- derived data ---------- */
-  function classify() {
-    const t = today(); const up = [], past = [];
-    S.meetings.forEach((m) => {
-      const live = m.locked ? m.locked >= t : m.dates.some((d) => d >= t);
-      (live ? up : past).push(m);
-    });
-    const key = (m) => m.locked || m.dates.find((d) => d >= today()) || m.dates[0] || "";
-    up.sort((a, b) => key(a).localeCompare(key(b)));
-    const pkey = (m) => m.locked || m.dates[m.dates.length - 1] || "";
-    past.sort((a, b) => pkey(b).localeCompare(pkey(a)));
-    return { up, past };
+  function isLive(m) { const t = today(); return m.locked ? m.locked >= t : m.dates.some((d) => d >= t); }
+  function upcoming() {
+    const key = (m) => m.locked || m.dates.find((d) => d >= today()) || "";
+    return S.meetings.filter(isLive).sort((a, b) => key(a).localeCompare(key(b)));
+  }
+  const maxN = () => S.history.reduce((a, h) => Math.max(a, h.n), 0);
+  function meetingNumber(m, up) {
+    const h = S.history.find((x) => x.meetingId === m.id);
+    if (h) return h.n;
+    const open = up.filter((x) => !S.history.some((y) => y.meetingId === x.id));
+    return maxN() + 1 + open.indexOf(m);
   }
   function responsesFor(m) {
     const map = {};
@@ -347,19 +429,30 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     live.sort((a, b) => b.can - a.can || b.yes - a.yes || a.no - b.no || a.date.localeCompare(b.date));
     return live[0].date;
   }
+  // Hosting order is the Members tab order. Next host = whoever follows the most recent host.
   function rotation() {
-    // Who has gone longest without hosting. Never-hosted first, in Members order.
-    const last = {};
-    S.meetings.forEach((m) => {
-      const when = m.locked || m.dates[0] || m.created || "";
-      if (!last[m.host] || when > last[m.host]) last[m.host] = when;
-    });
-    const t = today();
-    const upcomingHosts = new Set(S.meetings.filter((m) => (m.locked ? m.locked >= t : m.dates.some((d) => d >= t))).map((m) => m.host));
-    const list = S.members.map((n, i) => ({ name: n, last: last[n] || "", i, booked: upcomingHosts.has(n) }));
-    list.sort((a, b) => (a.booked - b.booked) || (a.last ? 1 : 0) - (b.last ? 1 : 0) || a.last.localeCompare(b.last) || a.i - b.i);
-    return list;
+    const order = S.members;
+    const seq = S.history.map((h) => h.host).concat(upcoming().filter((m) => !S.history.some((h) => h.meetingId === m.id)).map((m) => m.host));
+    let last = "";
+    for (let i = seq.length - 1; i >= 0; i--) if (order.indexOf(seq[i]) >= 0) { last = seq[i]; break; }
+    const start = last ? (order.indexOf(last) + 1) % order.length : 0;
+    const lastHosted = {};
+    S.history.forEach((h) => { if (!lastHosted[h.host] || h.n > lastHosted[h.host].n) lastHosted[h.host] = h; });
+    const booked = new Set(upcoming().map((m) => m.host));
+    return order.map((_, i) => order[(start + i) % order.length]).map((name) => ({ name, last: lastHosted[name], booked: booked.has(name) }));
   }
+  function nextHost() { return (rotation()[0] || { name: S.me }).name; }
+  function scoresFor(n) { return S.scores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
+  function avgFor(n) { const s = scoresFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  function myScore(n) { const x = S.scores.find((y) => y[0] === n && y[1] === S.me); return x ? +x[2] : null; }
+  function isDone(h) {
+    const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
+    if (m && m.locked) return m.locked <= today();
+    const now = new Date();
+    return h.year < now.getFullYear() || (h.year === now.getFullYear() && h.month <= now.getMonth() + 1);
+  }
+  const monthYear = (h) => MON[(h.month || 1) - 1] + " " + h.year;
+  const scaleFor = (v) => { const k = Math.max(0, Math.min(100, Math.floor(v / 10) * 10)); return SCALE.find((s) => s[0] === k)[1]; };
 
   /* ---------- render ---------- */
   function render() {
@@ -380,49 +473,125 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
   }
 
   function renderHome() {
-    const { up, past } = classify();
+    const up = upcoming();
     let h = "";
     if (!up.length) {
-      const next = rotation()[0];
+      const next = nextHost();
       h += `<div class="empty">
         <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="36" fill="rgba(233,180,90,.12)"/><path d="M24 24h26l-3.4 27.5a4 4 0 0 1-4 3.5H31.4a4 4 0 0 1-4-3.5z" fill="none" stroke="#e9b45a" stroke-width="2.5" stroke-linejoin="round"/><path d="M26.2 38h21.6l-1.5 12.8a2.6 2.6 0 0 1-2.6 2.3H30.3a2.6 2.6 0 0 1-2.6-2.3z" fill="#c9822b"/><rect x="31" y="31" width="9" height="9" rx="2" fill="rgba(248,241,228,.55)" transform="rotate(12 35.5 35.5)"/></svg>
-        <p>No meeting on the books yet.${next ? `<br>Next up to host: <b style="color:var(--paper)">${esc(next.name)}</b>` : ""}</p>
-        <button class="btn primary" id="planBtn">Plan the next meeting</button></div>`;
+        <p>Meeting ${roman(maxN() + 1)} isn't on the books yet.<br>Next up to host: <b style="color:var(--paper)">${esc(next)}</b></p>
+        <button class="btn primary" id="planBtn">${next === S.me ? "Pick my nights" : "Plan the next meeting"}</button></div>`;
     } else {
       h += `<div class="section-label">${up.length > 1 ? "Coming up" : "Next meeting"}</div>`;
-      h += up.map(meetingCard).join("");
+      h += up.map((m) => meetingCard(m, up)).join("");
       h += `<button class="btn light block" id="planBtn" style="margin-top:4px">Plan another meeting</button>`;
     }
+    h += lastMeetingBlock();
     h += rotationBlock();
-    if (past.length) {
-      h += `<div class="section-label">Past meetings</div><div class="past">` + past.slice(0, 24).map((m) => {
-        const d = m.locked || m.dates[m.dates.length - 1];
-        return `<div class="past-row"><div class="when">${d ? pastDate(d) : ""}</div>${av(m.host)}<div class="what"><b>${esc(m.book || "Book not listed")}</b><span>at ${esc(m.host)}'s${m.locked ? "" : " (date never locked)"}</span></div></div>`;
-      }).join("") + `</div>`;
-    }
+    h += libraryBlock();
     app.innerHTML = h;
     wireHome();
   }
 
   function rotationBlock() {
     const list = rotation();
-    if (!S.meetings.length) return "";
     return `<div class="section-label">Hosting rotation</div><div class="rotation">` + list.map((r, i) =>
-      `<span class="rot${i === 0 && !r.booked ? " next" : ""}">${av(r.name)}${esc(r.name)} <small>${r.booked ? "on deck" : r.last ? "last " + MON[parse(r.last.slice(0, 10)).getMonth()] + " " + parse(r.last.slice(0, 10)).getFullYear() : "hasn't hosted"}</small></span>`
+      `<span class="rot${i === 0 ? " next" : ""}">${av(r.name)}${esc(r.name)} <small>${i === 0 && !r.booked ? "up next" : r.booked ? "on deck" : r.last ? "last " + monthYear(r.last) : "hasn't hosted"}</small></span>`
     ).join("") + `</div>`;
   }
 
-  function meetingCard(m) {
+  /* ----- scores ----- */
+  function scoreSummary(n, dark) {
+    const list = scoresFor(n).sort((a, b) => b.score - a.score);
+    if (!list.length) return `<div class="muted-note">No scores yet.</div>`;
+    const avg = avgFor(n);
+    return `<div class="score-head"><div class="avg" ${dark ? 'style="color:var(--paper)"' : ""}>${fmtScore(avg)}<small ${dark ? 'style="color:#cdb898"' : ""}>average of ${list.length}</small></div></div>
+      <div class="score-list">${list.map((x) => `<div class="sc${x.name === S.me ? " mine" : ""}">${av(x.name)}<span>${esc(x.name)}</span><b>${fmtScore(x.score)}</b></div>`).join("")}</div>`;
+  }
+  function scoreEditor(n) {
+    const mine = myScore(n);
+    const v = mine == null ? 50 : mine;
+    return `<div class="editor" data-n="${n}">
+      <div class="row"><input class="score-num" type="number" inputmode="decimal" min="0" max="100" step="any" value="${mine == null ? "" : fmtScore(mine)}" placeholder="0-100" aria-label="Your score">
+      <input class="score-range" type="range" min="0" max="100" step="1" value="${Math.round(v)}" aria-label="Score slider"></div>
+      <div class="scale-text">${mine == null ? "Slide or type a score." : `<b>${Math.floor(mine / 10) * 10}s:</b> ` + esc(scaleFor(mine))}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary small score-save">${mine == null ? "Save my score" : "Update my score"}</button>
+      ${mine != null ? `<button class="link-btn score-clear">Remove my score</button>` : ""}</div>
+      <details style="margin-top:12px"><summary>The scale</summary><ul class="scale-list">${SCALE.map((s) => `<li><b>${s[0]}</b><span>${esc(s[1])}</span></li>`).join("")}</ul></details>
+    </div>`;
+  }
+  function lastMeetingBlock() {
+    const done = S.history.filter(isDone);
+    const h = done[done.length - 1];
+    if (!h) return "";
+    const mine = myScore(h.n);
+    const show = mine != null || S.peek[h.n];
+    let x = `<div class="section-label">Score the last book</div><section class="card" data-score-card="${h.n}">
+      <div class="kicker">Meeting ${roman(h.n)} · ${monthYear(h)} at ${esc(h.host)}'s</div>
+      <div class="m-head" style="margin-top:2px"><div style="min-width:0"><h2>${byLine(h.book || "Book not listed", h.author)}</h2></div></div>`;
+    if (mine == null || S.editScore[h.n]) {
+      x += `<h3>${mine == null ? "Your score" : "Change your score"}</h3>` + scoreEditor(h.n);
+    } else {
+      x += `<div class="muted-note" style="margin-top:12px">You gave it <b style="color:var(--ink)">${fmtScore(mine)}</b>. <button class="link-btn" data-edit-score="${h.n}">Change</button></div>`;
+    }
+    if (show) x += `<h3>The verdict</h3>` + scoreSummary(h.n);
+    else {
+      const c = scoresFor(h.n).length;
+      x += `<div class="muted-note peek">${c ? `${c} ${c === 1 ? "guy has" : "guys have"} scored it. Scores stay hidden until you add yours.` : "Nobody has scored it yet."} ${c ? `<button class="link-btn" data-peek="${h.n}">Peek anyway</button>` : ""}</div>`;
+    }
+    return x + `</section>`;
+  }
+
+  /* ----- library ----- */
+  function libraryBlock() {
+    if (!S.history.length) return "";
+    const rows = S.history.slice();
+    const scored = rows.filter((h) => scoresFor(h.n).length >= 3);
+    const fav = scored.slice().sort((a, b) => avgFor(b.n) - avgFor(a.n))[0];
+    const worst = scored.slice().sort((a, b) => avgFor(a.n) - avgFor(b.n))[0];
+    if (S.sort === "new") rows.sort((a, b) => b.n - a.n);
+    if (S.sort === "hi") rows.sort((a, b) => (avgFor(b.n) ?? -1) - (avgFor(a.n) ?? -1) || b.n - a.n);
+    if (S.sort === "lo") rows.sort((a, b) => (avgFor(a.n) ?? 999) - (avgFor(b.n) ?? 999) || b.n - a.n);
+    if (S.sort === "mine") rows.sort((a, b) => (hostedBy(b) - hostedBy(a)) || b.n - a.n);
+    const limit = S.libAll ? rows.length : 15;
+    const first = S.history[0];
+    let x = `<div class="section-label">The library</div>
+      <div class="lib-stats"><b>${S.history.length}</b> meetings since ${monthYear(first)}.${fav ? ` Club favorite: <b>${esc(fav.book)}</b> (${fmtScore(avgFor(fav.n))}).` : ""}${worst ? ` Most hated: <b>${esc(worst.book)}</b> (${fmtScore(avgFor(worst.n))}).` : ""}</div>
+      <div class="sortbar">${[["new", "Newest"], ["hi", "Highest rated"], ["lo", "Lowest rated"], ["mine", "My picks"]].map(([k, l]) => `<button data-sort="${k}" class="${S.sort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="lib">`;
+    x += rows.slice(0, limit).map((h) => {
+      const avg = avgFor(h.n);
+      const cls = avg == null ? "none" : avg >= 80 ? "hi" : avg < 40 ? "lo" : "";
+      const open = S.open === h.n;
+      let r = `<div class="lib-item"><button class="lib-row" data-open="${h.n}" aria-expanded="${open}"><span class="num">${roman(h.n)}</span>
+        <span class="what"><b>${esc(h.book || "Book not listed")}</b><span>${h.author ? esc(h.author) + " · " : ""}${esc(h.host)} · ${monthYear(h)}</span></span>
+        <span class="badge ${cls}">${avg == null ? "--" : fmtScore(avg)}</span></button>`;
+      if (open) {
+        r += `<div class="lib-detail">${scoreSummary(h.n, true)}`;
+        if (isDone(h)) r += S.editScore[h.n] ? scoreEditor(h.n) : myScore(h.n) == null ? `<div class="muted-note"><button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Add my score</button></div>` : `<div class="muted-note">Your score: <b style="color:var(--paper)">${fmtScore(myScore(h.n))}</b> <button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Change</button></div>`;
+        r += `</div>`;
+      }
+      return r + `</div>`;
+    }).join("");
+    x += `</div>`;
+    if (rows.length > limit) x += `<button class="btn light block" id="libMore" style="margin-top:10px">Show all ${rows.length}</button>`;
+    return x;
+  }
+  const hostedBy = (h) => (h.host === S.me ? 1 : 0);
+
+  /* ----- meeting card ----- */
+  function meetingCard(m, up) {
     const isHost = m.host === S.me;
     const host = isHost || S.hostMode[m.id];
     const stats = dateStats(m);
     const best = m.locked ? "" : bestDate(stats);
     const resp = responsesFor(m);
+    const num = meetingNumber(m, up);
     const meta = [m.time ? fmtTime(m.time) : "", `at ${isHost ? "your place" : esc(m.host) + "'s"}`].filter(Boolean).join(" · ");
     let h = `<section class="card meeting" data-id="${esc(m.id)}">
       <div class="m-head">${av(m.host)}<div style="min-width:0">
-        <div class="kicker">${isHost ? "You're hosting" : esc(m.host) + " is hosting"}</div>
-        <h2 class="${m.book ? "" : "tbd"}">${esc(m.book || "Book to be announced")}</h2>
+        <div class="kicker">Meeting ${roman(num)} · ${isHost ? "You're hosting" : esc(m.host) + " is hosting"}</div>
+        <h2 class="${m.book ? "" : "tbd"}">${m.book ? byLine(m.book, m.author) : "Book to be announced"}</h2>
         <div class="meta">${meta}</div></div></div>
       ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ""}`;
 
@@ -432,7 +601,6 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
         <div class="actions"><a class="btn light small" target="_blank" rel="noopener" href="${gcalUrl(m)}">Add to Google Calendar</a><button class="btn light small" data-act="ics">Add to iPhone calendar</button></div></div>`;
     }
 
-    // My answers
     const mine = answersFor(m, S.me);
     const draft = S.drafts[m.id];
     const myNote = draft ? draft.note : ((resp[S.me] && resp[S.me].note) || "");
@@ -451,7 +619,6 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       h += `<div style="margin-top:12px"><button class="link-btn" data-act="showmine">Change my answers</button></div>`;
     }
 
-    // Everyone
     h += `<h3>Who can make it</h3>
       <div class="legend"><span><i style="background:var(--yes)"></i>Can do</span><span><i style="background:var(--maybe-bg);border:1.5px solid var(--maybe)"></i>If needed</span><span><i style="background:var(--no-bg);border:1.5px solid #e3b8b0"></i>Can't</span><span><i style="border:1.5px dashed var(--none)"></i>No answer</span></div>`;
     h += stats.filter((s) => !s.past || s.date === m.locked).map((s) => {
@@ -460,7 +627,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       const count = `<b>${s.can}</b> of ${S.members.length} can${s.maybe ? ` <span>(${s.maybe} if needed)</span>` : ""}`;
       const lock = host && !m.locked ? `<button class="lock-btn" data-lock="${s.date}">Lock in</button>` : "";
       return `<div class="drow${cls}"><div class="drow-top"><span class="when">${shortDate(s.date)}</span>${tag}<span class="count">${count}</span>${lock}</div>
-        <div class="pills">${S.members.map((n) => { const a = answersFor(m, n)[s.date] || ""; return `<span class="pill ${a}${n === S.me ? " me" : ""}" title="${esc(n)}: ${a ? LABEL[a] : "no answer yet"}">${esc(short3(n))}</span>`; }).join("")}</div></div>`;
+        <div class="pills">${S.members.map((n) => { const a = answersFor(m, n)[s.date] || ""; return `<span class="pill ${a}${n === S.me ? " mine" : ""}" title="${esc(n)}: ${a ? LABEL[a] : "no answer yet"}">${esc(short3(n))}</span>`; }).join("")}</div></div>`;
     }).join("");
 
     const waiting = S.members.filter((n) => { const a = answersFor(m, n); return !liveDates.some((d) => a[d]); });
@@ -470,7 +637,6 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       h += `<div class="waiting">${waiting.length ? `Waiting on <b>${waiting.map(esc).join(", ")}</b>.` : "Everyone has answered."}</div>`;
     }
 
-    // Host tools
     if (host) {
       h += `<div class="host-tools"><div class="label">${isHost ? "Host tools" : "Host tools (helping " + esc(m.host) + ")"}${!m.locked ? ". Tap Lock in on a night once it's settled." : ""}</div>
         ${!m.locked && waiting.length ? `<button class="btn dark small" data-act="nudge">Text a reminder</button>` : ""}
@@ -502,6 +668,35 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       card.querySelectorAll("[data-lock]").forEach((b) => (b.onclick = () => lockDate(m, b.dataset.lock)));
       card.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(m, b.dataset.act)));
     });
+    app.querySelectorAll(".editor").forEach(wireEditor);
+    app.querySelectorAll("[data-peek]").forEach((b) => (b.onclick = () => { S.peek[+b.dataset.peek] = true; render(); }));
+    app.querySelectorAll("[data-edit-score]").forEach((b) => (b.onclick = () => { S.editScore[+b.dataset.editScore] = true; render(); }));
+    app.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { S.sort = b.dataset.sort; render(); }));
+    app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { const n = +b.dataset.open; S.open = S.open === n ? null : n; render(); }));
+    const more = $("#libMore"); if (more) more.onclick = () => { S.libAll = true; render(); };
+  }
+  function wireEditor(ed) {
+    const n = +ed.dataset.n;
+    const num = ed.querySelector(".score-num"), rng = ed.querySelector(".score-range"), txt = ed.querySelector(".scale-text");
+    const show = (v) => { txt.innerHTML = isNaN(v) ? "Slide or type a score." : `<b>${Math.max(0, Math.min(100, Math.floor(v / 10) * 10))}s:</b> ` + esc(scaleFor(v)); };
+    rng.oninput = () => { num.value = rng.value; show(+rng.value); };
+    num.oninput = () => { const v = parseFloat(num.value); if (!isNaN(v)) rng.value = Math.round(Math.max(0, Math.min(100, v))); show(v); };
+    ed.querySelector(".score-save").onclick = async (e) => {
+      const v = parseFloat(num.value);
+      if (isNaN(v) || v < 0 || v > 100) return toast("Pick a score from 0 to 100.");
+      e.target.disabled = true; e.target.textContent = "Saving...";
+      const r = await apiPost({ action: "score", n, score: String(v) }).catch(() => ({ ok: false }));
+      if (!r.ok) { e.target.disabled = false; e.target.textContent = "Save my score"; return toast(r.error || "Couldn't save. Try again."); }
+      S.scores = S.scores.filter((x) => !(x[0] === n && x[1] === S.me)).concat([[n, S.me, v]]);
+      S.editScore[n] = false; render(); toast("Score saved.");
+    };
+    const clr = ed.querySelector(".score-clear");
+    if (clr) clr.onclick = async () => {
+      if (!confirm("Remove your score for this book?")) return;
+      const r = await apiPost({ action: "score", n, score: "" }).catch(() => ({ ok: false }));
+      if (!r.ok) return toast(r.error || "Couldn't remove it.");
+      S.scores = S.scores.filter((x) => !(x[0] === n && x[1] === S.me)); S.editScore[n] = false; render();
+    };
   }
 
   /* ---------- answers ---------- */
@@ -534,7 +729,6 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     try {
       const r = await apiPost({ action: "respond", id: m.id, answers: d.answers, note: d.note });
       if (!r.ok) throw new Error(r.error);
-      // Mirror locally so the grid is right without waiting for a reload.
       let mine = S.responses.find((x) => x.meetingId === m.id && x.name === S.me);
       if (!mine) { mine = { meetingId: m.id, name: S.me }; S.responses.push(mine); }
       mine.answers = Object.assign({}, d.answers); mine.note = d.note;
@@ -543,15 +737,8 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     } catch (e) {
       S.saving[m.id] = "error";
     }
-    updateSaveState(m);
-  }
-  function updateSaveState(m) {
-    // Avoid re-rendering while someone is typing a note.
     const el = document.querySelector(`.meeting[data-id="${m.id}"] .save-state`);
-    if (document.activeElement && document.activeElement.classList.contains("note-in")) {
-      if (el) { el.textContent = saveText(m.id); el.classList.toggle("err", S.saving[m.id] === "error"); }
-      return;
-    }
+    if (busy()) { if (el) { el.textContent = saveText(m.id); el.classList.toggle("err", S.saving[m.id] === "error"); } return; }
     render();
   }
 
@@ -560,9 +747,10 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     if (!confirm(`Lock in ${longDate(date)} for everyone?`)) return;
     const r = await apiPost({ action: "lock", id: m.id, date });
     if (!r.ok) return toast(r.error || "Couldn't lock it in.");
-    m.locked = date; m.status = "set"; render();
+    await refresh();
     toast("Locked in. Let the guys know.");
-    setTimeout(() => { if (confirm("Send the date to the group text now?")) shareText(announceText(m)); }, 300);
+    const fresh = S.meetings.find((x) => x.id === m.id) || m;
+    setTimeout(() => { if (confirm("Send the date to the group text now?")) shareText(announceText(fresh)); }, 300);
   }
   async function act(m, what) {
     if (what === "hostmode") { S.hostMode[m.id] = true; return render(); }
@@ -579,17 +767,17 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       if (!confirm("Unlock the date so people can keep answering?")) return;
       const r = await apiPost({ action: "unlock", id: m.id });
       if (!r.ok) return toast(r.error || "Couldn't unlock.");
-      m.locked = ""; m.status = "open"; return render();
+      return refresh();
     }
     if (what === "cancel") {
       if (!confirm(`Cancel this meeting at ${m.host}'s? It comes off the list for everyone.`)) return;
       const r = await apiPost({ action: "cancel", id: m.id });
       if (!r.ok) return toast(r.error || "Couldn't cancel.");
-      S.meetings = S.meetings.filter((x) => x.id !== m.id); render(); toast("Meeting cancelled.");
+      await refresh(); toast("Meeting cancelled.");
     }
   }
   function announceText(m) {
-    return `Book club is set: ${longDate(m.locked)}${m.time ? " at " + fmtTime(m.time) : ""}, at ${m.host}'s.${m.book ? " Book: " + m.book + "." : ""} Details: ${SITE}`;
+    return `Book club is set: ${longDate(m.locked)}${m.time ? " at " + fmtTime(m.time) : ""}, at ${m.host}'s.${m.book ? " Book: " + m.book + (m.author ? " by " + m.author : "") + "." : ""} Details: ${SITE}`;
   }
   function eventTimes(m) {
     const t = /^(\d{1,2}):(\d{2})$/.exec(m.time || "") ? m.time : "19:00";
@@ -599,10 +787,10 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     const f = (d) => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
     return { start: f(start), end: f(end) };
   }
+  function eventDetails(m) { return (m.book ? "Book: " + m.book + (m.author ? " by " + m.author : "") + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE; }
   function gcalUrl(m) {
     const t = eventTimes(m);
-    const p = new URLSearchParams({ action: "TEMPLATE", text: "Books, Bourbon & Beer at " + m.host + "'s", dates: t.start + "/" + t.end, ctz: "America/Chicago",
-      details: (m.book ? "Book: " + m.book + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE });
+    const p = new URLSearchParams({ action: "TEMPLATE", text: "Books, Bourbon & Beer at " + m.host + "'s", dates: t.start + "/" + t.end, ctz: "America/Chicago", details: eventDetails(m) });
     return "https://calendar.google.com/calendar/render?" + p.toString();
   }
   function downloadIcs(m) {
@@ -611,8 +799,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//geogeniuses//bookclub//EN", "BEGIN:VEVENT",
       "UID:bbb-" + m.id + "@geogeniuses.win", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
       "DTSTART;TZID=America/Chicago:" + t.start, "DTEND;TZID=America/Chicago:" + t.end,
-      "SUMMARY:" + e("Books, Bourbon & Beer at " + m.host + "'s"),
-      "DESCRIPTION:" + e((m.book ? "Book: " + m.book + "\n" : "") + (m.notes ? m.notes + "\n" : "") + SITE),
+      "SUMMARY:" + e("Books, Bourbon & Beer at " + m.host + "'s"), "DESCRIPTION:" + e(eventDetails(m)),
       "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
@@ -622,13 +809,12 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
   /* ---------- plan / edit form ---------- */
   function openForm(m) {
     const editing = !!m;
-    const rot = rotation();
-    const suggested = (rot.find((r) => !r.booked) || rot[0] || { name: S.me }).name;
+    const suggested = nextHost();
     const F = {
       host: editing ? m.host : S.me,
       dates: new Set(editing ? m.dates : []),
       time: editing ? (m.time || "19:00") : "19:00",
-      book: editing ? m.book : "", notes: editing ? m.notes : ""
+      book: editing ? m.book : "", author: editing ? (m.author || "") : "", notes: editing ? m.notes : ""
     };
     const first = F.dates.size ? parse([...F.dates].sort()[0]) : new Date();
     let view = new Date(first.getFullYear(), first.getMonth(), 1);
@@ -638,7 +824,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
 
     const root = $("#overlayRoot");
     root.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${editing ? "Edit meeting" : "Plan a meeting"}">
-      <div class="sheet-head"><h2>${editing ? "Edit meeting" : "Plan the next meeting"}</h2><button class="x" id="closeF" aria-label="Close">&times;</button></div>
+      <div class="sheet-head"><h2>${editing ? "Edit meeting" : "Plan meeting " + roman(maxN() + 1 + upcoming().filter((x) => !S.history.some((h) => h.meetingId === x.id)).length)}</h2><button class="x" id="closeF" aria-label="Close">&times;</button></div>
       <div class="field"><div class="lab">Who's hosting?</div>${editing ? "" : `<div class="help">Next up by rotation: ${esc(suggested)}${suggested === S.me ? " (that's you)" : ""}</div>`}
         <div class="chips" id="hostChips"></div></div>
       <div class="field"><div class="lab">Which nights is the house open?</div><div class="help">Tap every night that works for the host. Everyone else picks from these.</div>
@@ -646,7 +832,8 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
         <div class="cal-grid" id="calGrid"></div></div>
         <div class="picked" id="picked"></div></div>
       <div class="field"><label for="fTime">Start time</label><input type="time" id="fTime" value="${esc(F.time)}"></div>
-      <div class="field"><label for="fBook">Book <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fBook" maxlength="150" placeholder="Title and author" value="${esc(F.book)}"></div>
+      <div class="field"><label for="fBook">Book <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fBook" maxlength="150" placeholder="Title" value="${esc(F.book)}"></div>
+      <div class="field"><label for="fAuthor">Author <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input type="text" id="fAuthor" maxlength="100" placeholder="Author" value="${esc(F.author)}"></div>
       <div class="field"><label for="fNotes">Notes <span style="font-weight:500;color:var(--muted)">(optional)</span></label><textarea id="fNotes" maxlength="500" placeholder="Address, what to bring, parking, anything else">${esc(F.notes)}</textarea></div>
       <div class="form-err" id="fErr"></div>
       <div class="sheet-foot"><button class="btn ghost" id="cancelF">Cancel</button><button class="btn primary" style="flex:1" id="saveF">${editing ? "Save changes" : "Send it out"}</button></div>
@@ -657,7 +844,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
     $("#ov").onclick = (e) => { if (e.target.id === "ov") close(); };
 
     function drawHosts() {
-      $("#hostChips").innerHTML = S.members.map((n) => `<button class="chip${F.host === n ? " on" : ""}" data-n="${esc(n)}">${av(n)}${esc(n)}${n === S.me ? " <small>you</small>" : ""}</button>`).join("");
+      $("#hostChips").innerHTML = S.members.map((n) => `<button class="chip${F.host === n ? " on" : ""}" data-n="${esc(n)}">${av(n)}${esc(n)}${n === S.me ? " <small>you</small>" : n === suggested && !editing ? " <small>up next</small>" : ""}</button>`).join("");
       $("#hostChips").querySelectorAll(".chip").forEach((c) => (c.onclick = () => { F.host = c.dataset.n; drawHosts(); }));
     }
     function drawCal() {
@@ -694,7 +881,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
       }
       const btn = $("#saveF"); btn.disabled = true; btn.textContent = "Saving...";
       const body = { action: editing ? "update" : "create", id: editing ? m.id : undefined, host: F.host, dates,
-        time: $("#fTime").value || "", book: $("#fBook").value.trim(), notes: $("#fNotes").value.trim() };
+        time: $("#fTime").value || "", book: $("#fBook").value.trim(), author: $("#fAuthor").value.trim(), notes: $("#fNotes").value.trim() };
       try {
         const r = await apiPost(body);
         if (!r.ok) throw new Error(r.error);
@@ -718,7 +905,7 @@ h3{font:800 17px/1.2 var(--display);margin:22px 0 4px}
   $("#brand").onclick = (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
-  setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !(document.activeElement && document.activeElement.classList.contains("note-in"))) refresh(true); }, 60000);
+  setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !busy()) refresh(true); }, 60000);
   refresh();
 })();
 </script>
