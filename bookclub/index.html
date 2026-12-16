@@ -70,7 +70,7 @@ h1{font:italic 700 34px/1.1 var(--display);color:var(--ink);margin:26px 2px 6px}
 .numeral{font:900 clamp(64px,22vw,96px)/.9 var(--display);letter-spacing:-.02em;color:var(--ink);margin:2px 0 2px;font-variant-numeric:lining-nums}
 .numeral.sm{font-size:clamp(44px,14vw,58px)}
 .rule-orn{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--red);margin:6px auto 10px;max-width:220px}
-.rule-orn::before,.rule-orn::after{content:"";flex:1;height:1px;background:var(--ink)}
+.rule-orn::before,.rule-orn::after{content:"";flex:1;height:2px;background:#41b6e6}
 .rule-orn svg{flex:none}
 .label-head .host{font:500 14px/1.3 var(--body);color:var(--ink-2)}
 .label-head h2{font:italic 700 26px/1.15 var(--display);margin:6px 0 2px;letter-spacing:-.005em;text-wrap:balance}
@@ -428,7 +428,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
 <body>
 <div class="wrap">
   <header>
-    <a class="brand" href="#" id="brand"><b>Books, Bourbon &amp; Beer</b><small>Book club, est. MMXV</small></a>
+    <a class="brand" href="#" id="brand"><b>Books, Bourbon &amp; Beer</b><small>Chicago, est. MMXV</small></a>
     <button class="me" id="meBtn" hidden></button>
   </header>
   <div class="banner" id="previewBanner" hidden>Preview mode: this isn't connected to the Google Sheet yet, so anything you enter only saves on this device.</div>
@@ -517,7 +517,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     if (!r.ok) return toast(r.error || "Couldn't save the whiskey.");
     h.whiskey = v.trim(); render(); toast(v.trim() ? "Whiskey saved." : "Whiskey removed.");
   }
-  const ORN = `<div class="rule-orn" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 14 14"><path d="M7 0l1.8 5.2L14 7l-5.2 1.8L7 14l-1.8-5.2L0 7l5.2-1.8z" fill="currentColor"/></svg></div>`;
+  const ORN = `<div class="rule-orn" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 14 14"><polygon points="7.00,0.00 8.55,4.32 13.06,3.50 10.10,7.00 13.06,10.50 8.55,9.68 7.00,14.00 5.45,9.68 0.94,10.50 3.90,7.00 0.94,3.50 5.45,4.32" fill="currentColor"/></svg></div>`;
   const byLine = (book, author) => esc(book || "") + (author ? `<span style="font-weight:600;color:var(--muted);font-style:normal;font-family:var(--body);font-size:15px;display:block;margin-top:3px">by ${esc(author)}</span>` : "");
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.hidden = false;
