@@ -204,6 +204,8 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
 .lib-row .what b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lib-row .what span{display:block;font-size:12.5px;color:#cdb898;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{flex:none;min-width:44px;text-align:center;font:800 15px/1 var(--display);padding:7px 6px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--paper)}
+.badge.old{color:#cdb898;font:700 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;padding:9px 6px}
+.old-head{font:800 15px/1.2 var(--display);color:var(--paper);margin-top:12px}
 .badge.hi{background:#3d7a4c;color:#fff}.badge.lo{background:#7a3a33;color:#fff}.badge.none{color:#8a7558;font-family:var(--body);font-size:13px}
 .lib-detail{padding:4px 14px 14px;background:rgba(0,0,0,.18)}
 .lib-detail .score-list{color:var(--paper)}
@@ -271,7 +273,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   const S = {
     me: localStorage.getItem("bbb.me") || "",
     members: DEFAULT_MEMBERS.slice(),
-    meetings: [], responses: [], history: [], scores: [],
+    meetings: [], responses: [], history: [], scores: [], oldScores: [],
     drafts: {},        // meetingId -> { answers, note, dirty }
     saving: {},        // meetingId -> "saving" | "saved" | "error"
     hostMode: {},      // meetingId -> true when a non-host opens host tools
@@ -444,6 +446,8 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   function nextHost() { return (rotation()[0] || { name: S.me }).name; }
   function scoresFor(n) { return S.scores.filter((x) => x[0] === n).map((x) => ({ name: x[1], score: +x[2] })); }
   function avgFor(n) { const s = scoresFor(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; }
+  function oldFor(n) { return S.oldScores.filter((x) => x[0] === n).map((x) => ({ name: x[1], raw: x[2] })); }
+  const oldScale = (n) => n <= 13 ? "out of 10" : n <= 24 ? "letter grades" : "out of 5";
   function myScore(n) { const x = S.scores.find((y) => y[0] === n && y[1] === S.me); return x ? +x[2] : null; }
   function isDone(h) {
     const m = h.meetingId && S.meetings.find((x) => x.id === h.meetingId);
@@ -561,13 +565,17 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
       <div class="lib">`;
     x += rows.slice(0, limit).map((h) => {
       const avg = avgFor(h.n);
-      const cls = avg == null ? "none" : avg >= 80 ? "hi" : avg < 40 ? "lo" : "";
+      const hasOld = avg == null && oldFor(h.n).length > 0;
+      const cls = hasOld ? "old" : avg == null ? "none" : avg >= 80 ? "hi" : avg < 40 ? "lo" : "";
       const open = S.open === h.n;
       let r = `<div class="lib-item"><button class="lib-row" data-open="${h.n}" aria-expanded="${open}"><span class="num">${roman(h.n)}</span>
         <span class="what"><b>${esc(h.book || "Book not listed")}</b><span>${h.author ? esc(h.author) + " · " : ""}${esc(h.host)} · ${monthYear(h)}</span></span>
-        <span class="badge ${cls}">${avg == null ? "--" : fmtScore(avg)}</span></button>`;
+        <span class="badge ${cls}">${hasOld ? "old" : avg == null ? "--" : fmtScore(avg)}</span></button>`;
       if (open) {
-        r += `<div class="lib-detail">${scoreSummary(h.n, true)}`;
+        const olds = oldFor(h.n);
+        r += `<div class="lib-detail">${olds.length && !scoresFor(h.n).length ? "" : scoreSummary(h.n, true)}`;
+        if (olds.length) r += `<div class="old-head">Old scoring system, ${oldScale(h.n)}</div><div class="muted-note" style="margin-top:2px">Shown as recorded. Not counted in averages or rankings.</div>
+          <div class="score-list">${olds.map((x) => `<div class="sc">${av(x.name)}<span>${esc(x.name)}</span><b>${esc(x.raw)}</b></div>`).join("")}</div>`;
         if (isDone(h)) r += S.editScore[h.n] ? scoreEditor(h.n) : myScore(h.n) == null ? `<div class="muted-note"><button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Add my score</button></div>` : `<div class="muted-note">Your score: <b style="color:var(--paper)">${fmtScore(myScore(h.n))}</b> <button class="link-btn" style="color:var(--honey)" data-edit-score="${h.n}">Change</button></div>`;
         r += `</div>`;
       }
@@ -906,6 +914,7 @@ details summary{cursor:pointer;color:var(--amber-2);font-weight:700;font-size:13
   $("#refreshLink").onclick = (e) => { e.preventDefault(); refresh(); toast("Refreshed."); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.loaded) refresh(true); });
   setInterval(() => { if (!document.hidden && !$("#overlayRoot").innerHTML && !busy()) refresh(true); }, 60000);
+  fetch("old-scores.json?v=1").then((r) => r.json()).then((d) => { S.oldScores = d || []; if (S.loaded && !busy()) render(); }).catch(() => {});
   refresh();
 })();
 </script>
