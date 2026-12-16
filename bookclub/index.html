@@ -956,8 +956,8 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const people = clubStats();
     const list = Object.values(people);
     const pick = (arr, key, dir) => arr.filter((p) => p[key] != null).sort((a, b) => dir * (a[key] - b[key]))[0];
-    const roster = S.members.concat(S.emeritus);
-    const pool = list.filter((p) => roster.indexOf(p.name) >= 0);
+    // Superlatives are for current members only. "Agrees most with" below can still name anyone.
+    const pool = list.filter((p) => S.members.indexOf(p.name) >= 0);
     const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmtScore(Math.abs(v));
     const awards = [
       ["Harshest critic", pick(pool, "critic", 1), (p) => `${sign(p.critic)} against the group`],
