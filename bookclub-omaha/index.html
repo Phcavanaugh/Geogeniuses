@@ -1137,6 +1137,7 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     return CHI_BADGES.indexOf(k) >= 0 ? `<img class="av badge-img" src="../bookclub/img/badges/${k}.webp" alt="" width="28" height="28" loading="lazy" decoding="async">`
       : `<span class="av" style="background:${color(name)}">${esc((name || "?").charAt(0).toUpperCase())}</span>`; };
   const normTitle = (t) => String(t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+  const normAuthor = (a) => String(a || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
   async function loadChicago() {
     if (S.chi.loading || S.chi.loaded) return;
     S.chi = { loading: true };
@@ -1159,36 +1160,44 @@ details summary{cursor:pointer;color:var(--red);font-weight:600;font-size:14px}
     const avg = (n) => { const s = sc(n); return s.length ? s.reduce((a, x) => a + x.score, 0) / s.length : null; };
     const oldOf = (n) => C.old.filter((x) => x[0] === n);
     const omaha = {}; S.history.forEach((h) => { const k = normTitle(h.book); if (k) omaha[k] = h; });
+    const homeAuthors = {}; S.history.forEach((h) => { const k = normAuthor(h.author); if (k) (homeAuthors[k] = homeAuthors[k] || []).push(h); });
+    const authorHit = (h) => { const k = normAuthor(h.author); return !!(k && homeAuthors[k]); };
+    const sameAuthor = (h) => authorHit(h) ? homeAuthors[normAuthor(h.author)].filter((m) => normTitle(m.book) !== normTitle(h.book)) : [];
     const twin = (h) => omaha[normTitle(h.book)] || null;
     const scored = C.history.filter((h) => sc(h.n).length >= 3);
     const fav = scored.slice().sort((a, b) => avg(b.n) - avg(a.n))[0];
     const worst = scored.slice().sort((a, b) => avg(a.n) - avg(b.n))[0];
     const shared = C.history.filter(twin);
+    const authorRows = C.history.filter(authorHit);
+    const sharedAuthorCount = new Set(authorRows.map((h) => normAuthor(h.author))).size;
     let rows = C.history.slice();
     if (S.chiSort === "both") rows = shared.slice();
-    if (S.chiSort === "new" || S.chiSort === "both") rows.sort((a, b) => b.n - a.n);
+    if (S.chiSort === "authors") rows = authorRows.slice();
+    if (S.chiSort === "new" || S.chiSort === "both" || S.chiSort === "authors") rows.sort((a, b) => b.n - a.n);
     if (S.chiSort === "hi") rows.sort((a, b) => (avg(b.n) ?? -1) - (avg(a.n) ?? -1) || b.n - a.n);
     if (S.chiSort === "lo") rows.sort((a, b) => (avg(a.n) ?? 999) - (avg(b.n) ?? 999) || b.n - a.n);
-    const limit = S.chiAll || S.chiSort === "both" ? rows.length : 15;
+    const limit = S.chiAll || S.chiSort === "both" || S.chiSort === "authors" ? rows.length : 15;
     const first = C.history[0];
     let x = head + `<div class="lib-stats">The Chicago chapter's books, straight from their sheet. Look, don't touch: nothing here can be changed from Omaha.</div>
-      <div class="lib-stats"><b>${C.history.length}</b> meetings since ${first ? monthYear(first) : "2015"}.${fav ? ` Their favorite: <b>${esc(fav.book)}</b> (${fmtScore(avg(fav.n))}).` : ""}${worst ? ` Most hated: <b>${esc(worst.book)}</b> (${fmtScore(avg(worst.n))}).` : ""}${shared.length ? ` Both clubs have read <b>${shared.length}</b>.` : ""}</div>
-      <div class="sortbar">${[["new", "Newest"], ["hi", "Highest rated"], ["lo", "Lowest rated"], ["both", "Both clubs"]].map(([k, l]) => `<button data-chisort="${k}" class="${S.chiSort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="lib-stats"><b>${C.history.length}</b> meetings since ${first ? monthYear(first) : "2015"}.${fav ? ` Their favorite: <b>${esc(fav.book)}</b> (${fmtScore(avg(fav.n))}).` : ""}${worst ? ` Most hated: <b>${esc(worst.book)}</b> (${fmtScore(avg(worst.n))}).` : ""}${shared.length ? ` Both clubs have read <b>${shared.length}</b>.` : ""}${sharedAuthorCount ? ` You share <b>${sharedAuthorCount}</b> author${sharedAuthorCount === 1 ? "" : "s"}.` : ""}</div>
+      <div class="sortbar">${[["new", "Newest"], ["hi", "Highest rated"], ["lo", "Lowest rated"], ["both", "Both clubs"], ["authors", "Same authors"]].map(([k, l]) => `<button data-chisort="${k}" class="${S.chiSort === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="lib">`;
-    if (!rows.length) x += `<div class="muted-note" style="padding:14px 16px">No books in common yet.</div>`;
+    if (!rows.length) x += `<div class="muted-note" style="padding:14px 16px">${S.chiSort === "authors" ? "No authors in common yet." : "No books in common yet."}</div>`;
     x += rows.slice(0, limit).map((h) => {
       const a = avg(h.n), olds = oldOf(h.n), tw = twin(h);
       const hasOld = a == null && olds.length > 0;
       const cls = hasOld ? "old" : a == null ? "none" : a >= 80 ? "hi" : a < 40 ? "lo" : "";
       const open = S.chiOpen === h.n;
       let r = `<div class="lib-item"><button class="lib-row" data-chiopen="${h.n}" aria-expanded="${open}"><span class="num">${roman(h.n)}</span>
-        <span class="what"><b>${esc(h.book || "Book not listed")}</b><span>${tw ? `<span class="tag" style="display:inline-block;margin-right:6px;vertical-align:1px;font-size:10px;padding:2px 5px">Omaha too</span>` : ""}${h.author ? esc(h.author) + ", " : ""}at ${esc(h.host)}'s in ${monthYear(h)}</span></span>
+        <span class="what"><b>${esc(h.book || "Book not listed")}</b><span>${tw ? `<span class="tag" style="display:inline-block;margin-right:6px;vertical-align:1px;font-size:10px;padding:2px 5px">Omaha too</span>` : sameAuthor(h).length ? `<span class="tag" style="display:inline-block;margin-right:6px;vertical-align:1px;font-size:10px;padding:2px 5px">Same author</span>` : ""}${h.author ? esc(h.author) + ", " : ""}at ${esc(h.host)}'s in ${monthYear(h)}</span></span>
         <span class="badge ${cls}">${hasOld ? "old" : a == null ? "--" : fmtScore(a)}</span></button>`;
       if (open) {
         const list = sc(h.n).sort((p, q) => q.score - p.score);
         r += `<div class="lib-detail">`;
         if (tw) { const oa = avgFor(tw.n);
           r += `<div class="quote" style="font-style:normal;font-size:15.5px">Omaha read it too, as meeting ${roman(tw.n)} at ${esc(tw.host)}'s${oa != null ? `, and gave it <b>${fmtScore(oa)}</b>` : ""}.</div>`; }
+        const sa = sameAuthor(h);
+        if (sa.length) r += `<div class="quote" style="font-style:normal;font-size:15.5px">Omaha has read ${esc(h.author)} too: ${sa.map((m) => { const v = avgFor(m.n); return `<b>${esc(m.book)}</b> (${roman(m.n)}${v != null ? ", " + fmtScore(v) : ""})`; }).join(", ")}.</div>`;
         if (h.whiskey) r += `<div class="pour">Whiskey: ${esc(h.whiskey)}</div>`;
         if (list.length) r += `<div class="score-head dark"><div class="avg">${fmtScore(a)}<small>average of ${list.length}</small></div></div>
           <div class="score-list">${list.map((p) => `<div class="sc">${chiAv(p.name)}<span>${esc(p.name)}</span><b>${fmtScore(p.score)}</b></div>`).join("")}</div>`;
