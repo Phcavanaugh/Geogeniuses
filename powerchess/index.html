@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Power Chess by William Cavanaugh</title>
+<meta name="claude:search" content="Power Chess, a chess variant game by William Cavanaugh, playable in the browser. Rooks throw rocks, Bishops breathe fire, Knights swallow and spit, Kings lay landmines and Pawns freeze and shatter. Play the computer, a person on the same device, or a friend by link.">
+<meta name="author" content="William Cavanaugh">
+<meta name="description" content="Classic chess. Extraordinary powers. A game by William Cavanaugh.">
+<meta property="og:title" content="Power Chess by William Cavanaugh">
+<meta property="og:description" content="Classic chess. Extraordinary powers. Rocks, fire, landmines, ice and a Knight that spits.">
+<meta property="og:image" content="https://geogeniuses.win/powerchess/art/share.jpg">
+<meta property="og:url" content="https://geogeniuses.win/powerchess/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#6d80ab">
+<meta name="apple-mobile-web-app-title" content="Power Chess">
+<link rel="icon" href="art/icon.png">
+<link rel="apple-touch-icon" href="art/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/style.css?v=2">
+</head>
+<body>
+
+<main id="home">
+  <div class="cover">
+    <h1>Power Chess</h1>
+    <p class="by">A game by <b>William Cavanaugh</b></p>
+    <p class="tag">Classic chess. Extraordinary powers.</p>
+  </div>
+  <div class="menu">
+    <button class="go" id="resume" hidden></button>
+    <div id="links"></div>
+    <button class="go main" data-mode="cpu">Play the computer</button>
+    <button class="go" data-mode="pass">Two players, one device</button>
+    <button class="go" data-mode="link">Play a friend by link</button>
+    <button class="go" data-rules>Learn the five powers</button>
+    <p class="fine">Power Chess was invented by William Cavanaugh.</p>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <header>
+    <button class="plain" id="back">Menu</button>
+    <p class="logo">Power Chess <small>by William Cavanaugh</small></p>
+    <button class="plain" data-rules>Rules</button>
+  </header>
+  <div class="table">
+    <div class="play">
+      <div class="player" id="topBar"></div>
+      <div id="boardHost"></div>
+      <div class="player" id="bottomBar"></div>
+    </div>
+    <div class="side">
+      <div class="tray" id="tray" aria-live="polite"></div>
+      <div class="tools">
+        <button id="undo">Undo</button>
+        <button id="danger" aria-pressed="false">Show danger</button>
+        <button id="flip">Flip</button>
+        <button id="sound" aria-pressed="true">Sound on</button>
+      </div>
+      <label class="artpick" id="artPick" hidden>Artwork <select id="art"></select></label>
+      <ol class="log" id="log" aria-label="Moves"></ol>
+    </div>
+  </div>
+</main>
+
+<dialog id="setup"><form method="dialog" id="setupForm"></form></dialog>
+<dialog id="ending"><div id="endingBody"></div></dialog>
+
+<dialog id="rules">
+  <div class="rules-head"><h2>How to play</h2><button class="plain" id="closeRules">Close</button></div>
+  <p class="by">Power Chess, a game by <b>William Cavanaugh</b></p>
+  <p>It's a normal chess game, and every piece still moves and captures as usual. On your turn, either make a normal move or use one power. A power uses up your whole turn. Checkmate wins.</p>
+  <div id="ruleList"></div>
+  <section>
+    <h3>Check and checkmate</h3>
+    <p>Your King is in check if an enemy could hit it next turn with a normal capture or with a rock, fire or a spit. Get out by moving, blocking, capturing the attacker, freezing it, or laying a mine in its path. Kings can't be frozen or blown up. The Queen has no power.</p>
+  </section>
+  <section>
+    <h3>Close calls</h3>
+    <ul>
+      <li>Only a normal capture thaws your team. Destroying something with a power doesn't.</li>
+      <li>A friendly piece in the way blocks a Knight's spit. Only Rooks can fire over friends.</li>
+      <li>A piece that's already frozen can't be frozen again to get a new chance to shatter it.</li>
+      <li>Shatter is blocked if a piece steps in between.</li>
+      <li>Rocks, fire, spit and ice pass over mines without setting them off.</li>
+      <li>Capture an enemy standing on its own team's mine and both pieces are lost.</li>
+      <li>A mine between a Queen and your King blocks the check. It doesn't block a rock.</li>
+      <li>A loaded Knight can still capture, but it keeps the piece it swallowed first.</li>
+    </ul>
+  </section>
+</dialog>
+
+<script src="art/sets.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/effects.js?v=2"></script>
+<script src="js/board.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
+</body>
+</html>
