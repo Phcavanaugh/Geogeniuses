@@ -28,7 +28,7 @@ function think(state, level, seen) {
 }
 
 /* ---------- the current game ---------- */
-let G = null, board = null, sel = -1, mode = '', legal = [], busy = false, danger = false, run = 0, result = null;
+let G = null, board = null, sel = -1, mode = '', legal = [], busy = false, danger = false, run = 0, result = null, hint = null;
 /* G = {mode:'cpu'|'pass'|'link', level, me, id, names:[w,b], moves:'packed', sent:n}; G.states rebuilt from moves */
 const now = () => G.states[G.states.length - 1];
 const turn = () => now()[E.TURN];
@@ -66,8 +66,9 @@ async function open(g, opts = {}) {
 /* after every move: is it over, whose go is it */
 function settle() {
   result = E.status(now(), seenCount()); legal = result.over ? [] : E.legal(now());
-  sel = -1; mode = ''; save(); render();
-  if (result.over) { ending(); return; }
+  sel = -1; mode = ''; hint = null; save(); render();
+  if (result.over) { const k = run; shout(result.winner < 0 ? 'Draw' : 'Checkmate'); setTimeout(() => k === run && ending(), 1200); return; }
+  if (result.check) shout('Check!');
   if (G.mode === 'cpu' && turn() !== G.me) computer();
 }
 async function computer() {
@@ -78,6 +79,7 @@ async function computer() {
   if (r !== run) return;
   busy = false; doMove(m);
 }
+function shout(text) { const n = $('shout'); n.textContent = text; n.style.fontSize = text.length > 7 ? 'clamp(54px,16vw,110px)' : ''; n.classList.remove('go-now'); void n.offsetWidth; n.classList.add('go-now'); }
 function loadAI() { return new Promise((ok, no) => { if (window.PowerChessAI) return ok(); const s = el('script', { src: 'js/ai.js', onload: ok, onerror: no }); document.head.append(s); }); }
 
 async function doMove(m) {
@@ -91,6 +93,7 @@ async function doMove(m) {
 
 /* ---------- tapping ---------- */
 function tap(q) {
+  hint = null;
   if (busy || !G || result.over || !mine()) return;
   const s = now(), c = turn();
   if (sel >= 0) {
@@ -120,13 +123,31 @@ function choose(hits, q, boom) {
 }
 
 /* ---------- drawing the screen around the board ---------- */
-function tray(title, text, ...more) { $('tray').replaceChildren(...(title ? [el('strong', { textContent: title })] : []), ...(text ? [el('p', { textContent: text })] : []), ...more.filter(Boolean)); }
+function tray(title, text, ...more) {
+  const p = sel >= 0 && now()[sel], body = el('div', {}, ...(title ? [el('strong', { textContent: title })] : []), ...(text ? [el('p', { textContent: text })] : []), ...more.filter(Boolean));
+  $('tray').replaceChildren(...(p ? [el('img', { src: board.pieceSrc(p), alt: '' })] : []), body);
+}
+/* the five powers as tokens: lit when one can be used now; tapping shows which pieces have it */
+const TOKENS = [['rock', 'Rock', 'red', 'battle/rock'], ['fire', 'Fire', 'orange', 'battle/fire'], ['spit', 'Spit', 'green', 'ui/spit'], ['mine', 'Mine', 'green', 'battle/mine-w'], ['freeze', 'Freeze', 'blue', 'battle/freeze']];
+function powers() {
+  const box = el('div', { className: 'powers' });
+  for (let [kind, label, color, pic] of TOKENS) {
+    if (kind === 'freeze' && legal.some(m => m.kind === 'shatter')) [kind, label, color, pic] = ['shatter', 'Shatter', 'red', 'battle/shatter'];
+    const from = [...new Set(legal.filter(m => m.kind === kind).map(m => m.from))];
+    const b = el('button', { className: 'token-btn' + (kind === 'shatter' ? ' now' : ''), disabled: !from.length, onclick: () => {
+      if (from.length === 1) { sel = from[0]; mode = kind === 'mine' ? 'mine' : ''; hint = null; } else hint = hint && hint.kind === kind ? null : { kind, label, from };
+      render(); } }, el('i', {}, el('img', { src: `art/${pic}.webp`, alt: '' })), label);
+    b.style.setProperty('--c', `var(--${color})`); box.append(b);
+  }
+  return box;
+}
 const who = c => G.mode === 'cpu' ? (c === G.me ? 'You' : 'Computer') : (G.names && G.names[c]) || (G.mode === 'link' && c === G.me ? 'You' : COLOR[c]);
 
 function render(quiet) {
   const s = now(), c = turn(), over = result && result.over, marks = [];
   if (plies() && !quiet) { const m = E.unpack(G.moves.slice(-3))[0]; if (m.kind !== 'mine') marks.push({ q: m.from, kind: 'last' }); marks.push({ q: m.to, kind: 'last' }); }
   if (!quiet && !busy) for (const k of [0, 1]) if (E.inCheck(s, k)) marks.push({ q: s[E.KING + k], kind: 'check' });
+  if (!busy && hint) for (const q of hint.from) marks.push({ q, kind: 'can' });
   if (!busy && sel >= 0) {
     marks.push({ q: sel, kind: 'spot' });
     for (const m of legal) if (m.from === sel) {
@@ -139,11 +160,11 @@ function render(quiet) {
     const hit = new Set(E.pseudo(x, 'none').filter(m => s[m.to] && m.kind !== 'freeze').map(m => m.to));
     for (const q of hit) marks.push({ q, kind: 'danger' });
   }
-  board.mark(marks);
+  board.mark(marks); board.lift(busy ? -1 : sel);
 
   const flip = board.flip; bar($('topBar'), flip ? 0 : 1); bar($('bottomBar'), flip ? 1 : 0);
   $('undo').disabled = busy || !canUndo(); $('danger').setAttribute('aria-pressed', danger);
-  $('sound').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', Sound.on);
+  $('sound').setAttribute('aria-pressed', Sound.on);
   log(); if (!quiet) message();
 }
 function bar(n, c) {
@@ -151,23 +172,24 @@ function bar(n, c) {
   for (let q = 0; q < 64; q++) if (s[q] && E.side(s[q]) === c) have[E.type(s[q])] = (have[E.type(s[q])] || 0) + 1;
   for (const [t, n0] of [[E.Q, 1], [E.R, 2], [E.B, 2], [E.N, 2], [E.P, 8]]) for (let i = have[t] || 0; i < n0; i++) lost.append(el('img', { src: board.pieceSrc(t + 8 * c), alt: '' }));
   lost.title = 'Pieces lost';
-  n.className = 'player' + (turn() === c && !(result && result.over) ? ' on' : '');
+  n.className = 'player' + (c ? '' : ' white') + (turn() === c && !(result && result.over) ? ' on' : '');
   const name = who(c), left = s[E.LEFT + c];
-  n.replaceChildren(el('b', { textContent: name === COLOR[c] ? name : `${name} (${COLOR[c]})` }), lost,
+  n.replaceChildren(el('img', { className: 'king', src: board.pieceSrc(E.K + 8 * c), alt: '' }), el('b', { textContent: name }), lost,
     el('span', { className: 'mines', title: 'Mines left to lay' }, el('img', { src: c ? board.art.mineB : board.art.mineW, alt: 'Mines left' }), String(left)));
 }
 function message() {
   const s = now(), c = turn();
-  if (result && result.over) return tray(headline(), '', el('div', { className: 'row' }, el('button', { className: 'hot', textContent: 'New game', onclick: home })));
+  if (result && result.over) return tray(headline(), '', el('div', { className: 'row' }, el('button', { className: 'hot', textContent: 'New game', onclick: () => home() })));
   if (G.mode === 'link' && plies() !== G.sent) return sendPanel();
   if (G.mode === 'cpu' && c !== G.me) return tray('Computer is thinking', '');
   if (busy) return tray('Watch the board', '');
   if (!mine()) return waitPanel();
   if (sel < 0) {
     const check = result.check;
-    if (G.mode === 'link' && !plies()) return tray('You are White, so you go first', 'Make your move, then send the link to your friend.');
-    return tray(check ? `${who(c) === 'You' ? 'You are' : who(c) + ' is'} in check` : who(c) === 'You' ? 'Your turn' : `${who(c)} to move`,
-      check ? 'Move your King, block, capture the attacker, freeze it, or lay a mine in the way.' : 'Tap a piece to see its moves and its power.');
+    if (G.mode === 'link' && !plies()) return hint ? tray(`${hint.label}: pick a piece`, '', powers()) : tray('You go first', 'Make a move, then send the link.', powers());
+    const title = check ? `${who(c) === 'You' ? 'You are' : who(c) + ' is'} in check` : who(c) === 'You' ? 'Your turn' : `${who(c)} to move`;
+    if (hint) return tray(`${hint.label}: pick a piece`, 'The glowing ones can use it now.', powers());
+    return tray(title, check ? 'Move your King, block, or stop the attacker.' : '', powers());
   }
   const t = E.type(s[sel]), ms = legal.filter(m => m.from === sel), has = k => ms.some(m => m.kind === k), n = TITLE[t];
   if (s[E.FZ + sel]) return tray(`Frozen ${n}`, 'It can\'t do anything until your team makes a normal capture.');
@@ -177,14 +199,14 @@ function message() {
     return tray('King', mode === 'mine' ? 'Enemies that land on it or pass through are destroyed.' : left ? '' : 'All five mines are used.', el('div', { className: 'row' }, b));
   }
   let text;
-  if (t === E.R) text = has('rock') ? 'Rock Throw: tap a red square to destroy that piece from here.' : 'Rock Throw: no enemy in line right now.';
-  if (t === E.B) text = has('fire') ? 'Fire Attack: tap an orange square to burn that piece.' : 'Fire Attack: burns an enemy on any touching square.';
+  if (t === E.R) text = has('rock') ? 'Rock Throw: tap a red target to smash it.' : 'Rock Throw: no enemy in line right now.';
+  if (t === E.B) text = has('fire') ? 'Fire Attack: tap an orange target to burn it.' : 'Fire Attack: burns an enemy on any touching square.';
   if (t === E.N) {
     const am = s[E.AM + sel], cool = s[E.RD + sel] - s[E.COUNT + c];
     text = !am ? 'Swallow & Spit: capture something to load up.' : cool > 0 ? `Loaded with a ${TITLE[E.type(am)]}. It can spit again in ${cool} turn${cool > 1 ? 's' : ''}.`
-      : has('spit') ? `Loaded with a ${TITLE[E.type(am)]}. Tap a green square to spit it.` : `Loaded with a ${TITLE[E.type(am)]}, but no enemy in line.`;
+      : has('spit') ? `Loaded with a ${TITLE[E.type(am)]}. Tap a green target to spit it.` : `Loaded with a ${TITLE[E.type(am)]}, but no enemy in line.`;
   }
-  if (t === E.P) text = has('shatter') ? 'Shatter: tap the red square now to destroy the frozen piece. This chance lasts one turn.' : has('freeze') ? 'Freeze: tap the blue square to freeze that piece.' : 'Freeze: hits an enemy up to five squares straight ahead.';
+  if (t === E.P) text = has('shatter') ? 'Shatter: tap the red target now. This chance lasts one turn.' : has('freeze') ? 'Freeze: tap the blue target to freeze it.' : 'Freeze: hits an enemy up to five squares straight ahead.';
   if (t === E.Q) text = 'The Queen has no power, just her normal moves.';
   if (!ms.length) text = result.check ? 'This piece can\'t stop the check.' : 'This piece has nothing it can do right now.';
   tray(n, text);
@@ -201,9 +223,11 @@ function headline() {
 function ending() {
   Sound.play('end');
   const body = $('endingBody'), d = $('ending');
-  const again = el('button', { className: 'go main', textContent: 'New game', onclick: () => { d.close(); home(); } });
-  const look = el('button', { className: 'go', textContent: G.mode === 'link' && plies() !== G.sent ? 'Send the final move' : 'Look at the board', onclick: () => d.close() });
-  body.replaceChildren(el('h2', { textContent: headline() }), el('p', { textContent: result.winner < 0 ? `Reason: ${result.why}.` : `Finished on turn ${Math.ceil(plies() / 2)}.` }), ...(G.mode === 'link' && plies() !== G.sent ? [look, again] : [again, look]), el('p', { className: 'fine', textContent: 'Power Chess, a game by William Cavanaugh' }));
+  const again = el('button', { className: 'go main ember', textContent: 'New game', onclick: () => { d.close(); home(); } });
+  const look = el('button', { className: 'go main dark', textContent: G.mode === 'link' && plies() !== G.sent ? 'Send the final move' : 'Look at the board', onclick: () => d.close() });
+  const face = (c, cls) => el('img', { src: board.pieceSrc(E.K + 8 * c), alt: '', className: cls || '' }), w = result.winner;
+  const scene = el('div', { className: 'victory' + (w < 0 ? ' tie' : '') }, ...(w < 0 ? [face(0), face(1)] : [face(1 - w, 'fell'), face(w)]));
+  body.replaceChildren(scene, el('h2', { textContent: headline() }), el('p', { textContent: result.winner < 0 ? `Reason: ${result.why}.` : `Finished on turn ${Math.ceil(plies() / 2)}.` }), ...(G.mode === 'link' && plies() !== G.sent ? [look, again] : [again, look]), el('p', { className: 'fine', textContent: 'Power Chess, a game by William Cavanaugh' }));
   if (G.mode === 'link' && plies() !== G.sent) sendPanel();
   d.showModal();
 }
@@ -243,7 +267,7 @@ function sendPanel() {
   const copyBtn = el('button', { textContent: 'Copy link', onclick: () => copy() }); row.append(copyBtn);
   row.append(el('button', { textContent: 'Take it back', onclick: () => $('undo').click() }));
   async function copy() {
-    try { await navigator.clipboard.writeText(url); done(); $('tray').prepend(el('strong', { textContent: 'Link copied' })); }
+    try { await navigator.clipboard.writeText(url); done(); $('tray').lastChild.prepend(el('strong', { textContent: 'Link copied' })); }
     catch (e) { const i = el('input', { value: url, readOnly: true }); i.setAttribute('aria-label', 'Game link'); row.replaceWith(i, el('div', { className: 'row' }, el('button', { className: 'hot', textContent: 'I sent it', onclick: done }))); i.select(); }
   }
   tray(`Now send it to ${friend}`, 'Text or email the link. It opens the game with your move played.', row);
@@ -270,39 +294,43 @@ function askName(friend, then) {
   const i = el('input', { id: 'nm', maxLength: 20, autocomplete: 'given-name', value: store.get('name', '') });
   f.replaceChildren(el('h2', { textContent: 'Power Chess' }), el('p', { className: 'by', textContent: 'A game by William Cavanaugh' }),
     el('p', { textContent: `${friend || 'A friend'} wants to play you. Chess rules, plus a power for almost every piece.` }),
-    el('label', {}, 'Your name', i), el('button', { className: 'go main', textContent: 'Play' }));
+    el('label', {}, 'Your name', i), el('button', { className: 'go main ember', textContent: 'Play' }));
   f.onsubmit = () => { const n = i.value.trim(); store.set('name', n); then(n || 'Friend'); }; $('setup').oncancel = e => e.preventDefault(); $('setup').showModal();
 }
 function alertBox(title, text) {
-  $('endingBody').replaceChildren(el('h2', { textContent: title }), el('p', { textContent: text }), el('button', { className: 'go main', textContent: 'OK', onclick: () => $('ending').close() })); $('ending').showModal();
+  $('endingBody').replaceChildren(el('h2', { textContent: title }), el('p', { textContent: text }), el('button', { className: 'go main ember', textContent: 'OK', onclick: () => $('ending').close() })); $('ending').showModal();
 }
 
 /* ---------- title screen ---------- */
 function home() {
   run++; busy = false; G = null; $('game').hidden = true; $('home').hidden = false; scrollTo(0, 0);
   const g = store.get('game', null), r = $('resume'); r.hidden = !(g && g.moves);
-  if (!r.hidden) { r.textContent = 'Continue your game'; r.append(el('small', { textContent: g.mode === 'cpu' ? `Against the computer, turn ${Math.floor(g.moves.length / 6) + 1}` : `Two players, turn ${Math.floor(g.moves.length / 6) + 1}` })); r.onclick = () => resume(g); }
+  if (!r.hidden) { $('mainPlay').className = 'go ' + (r.hidden ? 'ember' : 'light'); r.replaceChildren(el('img', { src: `art/battle/${g.me ? 'b' : 'w'}R.webp`, alt: '' }), el('span', {}, 'Continue your game', el('small', { textContent: g.mode === 'cpu' ? `Against the computer, turn ${Math.floor(g.moves.length / 6) + 1}` : `Two players, turn ${Math.floor(g.moves.length / 6) + 1}` }))); r.onclick = () => resume(g); }
+  else $('mainPlay').className = 'go ember';
+  embers();
   const links = Object.values(store.get('links', {})).filter(x => !x.over && x.moves).sort((a, b) => b.when - a.when).slice(0, 4);
-  $('links').replaceChildren(...links.map(x => { const n = x.moves.length / 3, b = el('button', { className: 'go wait', onclick: () => resume(x) }, `Game with ${x.names[1 - x.me] || 'your friend'}`);
-    b.append(el('small', { textContent: n !== x.sent ? 'Your move is ready to send' : n % 2 === x.me ? 'Your turn' : 'Waiting for their move' })); return b; }));
+  $('links').replaceChildren(...links.map(x => { const n = x.moves.length / 3, mineNow = n !== x.sent || n % 2 === x.me;
+    const b = el('button', { className: 'go ' + (mineNow ? 'ember' : 'dark'), onclick: () => resume(x) }, el('img', { src: `art/battle/${x.me ? 'b' : 'w'}N.webp`, alt: '' }),
+      el('span', {}, `Game with ${x.names[1 - x.me] || 'your friend'}`, el('small', { textContent: n !== x.sent ? 'Your move is ready to send' : mineNow ? 'Your turn' : 'Waiting for their move' })));
+    return b; }));
 }
 function resume(g) { try { open(g); } catch (e) { store.set('game', null); home(); } }
 
 function seg(name, title, options, value) {
-  return el('fieldset', {}, el('legend', { textContent: title }), el('div', { className: 'seg' }, ...options.map(([v, label]) => el('label', {}, el('input', { type: 'radio', name, value: v, checked: v === value }), label))));
+  return el('fieldset', {}, el('legend', { textContent: title }), el('div', { className: 'seg' }, ...options.map(([v, label, faces]) => el('label', {}, el('input', { type: 'radio', name, value: v, checked: v === value }), el('span', { className: 'faces' }, ...faces.map(f => el('img', { src: `art/battle/${f}.webp`, alt: '' }))), label))));
 }
 function setup(kind) {
   const f = $('setupForm'), d = $('setup'); d.oncancel = null; const last = store.get('last', { level: 'easy', color: 'w' });
   const cancel = el('button', { className: 'plain', type: 'button', textContent: 'Cancel', onclick: () => d.close() });
   if (kind === 'cpu') {
-    f.replaceChildren(el('h2', { textContent: 'Play the computer' }), seg('level', 'How hard?', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], last.level),
-      seg('color', 'Your color', [['w', 'White'], ['b', 'Black'], ['r', 'Random']], last.color), el('button', { className: 'go main', textContent: 'Start' }), cancel);
+    f.replaceChildren(el('h2', { textContent: 'Play the computer' }), seg('level', 'How hard?', [['easy', 'Easy', ['bP']], ['medium', 'Medium', ['bN']], ['hard', 'Hard', ['bK']]], last.level),
+      seg('color', 'Your army', [['w', 'White', ['wK']], ['b', 'Black', ['bK']], ['r', 'Random', ['wK', 'bK']]], last.color), el('button', { className: 'go main ember', textContent: 'Start' }), cancel);
     f.onsubmit = () => { const x = new FormData(f), level = x.get('level'), color = x.get('color'); store.set('last', { level, color });
       open({ mode: 'cpu', level, me: color === 'r' ? Math.random() * 2 | 0 : color === 'b' ? 1 : 0, moves: '' }); };
   } else {
     const a = el('input', { id: 'n1', maxLength: 20, value: store.get('name', '') }), b = el('input', { id: 'n2', maxLength: 20 });
     f.replaceChildren(el('h2', { textContent: 'Play a friend by link' }), el('p', { textContent: 'Make a move and text the link. Your friend opens it, plays, and sends one back. No accounts, and you can take as long as you like.' }),
-      el('label', {}, 'Your name', a), el('label', {}, 'Friend\'s name', b), el('button', { className: 'go main', textContent: 'Start' }), cancel);
+      el('label', {}, 'Your name', a), el('label', {}, 'Friend\'s name', b), el('button', { className: 'go main ember', textContent: 'Start' }), cancel);
     f.onsubmit = () => { store.set('name', a.value.trim()); open({ mode: 'link', id: Math.random().toString(36).slice(2, 10).padEnd(4, 'x'), me: 0, names: [a.value.trim() || 'White', b.value.trim()], moves: '', sent: 0 }); };
   }
   d.showModal();
@@ -328,6 +356,7 @@ async function perform(b, setupPos, steps, alive) {
   let s = E.position(setupPos); b.set(s); await wait(500);
   for (const t of steps) { if (!alive()) return; const ev = [], n = E.apply(s, toMove(t), ev); await b.play(ev, n); s = n; await wait(450); }
 }
+const loadPiece = k => `art/battle/${k}.webp`;
 let rulesDrawn = false;
 function showRules() {
   if (!rulesDrawn) {
@@ -339,13 +368,36 @@ function showRules() {
         const btn = el('button', { textContent: 'Play example', onclick: async () => { btn.disabled = true; await perform(b, pos, steps, () => $('rules').open); btn.disabled = false; btn.textContent = 'Play again'; } });
         host.append(el('p', { textContent: text }), btn); box.append(host);
       }
-      $('ruleList').append(el('section', {}, el('h3', { textContent: title }), el('ul', {}, ...points.map(p => el('li', { textContent: p }))), box));
+      const face = { R: 'R', B: 'B', K: title[1] === 'n' ? 'N' : 'K', P: 'P' }[title[0]];
+      $('ruleList').append(el('section', {}, el('div', { className: 'power-head' }, el('img', { src: loadPiece('w' + face), alt: '' }), el('h3', { textContent: title })), el('ul', {}, ...points.map(p => el('li', { textContent: p }))), box));
     }
   }
-  $('rules').showModal(); $('rules').scrollTop = 0;
+  $('rules').showModal(); $('rulesBody').scrollTop = 0;
 }
 document.querySelectorAll('[data-rules]').forEach(b => b.onclick = showRules);
 $('closeRules').onclick = () => $('rules').close();
+
+/* ---------- embers drifting over the title screen ---------- */
+let emberLoop = 0;
+function embers() {
+  if (emberLoop || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('embers'), c = cv.getContext('2d'), bits = []; let last = 0;
+  const step = t => {
+    if ($('home').hidden) { emberLoop = 0; return; }
+    emberLoop = requestAnimationFrame(step); if (document.hidden || t - last < 30) return;
+    const dt = Math.min(.06, (t - last) / 1000); last = t;
+    const w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    if (bits.length < 34) bits.push({ x: Math.random() * w, y: h * (.55 + Math.random() * .45), v: 18 + Math.random() * 46, r: .8 + Math.random() * 2, p: Math.random() * 6, a: 0, l: 3 + Math.random() * 5 });
+    c.clearRect(0, 0, w, h); c.globalCompositeOperation = 'lighter';
+    for (let i = bits.length; i--;) {
+      const b = bits[i]; b.a += dt; b.y -= b.v * dt; b.x += Math.sin(b.a * 1.7 + b.p) * 14 * dt; if (b.a > b.l) { bits.splice(i, 1); continue; }
+      const k = Math.sin(b.a / b.l * Math.PI) * (.65 + .35 * Math.sin(b.a * 9 + b.p));
+      c.fillStyle = `rgba(255,120,30,${k * .28})`; c.beginPath(); c.arc(b.x, b.y, b.r * 3.4, 0, 7); c.fill();
+      c.fillStyle = `rgba(255,220,140,${k})`; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill();
+    }
+  };
+  emberLoop = requestAnimationFrame(step);
+}
 
 window.__pc = { get G() { return G; }, open, doMove, get busy() { return busy; }, get result() { return result; }, get board() { return board; }, linkFor };
 addEventListener('hashchange', fromLink);
