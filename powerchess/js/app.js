@@ -211,10 +211,22 @@ function message() {
   if (!ms.length) text = result.check ? 'This piece can\'t stop the check.' : 'This piece has nothing it can do right now.';
   tray(n, text);
 }
+/* Move list: one row per turn, newest on top, with a picture of the piece and plain words */
+function moveCell(i, m) {
+  if (!m) return el('span', { className: 'mv' });
+  const s = G.states[i], p = s[m.from], t = E.type(p), at = E.name(m.to);
+  let word = '', kind = m.kind, text = at;
+  if (kind === 'move') {
+    const took = s[m.to] || (t === E.P && (m.from & 7) !== (m.to & 7)), mined = s[E.MN + m.to] === 2 - s[E.TURN];
+    if (t === E.K && Math.abs(m.from - m.to) === 2) { word = 'Castles'; text = ''; } else word = took ? 'Takes' : 'To';
+    if (m.promo) text += ', ' + TITLE[m.promo]; if (mined) text += t === E.K ? ', disarms' : ', boom'; kind = took ? 'took' : 'move';
+  } else word = kind[0].toUpperCase() + kind.slice(1);
+  return el('span', { className: 'mv ' + kind + (i === plies() - 1 ? ' new' : '') }, el('img', { src: board.pieceSrc(p), alt: TITLE[t] }), el('span', {}, el('b', { textContent: word }), ' ' + text));
+}
 function log() {
-  const ol = $('log'); ol.replaceChildren(); const ms = E.unpack(G.moves);
-  for (let i = 0; i < ms.length; i += 2) ol.append(el('li', {}, el('b', { textContent: i / 2 + 1 + '. ' }), E.describe(G.states[i], ms[i]) + (ms[i + 1] ? ',  ' + E.describe(G.states[i + 1], ms[i + 1]) : '')));
-  ol.scrollLeft = ol.scrollWidth; ol.scrollTop = ol.scrollHeight;
+  const ol = $('log'), ms = E.unpack(G.moves), rows = [];
+  for (let i = 0; i < ms.length; i += 2) rows.unshift(el('li', {}, el('i', { textContent: i / 2 + 1 }), moveCell(i, ms[i]), moveCell(i + 1, ms[i + 1])));
+  ol.replaceChildren(...rows); ol.hidden = !rows.length; ol.scrollTop = 0;
 }
 function headline() {
   if (result.winner < 0) return 'It\'s a draw';
