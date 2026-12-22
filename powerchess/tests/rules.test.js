@@ -12,16 +12,18 @@ const has = (s, a) => s[sq(a)];
 
 test('p2 standard setup, 20 ordinary first moves plus powers', () => {
   const s = E.start(), l = E.legal(s), k = t => l.filter(m => m.kind === t).length;
-  A.equal(k('move'), 20); A.equal(k('mine'), 32); A.equal(k('freeze'), 8); A.equal(k('rock'), 2); A.equal(k('fire') + k('spit') + k('shatter'), 0);
+  A.equal(k('move'), 20); A.equal(k('mine'), 32); A.equal(k('freeze'), 8); A.equal(k('rock'), 0); A.equal(k('fire') + k('spit') + k('shatter'), 0);
 });
 test('ordinary chess is intact (move counts match standard chess when powers are off)', () => {
   // Count positions using only "move" actions and ordinary attacks: opening has no power checks for 3 plies
   const perft = (s, d) => d ? E.legal(s, 'none').filter(m => m.kind === 'move').reduce((t, m) => t + perft(E.apply(s, m), d - 1), 0) : 1;
   A.equal(perft(E.start(), 1), 20); A.equal(perft(E.start(), 2), 400); A.equal(perft(E.start(), 3), 8902);
 });
-test('p3 Rook a4 throws over d4, destroys g4, nobody moves', () => {
-  let s = go(pos({ a4: 'wR', d4: 'wP', g4: 'bN', e1: 'wK', h8: 'bK' }), 'rock', 'a4', 'g4');
-  A(!has(s, 'g4') && has(s, 'a4') && has(s, 'd4'));
+test('p3 Rook a4 destroys g4 without moving, but not over its own Pawn (changed from the rulebook)', () => {
+  let s = go(pos({ a4: 'wR', g4: 'bN', e1: 'wK', h8: 'bK' }), 'rock', 'a4', 'g4');
+  A(!has(s, 'g4') && has(s, 'a4'));
+  s = pos({ a4: 'wR', d4: 'wP', g4: 'bN', e1: 'wK', h8: 'bK' }); A(!can(s, 'rock', 'a4', 'g4'));
+  A(E.oldRock(s, { kind: 'rock', from: sq('a4'), to: sq('g4') }), 'older games still open');
 });
 test('p3 only the first enemy in line, never diagonally', () => {
   const s = pos({ a4: 'wR', d4: 'bP', g4: 'bN', d7: 'bN', e1: 'wK', h8: 'bK' });
@@ -88,8 +90,8 @@ test('p7 a capture thaws the whole team; a power kill does not', () => {
   s = go(pos({ e7: 'bQ', g7: 'bN', c5: 'bB', d4: 'wP', b6: 'wP', a1: 'wK', h8: 'bK' }, o), 'fire', 'c5', 'b6');
   A(s[E.FZ + sq('e7')]);
 });
-test('p8 powers give check: rock over a friend, fire, spit', () => {
-  A(E.inCheck(pos({ e1: 'wR', e4: 'wP', e8: 'bK', a1: 'wK' }), 1));
+test('p8 powers give check: rock past a mine but not over a friend, fire, spit', () => {
+  A(E.inCheck(pos({ e1: 'wR', e8: 'bK', a1: 'wK' }), 1)); A(!E.inCheck(pos({ e1: 'wR', e4: 'wP', e8: 'bK', a1: 'wK' }), 1));
   A(!E.inCheck(pos({ e1: 'wR', e4: 'bP', e8: 'bK', a1: 'wK' }), 1));
   A(E.inCheck(pos({ e7: 'wB', e8: 'bK', a1: 'wK' }), 1));
   A(E.inCheck(pos({ e4: 'wN', e8: 'bK', a1: 'wK' }, { ammo: { e4: 'bP' } }), 1));
@@ -116,7 +118,8 @@ test('p8 checkmate and stalemate', () => {
 });
 test('castling, blocked by a rock line, and Rook meets a mine', () => {
   let s = pos({ e1: 'wK', h1: 'wR', a8: 'bK' }, { castle: 1 }); let t = go(s, 'move', 'e1', 'g1'); A(has(t, 'f1') === E.R);
-  A(!can(pos({ e1: 'wK', h1: 'wR', f8: 'bR', f7: 'bP', a8: 'bK' }, { castle: 1 }), 'move', 'e1', 'g1'));
+  A(!can(pos({ e1: 'wK', h1: 'wR', f8: 'bR', a8: 'bK' }, { castle: 1 }), 'move', 'e1', 'g1'));
+  A(can(pos({ e1: 'wK', h1: 'wR', f8: 'bR', f7: 'bP', a8: 'bK' }, { castle: 1 }), 'move', 'e1', 'g1'));
   t = go(pos({ e1: 'wK', h1: 'wR', a8: 'bK' }, { castle: 1, mines: { f1: 'b' } }), 'move', 'e1', 'g1'); A(!has(t, 'f1') && has(t, 'g1'));
 });
 test('en passant and promotion', () => {

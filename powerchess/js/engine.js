@@ -77,23 +77,19 @@ function attacked(s, q, by) {
   const foeMine = 2 - by;                       // mine belonging to the King's side stops an attacker's path
   for (let d = 0; d < 8; d++) {
     const ray = RAYS[q][d];
-    let clear = true, mined = false;
+    let mined = false;
     for (let i = 0; i < ray.length; i++) {
       const x = ray[i], p = s[x];
-      if (p) {
-        if (side(p) !== by) break;              // the King's own piece takes the hit instead
-        if (!s[FZ + x]) {
+      if (p) {                                  // only the nearest piece in each direction has a clear line
+        if (side(p) === by && !s[FZ + x]) {
           const t = type(p);
-          if (t === R && d < 4) return true;    // moves, or throws over its own side
+          if (t === R && d < 4) return true;    // a rock flies over mines, so they don't help here
           if (i === 0 && t === B) return true;  // fire
-          if (clear) {
-            if (!mined && (t === Q || (t === B && d > 3))) return true;
-            if (t === N && s[AM + x] && s[COUNT + by] >= s[RD + x]) return true;
-            if (i === 0 && (t === K || (t === P && d > 3 && (by ? x > q : x < q)))) return true;
-          }
+          if (!mined && (t === Q || (t === B && d > 3))) return true;
+          if (t === N && s[AM + x] && s[COUNT + by] >= s[RD + x]) return true;
+          if (i === 0 && (t === K || (t === P && d > 3 && (by ? x > q : x < q)))) return true;
         }
-        clear = false;
-        if (d > 3) break;
+        break;
       }
       if (s[MN + x] === foeMine) mined = true;
     }
@@ -157,7 +153,7 @@ function pseudo(s, mines) {
       }
     }
     if (t === R) for (let d = 0; d < 4; d++) for (const x of rays[d]) {
-      if (!s[x] || side(s[x]) === c) continue;               // over empty squares and friends
+      if (!s[x]) continue;                                   // needs a clear line: any piece in the way blocks it
       if (enemy(x)) add('rock', q, x);
       break;
     }
@@ -250,6 +246,12 @@ function legal(s, mines) {
   const c = s[TURN];
   return pseudo(s, mines || 'all').filter(m => !inCheck(apply(s, m), c));
 }
+/* Rocks could fly over friends until 22 Dec 2026. Lets games started before then still open. */
+function oldRock(s, m) {
+  if (m.kind !== 'rock' || type(s[m.from]) !== R || side(s[m.from]) !== s[TURN] || s[FZ + m.from]) return false;
+  const ray = RAYS[m.from].slice(0, 4).find(r => r.includes(m.to)), hit = ray && ray.find(x => s[x] && side(s[x]) !== s[TURN]);
+  return hit === m.to && type(s[hit]) !== K && !inCheck(apply(s, m), s[TURN]);
+}
 /* Text that is identical for two positions only if they really are the same position. */
 function key(s) {
   let k = Array.prototype.slice.call(s, 0, RD).join();
@@ -296,6 +298,6 @@ function describe(s, m) {
 }
 
 const api = { P, N, B, R, Q, K, FZ, AM, RD, MN, TURN, EP, CASTLE, LEFT, COUNT, KING, SHOT, HALF, RAYS, JUMPS, LETTER,
-  MINES_PER_KING, SPIT_EVERY, type, side, name, square, start, position, attacked, inCheck, pseudo, legal, apply, key, status, pack, unpack, same, describe };
+  MINES_PER_KING, SPIT_EVERY, type, side, name, square, start, position, attacked, inCheck, oldRock, pseudo, legal, apply, key, status, pack, unpack, same, describe };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PowerChess = api;
 })(typeof self !== 'undefined' ? self : this);
