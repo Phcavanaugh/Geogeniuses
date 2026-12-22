@@ -81,6 +81,9 @@ class Board {
   /* marks: [{q, kind}] ; kinds are CSS classes */
   mark(list) { this.marks.textContent = ''; this.over.textContent = ''; for (const m of list) this.place(make('span', 'mark ' + m.kind, /spot|last|check/.test(m.kind) ? this.marks : this.over), m.q); }
 
+  /* raise the piece that is picked up */
+  lift(q) { for (const k in this.nodes) this.nodes[k].classList.toggle('up', +k === q); }
+
   kill(q, how) {
     const n = this.nodes[q]; if (!n) return; delete this.nodes[q]; n.classList.add('gone', how);
     setTimeout(() => n.remove(), 480);

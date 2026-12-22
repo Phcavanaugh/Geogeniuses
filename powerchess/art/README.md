@@ -16,3 +16,7 @@ Every picture in the game is a file listed in `art/sets.js`. Swap a file, or add
 The title picture is `art/battle/cover.webp`, set in `css/style.css`. The Battle set was made in ChatGPT, then repaired and shrunk with `tools/prepare_battle_art.py`.
 
 Missing slots fall back to the classic set and the built-in particle effects. After changing art, raise the `?v=` numbers in `index.html`.
+
+## Interface
+
+Stone panels, board frame and backdrop are in `art/ui/`, drawn by `tools/make_ui_art.py`. Fonts (Grenze Gotisch and Alegreya Sans, both under the free SIL Open Font License) are in `fonts/`.
