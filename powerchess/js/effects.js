@@ -71,10 +71,10 @@ class Effects {
     });
   }
   image(src, from, to, ms, o = {}) {
-    const im = this.pic(src);
+    const im = this.pic(src); this.size(); const [ax, ay] = this.at(from), [bx, by] = this.at(to), angle = Math.atan2(by - ay, bx - ax);
     return this.fly(from, to, ms, (c, x, y, t) => {
       const s = this.cell * (o.size || .6) * (1 + Math.sin(t * Math.PI) * (o.swell || 0));
-      c.translate(x, y); if (o.spin) c.rotate(t * o.spin);
+      c.translate(x, y); if (o.heading !== undefined) c.rotate(angle - o.heading * Math.PI / 180); else if (o.spin) c.rotate(t * o.spin);
       if (im.complete && im.naturalWidth) c.drawImage(im, -s / 2, -s / 2, s, s);
     }, o.arc);
   }
@@ -91,7 +91,7 @@ class Effects {
       if (!pic.complete || !pic.naturalWidth) return; const h = pic.naturalHeight, i = Math.min(im.frames - 1, t * im.frames | 0);
       c.drawImage(pic, i * h, 0, h, h, x - s / 2, y - s / 2, s, s);
     });
-    return true;
+    return !im.particles;
   }
 }
 
@@ -102,13 +102,13 @@ const FLAME = ['#ffd257', '#ff9c2f', '#ec5a24', '#b5321c'], ICE = ['#e9f8ff', '#
 const POWERS = {
   async rock(fx, e) {
     fx.say('throw');
-    await fx.image(own(fx, 'rock'), e.from, e.to, 260 + 55 * dist(e.from, e.to), { arc: .5 + .12 * dist(e.from, e.to), spin: 9, swell: .5, size: .5 });
+    await fx.image(own(fx, 'rock'), e.from, e.to, 260 + 55 * dist(e.from, e.to), { arc: .5 + .12 * dist(e.from, e.to), spin: 9, swell: .5, size: .6 });
     fx.say('smash'); fx.shake(5);
     if (!fx.impact('rock', e.to)) { fx.burst(e.to, { n: 22, speed: 3.2, size: .1, life: .7, gravity: 6, lift: 1.4, colors: DUST, shape: 'chip' }); fx.burst(e.to, { n: 10, speed: .9, size: .2, life: .6, colors: ['#cfc8b4'], grow: 1.5, alpha: .5 }); }
   },
   async fire(fx, e) {
     fx.say('fire');
-    if (own(fx, 'fire')) await fx.image(own(fx, 'fire'), e.from, e.to, 260);
+    if (own(fx, 'fire')) await fx.image(own(fx, 'fire'), e.from, e.to, 260, { size: .85, heading: fx.board.art.effects.fire.heading });
     else {
       fx.size(); const [x, y] = fx.at(e.from), [a, b] = fx.at(e.to), ang = Math.atan2(b - y, a - x);
       for (let i = 0; i < 7; i++) { fx.burst([x + (a - x) * .25, y + (b - y) * .25], { n: 7, speed: 3.4, angle: ang, spread: .3, size: .13, life: .45, colors: FLAME, grow: .8, wide: .5 }); await wait(38); }
@@ -123,13 +123,13 @@ const POWERS = {
   },
   async freeze(fx, e) {
     fx.say('freeze');
-    if (own(fx, 'freeze')) await fx.image(own(fx, 'freeze'), e.from, e.to, 320);
+    if (own(fx, 'freeze')) await fx.image(own(fx, 'freeze'), e.from, e.to, 320 + 30 * dist(e.from, e.to), { size: .85, heading: fx.board.art.effects.freeze.heading });
     else await beam(fx, e, '#5fb0dc', '#e9f8ff', 300);
     if (!fx.impact('freeze', e.to)) { fx.ring(e.to, '#5fb0dc'); fx.burst(e.to, { n: 18, speed: 1.1, size: .06, life: .8, colors: ICE, shape: 'shard' }); }
   },
   async shatter(fx, e) {
     fx.say('throw');
-    if (own(fx, 'shatter')) await fx.image(own(fx, 'shatter'), e.from, e.to, 260);
+    if (own(fx, 'shatter')) await fx.image(own(fx, 'shatter'), e.from, e.to, 260 + 30 * dist(e.from, e.to), { size: .85, heading: fx.board.art.effects.shatter.heading });
     else await beam(fx, e, '#c4483d', '#ffe3dd', 220);
     fx.say('glass'); fx.shake(5);
     if (!fx.impact('shatter', e.to)) fx.burst(e.to, { n: 40, speed: 3.6, size: .11, life: .85, gravity: 6, lift: 1, colors: ICE, shape: 'shard' });

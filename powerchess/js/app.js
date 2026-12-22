@@ -9,6 +9,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('powerchess:' + k, JSON.stringify(v)); } catch (e) { /* private browsing */ } },
 };
 const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const artName = () => { const a = store.get('art', ''); return POWER_CHESS_ART[a] ? a : Object.keys(POWER_CHESS_ART)[0]; };
 const COLOR = ['White', 'Black'], TITLE = ['', 'Pawn', 'Knight', 'Bishop', 'Rook', 'Queen', 'King'];
 const POWER = {
   rock: ['Throw a rock', 'red'], fire: ['Burn it', 'orange'], spit: ['Spit at it', 'green'], freeze: ['Freeze it', 'blue'], shatter: ['Shatter it', 'red'],
@@ -53,7 +54,7 @@ function seenCount() { const k = E.key(now()); return G.states.filter(s => E.key
 async function open(g, opts = {}) {
   G = g; G.states = G.states || replay(G.moves); run++; sel = -1; mode = ''; busy = false; danger = false; result = null;
   $('home').hidden = true; $('game').hidden = false; scrollTo(0, 0);
-  if (!board) board = new Board($('boardHost'), { onTap: tap, art: store.get('art', 'classic') });
+  if (!board) board = new Board($('boardHost'), { onTap: tap, art: artName() });
   board.setFlip(G.mode !== 'pass' && G.me === 1);
   if (opts.showLast && G.states.length > 1) {
     const n = G.states.length, before = G.states[n - 2], m = E.unpack(G.moves.slice(-3))[0], ev = [], r = run;
@@ -227,7 +228,7 @@ $('back').onclick = () => home();
 {
   const sets = Object.entries(POWER_CHESS_ART);
   $('artPick').hidden = sets.length < 2; $('art').append(...sets.map(([k, s]) => el('option', { value: k, textContent: s.label })));
-  $('art').value = store.get('art', 'classic'); $('art').onchange = e => { store.set('art', e.target.value); board.setArt(e.target.value); render(busy); };
+  $('art').value = artName(); $('art').onchange = e => { store.set('art', e.target.value); board.setArt(e.target.value); render(busy); };
 }
 
 /* ---------- playing a friend by link: the whole game travels in the link ---------- */
@@ -334,7 +335,7 @@ function showRules() {
     for (const [title, points, demos] of RULES) {
       const box = el('div', { className: demos.length > 1 ? 'demos' : '' });
       for (const [text, pos, steps] of demos) {
-        const host = el('div', { className: 'demo' }), b = new Board(host, { art: store.get('art', 'classic') }); b.set(E.position(pos));
+        const host = el('div', { className: 'demo' }), b = new Board(host, { art: artName() }); b.set(E.position(pos));
         const btn = el('button', { textContent: 'Play example', onclick: async () => { btn.disabled = true; await perform(b, pos, steps, () => $('rules').open); btn.disabled = false; btn.textContent = 'Play again'; } });
         host.append(el('p', { textContent: text }), btn); box.append(host);
       }
@@ -345,18 +346,6 @@ function showRules() {
 }
 document.querySelectorAll('[data-rules]').forEach(b => b.onclick = showRules);
 $('closeRules').onclick = () => $('rules').close();
-
-/* ---------- the cover board, showing the powers one after another ---------- */
-const COVER = { pieces: { b7: 'bR', e7: 'bQ', f8: 'bK', g6: 'bN', e3: 'wP', d2: 'wB', b2: 'wR', f2: 'wN', c1: 'wK', c3: 'bP' }, mines: { g4: 'w' } };
-(async () => {
-  const b = new Board($('coverBoard'), { mute: true }); b.set(E.position(COVER));
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const on = () => !$('home').hidden && !document.querySelector('dialog[open]') && !document.hidden;
-  for (;;) {
-    await wait(1500);
-    if (on()) await perform(b, COVER, ['rock b2 b7', 'move g6 h4', 'freeze e3 e7', 'move h4 g6', 'fire d2 c3', 'move g6 h4', 'mine c1 d5'], on);
-  }
-})();
 
 window.__pc = { get G() { return G; }, open, doMove, get busy() { return busy; }, get result() { return result; }, get board() { return board; }, linkFor };
 addEventListener('hashchange', fromLink);

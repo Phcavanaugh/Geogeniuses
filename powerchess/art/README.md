@@ -11,4 +11,8 @@ Every picture in the game is a file listed in `art/sets.js`. Swap a file, or add
 | `effects.<power>.projectile` | rock, fire, spit, shatter, freeze | 256x256, transparent | Flies from the attacker to the target. A spit uses the swallowed piece if none is given |
 | `effects.<power>.impact` | rock, fire, spit, shatter, freeze, detonate, disarm, capture | One row of square frames, each 256x256 | `{ sheet, frames, ms, size }`; `size` is in squares |
 
+`heading` turns a projectile to face its target (degrees clockwise from right). `particles: true` keeps the built-in sparks on top of an impact picture.
+
+The title picture is `art/battle/cover.webp`, set in `css/style.css`. The Battle set was made in ChatGPT, then repaired and shrunk with `tools/prepare_battle_art.py`.
+
 Missing slots fall back to the classic set and the built-in particle effects. After changing art, raise the `?v=` numbers in `index.html`.

@@ -11,7 +11,7 @@ function loadArt(name) {
   for (const k of ['mineW', 'mineB', 'ice']) art[k] = mine[k] ? path(mine, mine[k]) : path(base, base[k]);
   for (const set of [base, mine]) for (const k in set.effects || {}) {
     const e = set.effects[k]; art.effects[k] = { ...art.effects[k] };
-    if (e.projectile) art.effects[k].projectile = path(set, e.projectile);
+    if (e.projectile) { art.effects[k].projectile = path(set, e.projectile); art.effects[k].heading = e.heading; }
     if (e.impact) art.effects[k].impact = { ...e.impact, sheet: path(set, e.impact.sheet) };
   }
   return art;
@@ -30,9 +30,11 @@ class Board {
       if (o.onTap) { b.type = 'button'; b.onclick = () => this.onTap(this.fromView(i)); }
       this.squares.push(b);
     }
-    this.fx = new Effects(this); this.fx.mute = !!o.mute; this.dress();
+    this.fx = new Effects(this); this.fx.mute = !!o.mute; this.dress(); this.preload();
   }
-  setArt(name) { this.art = loadArt(name); this.dress(); this.nodes = {}; this.men.textContent = ''; if (this.state) this.set(this.state); }
+  /* load everything up front so the first explosion isn't blank */
+  preload() { for (const k in this.art.effects) { const e = this.art.effects[k]; this.fx.pic(e.projectile); if (e.impact) this.fx.pic(e.impact.sheet); } }
+  setArt(name) { this.art = loadArt(name); this.dress(); this.preload(); this.nodes = {}; this.men.textContent = ''; if (this.state) this.set(this.state); }
   dress() {
     const a = this.art; this.el.style.setProperty('--light', a.light); this.el.style.setProperty('--dark', a.dark);
     this.grid.style.backgroundImage = a.board ? `url("${a.board}")` : ''; this.grid.classList.toggle('picture', !!a.board);
