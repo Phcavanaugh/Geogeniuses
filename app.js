@@ -1698,6 +1698,47 @@
   function renderGrab() {
     $("grabCard").hidden = false;
     if (KIDS) { $("pracCard").hidden = false; askPractice(); }
+    else askInvite();
+  }
+
+  // ---------- Holiday pop-up: invite someone new. Once a day after today's five, on these dates only ----------
+  const INVITE_FROM = "2026-12-24", INVITE_TO = "2026-12-26", INVITE_KEY = "ggg:holidayInvite";
+  function askInvite() {
+    const today = todayCentral();
+    if (today < INVITE_FROM || today > INVITE_TO) return;
+    if (!session || session.practice || session.date !== today || store.get(INVITE_KEY) === today) return;
+    setTimeout(() => {
+      const pop = $("invPop"), dim = $("gpDim");
+      if ($("doneScreen").hidden || session.practice || !$("sheet").hidden || !pop.hidden) return;
+      store.set(INVITE_KEY, today);
+      $("invGo").textContent = "Share the game";
+      pop.hidden = false; dim.hidden = false;
+      requestAnimationFrame(() => { pop.classList.add("show"); dim.classList.add("show"); });
+    }, 1800);
+  }
+  function closeInvite() {
+    const pop = $("invPop"), dim = $("gpDim");
+    if (!pop || pop.hidden) return;
+    pop.classList.remove("show"); dim.classList.remove("show");
+    setTimeout(() => { pop.hidden = true; dim.hidden = true; }, 260);
+  }
+  if (!KIDS) {
+    $("invLater").onclick = closeInvite;
+    // Sends an invitation, not a score, so it doesn't count toward the Postcard badge.
+    $("invGo").onclick = async () => {
+      const text = "Try GeoGeniuses, a free daily geography game. Five questions a day, and you find each answer on a globe.\n" + location.origin + location.pathname;
+      if (navigator.share) {
+        try { await navigator.share({ text }); closeInvite(); return; }
+        catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+        ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove();
+      }
+      $("invGo").textContent = "Copied! Paste it to a friend";
+      setTimeout(closeInvite, 1800);
+    };
   }
 
   // ---------- Kids: the practice pop-up (pick a map, then practice as long as you like) ----------
@@ -1747,8 +1788,8 @@
     showQuestion();
   }
 
-  $("gpDim").onclick = closePractice;
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePractice(); });
+  $("gpDim").onclick = () => { closePractice(); closeInvite(); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePractice(); closeInvite(); } });
 
   async function loadBoard() {
     $("boardList").innerHTML = '<li class="muted">Loading…</li>';

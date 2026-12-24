@@ -472,3 +472,8 @@ p.muted{margin:0 16px 16px}
 .prac-bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:5px 10px}
 .prac-bar button{border:0;border-radius:999px;background:#fff;color:#12305a;font:800 12px/1 var(--body);padding:6px 12px}
 .prac-card .gc-btn{display:flex;align-items:center;justify-content:center;width:100%;border:0}
+
+/* Holiday pop-up: share the game with someone new */
+.inv-art{width:112px;height:112px}
+#invTitle{text-wrap:balance}
+.inv-go{display:flex;align-items:center;justify-content:center;width:100%;border:0}
