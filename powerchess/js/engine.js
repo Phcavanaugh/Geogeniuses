@@ -71,6 +71,10 @@ function position(o) {
   return s;
 }
 
+/* Rocks fly over the thrower's own pieces, as in William's rulebook. For 22-25 Dec 2026 they needed a clear
+   line instead; clearLineLegal() switches this off briefly so games from those days still open. */
+let overFriends = true;
+
 /* Could side `by` destroy a King standing on square q on its next turn?
    Counts normal captures, rocks, fire and a loaded, ready Knight's spit. */
 function attacked(s, q, by) {
@@ -80,7 +84,7 @@ function attacked(s, q, by) {
     let mined = false;
     for (let i = 0; i < ray.length; i++) {
       const x = ray[i], p = s[x];
-      if (p) {                                  // only the nearest piece in each direction has a clear line
+      if (p) {                                  // the nearest piece in each direction has a clear line
         if (side(p) === by && !s[FZ + x]) {
           const t = type(p);
           if (t === R && d < 4) return true;    // a rock flies over mines, so they don't help here
@@ -89,6 +93,13 @@ function attacked(s, q, by) {
           if (t === N && s[AM + x] && s[COUNT + by] >= s[RD + x]) return true;
           if (i === 0 && (t === K || (t === P && d > 3 && (by ? x > q : x < q)))) return true;
         }
+        // Behind it, only a Rook still counts: its rock flies over its own side
+        if (overFriends && d < 4 && side(p) === by)
+          for (let j = i + 1; j < ray.length; j++) {
+            const y = ray[j]; if (!s[y]) continue;
+            if (side(s[y]) !== by) break;
+            if (type(s[y]) === R && !s[FZ + y]) return true;
+          }
         break;
       }
       if (s[MN + x] === foeMine) mined = true;
@@ -153,7 +164,7 @@ function pseudo(s, mines) {
       }
     }
     if (t === R) for (let d = 0; d < 4; d++) for (const x of rays[d]) {
-      if (!s[x]) continue;                                   // needs a clear line: any piece in the way blocks it
+      if (!s[x] || (overFriends && side(s[x]) === c)) continue; // over empty squares and friends
       if (enemy(x)) add('rock', q, x);
       break;
     }
@@ -246,11 +257,9 @@ function legal(s, mines) {
   const c = s[TURN];
   return pseudo(s, mines || 'all').filter(m => !inCheck(apply(s, m), c));
 }
-/* Rocks could fly over friends until 22 Dec 2026. Lets games started before then still open. */
-function oldRock(s, m) {
-  if (m.kind !== 'rock' || type(s[m.from]) !== R || side(s[m.from]) !== s[TURN] || s[FZ + m.from]) return false;
-  const ray = RAYS[m.from].slice(0, 4).find(r => r.includes(m.to)), hit = ray && ray.find(x => s[x] && side(s[x]) !== s[TURN]);
-  return hit === m.to && type(s[hit]) !== K && !inCheck(apply(s, m), s[TURN]);
+function clearLineLegal(s, m) {
+  overFriends = false;
+  try { return legal(s).some(x => same(x, m)); } finally { overFriends = true; }
 }
 /* Text that is identical for two positions only if they really are the same position. */
 function key(s) {
@@ -298,6 +307,6 @@ function describe(s, m) {
 }
 
 const api = { P, N, B, R, Q, K, FZ, AM, RD, MN, TURN, EP, CASTLE, LEFT, COUNT, KING, SHOT, HALF, RAYS, JUMPS, LETTER,
-  MINES_PER_KING, SPIT_EVERY, type, side, name, square, start, position, attacked, inCheck, oldRock, pseudo, legal, apply, key, status, pack, unpack, same, describe };
+  MINES_PER_KING, SPIT_EVERY, type, side, name, square, start, position, attacked, inCheck, clearLineLegal, pseudo, legal, apply, key, status, pack, unpack, same, describe };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PowerChess = api;
 })(typeof self !== 'undefined' ? self : this);
