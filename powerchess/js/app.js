@@ -19,7 +19,7 @@ const POWER = {
 let worker, jobs = 0;
 function think(state, level, seen) {
   return new Promise((ok, no) => {
-    try { worker = worker || new Worker('js/worker.js?v=5'); } catch (e) { return no(e); }
+    try { worker = worker || new Worker('js/worker.js?v=6'); } catch (e) { return no(e); }
     const id = ++jobs;
     worker.onmessage = e => { if (e.data.id === id) ok(e.data.move); };
     worker.onerror = e => { worker = null; no(e); };
@@ -39,7 +39,7 @@ function replay(text) {
   const states = [E.start()];
   for (const m of E.unpack(text)) {
     const s = states[states.length - 1];
-    if (!E.legal(s).some(x => E.same(x, m)) && !E.oldRock(s, m)) throw new Error('bad move');
+    if (!E.legal(s).some(x => E.same(x, m)) && !E.clearLineLegal(s, m)) throw new Error('bad move');
     states.push(E.apply(s, m));
   }
   return states;
@@ -79,7 +79,7 @@ async function computer() {
   busy = false; doMove(m);
 }
 function shout(text) { const n = $('shout'); n.textContent = text; n.style.fontSize = text.length > 7 ? 'clamp(54px,16vw,110px)' : ''; n.classList.remove('go-now'); void n.offsetWidth; n.classList.add('go-now'); }
-function loadAI() { return new Promise((ok, no) => { if (window.PowerChessAI) return ok(); const s = el('script', { src: 'js/ai.js?v=5', onload: ok, onerror: no }); document.head.append(s); }); }
+function loadAI() { return new Promise((ok, no) => { if (window.PowerChessAI) return ok(); const s = el('script', { src: 'js/ai.js?v=6', onload: ok, onerror: no }); document.head.append(s); }); }
 
 async function doMove(m) {
   if (busy) return;
@@ -198,7 +198,7 @@ function message() {
     return tray('King', mode === 'mine' ? 'Enemies that land on it or pass through are destroyed.' : left ? '' : 'All five mines are used.', el('div', { className: 'row' }, b));
   }
   let text;
-  if (t === E.R) text = has('rock') ? 'Rock Throw: tap a red target to smash it.' : 'Rock Throw: no clear shot right now.';
+  if (t === E.R) text = has('rock') ? 'Rock Throw: tap a red target to smash it.' : 'Rock Throw: no enemy in line right now.';
   if (t === E.B) text = has('fire') ? 'Fire Attack: tap an orange target to burn it.' : 'Fire Attack: burns an enemy on any touching square.';
   if (t === E.N) {
     const am = s[E.AM + sel], cool = s[E.RD + sel] - s[E.COUNT + c];
@@ -350,8 +350,8 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.datase
 
 /* ---------- rules, using the examples in William's rulebook ---------- */
 const RULES = [
-  ['Rook: Rock Throw', ['Destroy an enemy anywhere along the Rook\'s row or column without moving.', 'It needs a clear line. Any piece in the way blocks the shot, even your own.', 'Use it as often as you like.'],
-    [['The Rook has a clear shot at the Knight. Its own Pawn blocks the shot at the black Pawn.', { pieces: { a4: 'wR', a6: 'wP', a7: 'bP', g4: 'bN' } }, ['rock a4 g4']]]],
+  ['Rook: Rock Throw', ['Destroy an enemy anywhere along the Rook\'s row or column without moving.', 'Rocks fly over friends and hit the first enemy in line.', 'Use it as often as you like.'],
+    [['The Rook throws over its own Pawn and destroys the Knight.', { pieces: { a4: 'wR', d4: 'wP', g4: 'bN' } }, ['rock a4 g4']]]],
   ['Bishop: Fire Attack', ['Burn an enemy on any of the eight squares touching the Bishop.', 'The Bishop stays put and burns one enemy per turn.', 'Use it as often as you like.'],
     [['The Bishop burns the Rook next to it. The Queen is too far away.', { pieces: { d4: 'wB', c5: 'bP', e4: 'bR', g6: 'bQ' } }, ['fire d4 e4']]]],
   ['Knight: Swallow & Spit', ['When a Knight captures, it swallows the piece. It holds one at a time.', 'On a later turn it can spit that piece in any straight or diagonal line, destroying the first enemy hit.', 'After spitting, that Knight waits two of your turns before it can spit again.'],
