@@ -16,7 +16,7 @@ Live: **https://geogeniuses.win/GeoGod/** (the path is case-sensitive)
   children inherit it) or add variety (spreads people out around the average). Each civilization is guided by
   you, a rival computer god (answers its people's top prayer each year), or no god (evolution only). Detailed mode is unchanged.
 
-- **Checkpoint mode** (simple mode, the default under "Time"): nobody is shown moving. At each checkpoint the god spends
+- **Checkpoint mode** (simple mode, the default under "Time"): people and animals are drawn strolling at a calm pace (the People button hides them). At each checkpoint the god spends
   gift points, uses powers, may issue a **sterilization decree** (pick a gift or a single trait and a line; until the next
   checkpoint nobody below it can have children, and those barred are unhappier), and picks when the next checkpoint comes:
   1, 5, 10 or 20 years later. Longer stretches earn more gift points (1/2/3/4) and mana. A **war stance** (peaceful, as they please, aggressive) decides whether the player's people start wars; Whisper of peace at a checkpoint is a truce with everyone until the next one. The years are then simulated
