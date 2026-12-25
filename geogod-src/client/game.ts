@@ -94,11 +94,13 @@ export interface Bridge {
   onPick: (x: number, y: number, screenX: number, screenY: number) => void;
   onFrame: (f: any) => void;
   getFollow: () => number;
-  overlays: { territory: boolean; field: string | null; night: boolean };
+  overlays: { territory: boolean; field: string | null; night: boolean; people: boolean };
+  /** Checkpoint mode: years fly by, so people stroll between the places they are seen at instead of darting about. */
+  calm: boolean;
   watch: { on: boolean; tickMs: number };
 }
 
-interface PSprite { boat?: Phaser.GameObjects.Sprite; hull?: Phaser.GameObjects.Sprite; wake?: Phaser.GameObjects.Sprite; trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
+interface PSprite { next?: [number, number, number]; restUntil?: number; born?: number; boat?: Phaser.GameObjects.Sprite; hull?: Phaser.GameObjects.Sprite; wake?: Phaser.GameObjects.Sprite; trail?: number[]; trailLen?: number; trailStart?: number; trailDur?: number; icon?: Phaser.GameObjects.Image; id: number; s: Phaser.GameObjects.Sprite; tx: number; ty: number; flags: number; civ: number; seen: number; lastX: number }
 
 export class WorldScene extends Phaser.Scene {
   bridge!: Bridge;
@@ -562,15 +564,17 @@ export class WorldScene extends Phaser.Scene {
     this.frameNo++;
     const civCount = this.worldMsg.civs.length;
     for (let k = 0; k < arr.length; k += PSTRIDE) {
-      const id = arr[k], x = arr[k + 1], y = arr[k + 2], flags = arr[k + 3], civ = arr[k + 4];
+      const id = arr[k], flags = arr[k + 3], civ = arr[k + 4]; let x = arr[k + 1], y = arr[k + 2];
       let ps = this.sprites.get(id);
+      if (this.bridge.calm) [x, y] = this.elbowRoom(id, x, y, flags);
       if (!ps) {
         const s2 = this.add.sprite(x * TILE, y * TILE, 'people', 0).setOrigin(0.5, 0.85);
-        ps = { id, s: s2, tx: x, ty: y, flags, civ, seen: 0, lastX: x };
+        ps = { id, s: s2, tx: x, ty: y, flags: this.bridge.calm ? calmFlags(flags) : flags, civ, seen: 0, lastX: x, born: performance.now() };
         this.sprites.set(id, ps);
         void civCount;
       }
-      ps.tx = x; ps.ty = y; ps.flags = flags; ps.civ = civ; ps.seen = this.frameNo;
+      if (this.bridge.calm) ps.next = [x, y, calmFlags(flags)]; else { ps.tx = x; ps.ty = y; ps.flags = flags; }
+      ps.civ = civ; ps.seen = this.frameNo;
     }
     for (const [id, ps] of this.sprites) if (ps.seen !== this.frameNo) { ps.s.destroy(); ps.icon?.destroy(); ps.boat?.destroy(); ps.hull?.destroy(); ps.wake?.destroy(); this.sprites.delete(id); }
     const tr: Float32Array | null = f.trails;
@@ -637,10 +641,12 @@ export class WorldScene extends Phaser.Scene {
     const v = cam.worldView, margin = TILE * 4;
     const k = Math.min(1, dtMs / 120);
     const walk4 = Math.floor(time / 110) % 4, walk2 = Math.floor(time / 170) % 2, idlePhase = Math.floor(time / 700) % 2;
-    const fid = this.bridge.getFollow();
+    const fid = this.bridge.getFollow(), calm = this.bridge.calm, nowP = performance.now(), hidden = calm && !this.bridge.overlays.people;
     for (const ps of this.sprites.values()) {
-      const tx = ps.tx * TILE, ty = ps.ty * TILE, s = ps.s;
-      const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
+      const s = ps.s;
+      if (calm && ps.next) this.nextStop(ps, nowP);
+      const tx = ps.tx * TILE, ty = ps.ty * TILE;
+      const vis = !hidden && tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
       s.setVisible(vis);
       if (!vis) { s.x = tx; s.y = ty; ps.icon?.setVisible(false); ps.boat?.setVisible(false); ps.hull?.setVisible(false); ps.wake?.setVisible(false); continue; }
       let dx = tx - s.x, dy = ty - s.y, moving: boolean;
@@ -656,6 +662,10 @@ export class WorldScene extends Phaser.Scene {
         dx = px * TILE - s.x; dy = py * TILE - s.y;
         s.x = px * TILE; s.y = py * TILE; moving = t < 1;
         if (t >= 1) ps.trail = undefined; // finished: hand back to normal easing
+      } else if (calm) {
+        const d = Math.hypot(dx, dy), step = Math.min(d, STROLL * TILE * dtMs / 1000);
+        if (d > 0.01) { s.x += dx / d * step; s.y += dy / d * step; }
+        moving = d > step;
       } else {
         const far = dx * dx + dy * dy > (TILE * 8) ** 2;
         s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
@@ -686,7 +696,7 @@ export class WorldScene extends Phaser.Scene {
       if (dx < -0.3) s.setFlipX(true); else if (dx > 0.3) s.setFlipX(false);
       s.setScale(infant ? 0.6 : 1);
       s.setDepth(10 + s.y * 0.001);
-      s.setAlpha(((ps.flags >> 8) & 1) ? 0.75 : 1);
+      s.setAlpha((sick ? 0.75 : 1) * (calm ? Math.min(1, (nowP - (ps.born ?? 0)) / 400) : 1)); // newcomers fade in
       const showIcon = cam.zoom >= 2.4 && (this.bridge.watch.on || ps.id === fid);
       if (showIcon) {
         const ic = iconFor(act, sick);
@@ -699,12 +709,13 @@ export class WorldScene extends Phaser.Scene {
 
     for (const b of this.beasts.values()) {
       const tx = b.tx * TILE, ty = b.ty * TILE, s = b.s;
-      const vis = tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
+      const vis = !hidden && tx > v.x - margin && tx < v.right + margin && ty > v.y - margin && ty < v.bottom + margin;
       s.setVisible(vis);
       if (!vis) { s.x = tx; s.y = ty; continue; }
       const dx = tx - s.x, dy = ty - s.y;
       const far = dx * dx + dy * dy > (TILE * 8) ** 2;
-      s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k;
+      if (calm && !far) { const d = Math.hypot(dx, dy), step = Math.min(d, STROLL * TILE * dtMs / 1000); if (d > 0.01) { s.x += dx / d * step; s.y += dy / d * step; } }
+      else { s.x = far ? tx : s.x + dx * k; s.y = far ? ty : s.y + dy * k; }
       const moving = Math.abs(dx) + Math.abs(dy) > 0.5;
       s.setFrame(b.kind * A_FRAMES + (b.flags && !moving ? 3 : moving ? 1 + walk2 : 0));
       if (dx < -0.3) s.setFlipX(true); else if (dx > 0.3) s.setFlipX(false);
@@ -736,6 +747,38 @@ export class WorldScene extends Phaser.Scene {
       this.tint.setFillStyle(0xffb050, dry ? 0.08 : 0);
       this.updateWeather(time, f);
     }
+  }
+
+  /** Calm walking: once someone has arrived and rested a moment, send them to wherever the simulation has them now. */
+  nextStop(ps: PSprite, now: number) {
+    const s = ps.s, there = Math.abs(ps.tx * TILE - s.x) + Math.abs(ps.ty * TILE - s.y) < 0.6;
+    if (!there) { ps.restUntil = now + 500 + (ps.id % 9) * 220; return; }
+    if (now < (ps.restUntil ?? 0)) return;
+    const [x, y, flags] = ps.next!; ps.next = undefined;
+    ps.tx = x; ps.ty = y; ps.flags = flags; ps.restUntil = now + 500 + (ps.id % 9) * 220;
+    // too far, or water in the way: fade in at the new place instead of trekking across the map
+    const X = x * TILE, Y = y * TILE;
+    if (Math.hypot(X - s.x, Y - s.y) > TILE * 10 || (!((flags >> 11) & 1) && this.crossesWater(s.x, s.y, X, Y))) { s.x = X; s.y = Y; ps.born = now; }
+  }
+  /** Calm walking: stand people a little apart (wider when resting or idle) so a crowd reads as people, not a pile. */
+  elbowRoom(id: number, x: number, y: number, flags: number): [number, number] {
+    if ((flags >> 11) & 1) return [x, y]; // at sea
+    const act = flags & 31, loose = act === Act.Idle || act === Act.Rest || act === Act.Sleep || act === Act.Socialize || act === Act.Wander;
+    const a = id * 2.39996, r = loose ? 0.5 + 2.2 * Math.sqrt((id % 23) / 23) : 0.35;
+    const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r * 0.8;
+    const i = Math.floor(ny) * this.W + Math.floor(nx);
+    return nx < 0 || ny < 0 || nx >= this.W || ny >= this.H || WATER.has(this.terrain[i]) ? [x, y] : [nx, ny];
+  }
+  crossesWater(x0: number, y0: number, x1: number, y1: number) {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (TILE / 2));
+    for (let k = 1; k < steps; k++) if (WATER.has(this.terrain[Math.floor((y0 + (y1 - y0) * k / steps) / TILE) * this.W + Math.floor((x0 + (x1 - x0) * k / steps) / TILE)])) return true;
+    return false;
+  }
+  /** The person drawn at a spot on the map (tile units), or -1. */
+  personAt(x: number, y: number, r: number) {
+    let best = -1, bd = r * r;
+    for (const ps of this.sprites.values()) { if (!ps.s.visible) continue; const d = (ps.s.x / TILE - x) ** 2 + (ps.s.y / TILE - 0.35 - y) ** 2; if (d < bd) { bd = d; best = ps.id; } }
+    return best;
   }
 
   drawLights(nightA: number) {
@@ -833,6 +876,9 @@ export class WorldScene extends Phaser.Scene {
   zoomBy(f: number) { this.targetZoom = Phaser.Math.Clamp(this.targetZoom * f, 0.35, 8); }
 }
 
+const STROLL = 2.2; // tiles per second when strolling in checkpoint mode
+/** Sleepers are shown resting on their feet: a checkpoint is a snapshot, and a village of sleepers looks deserted. */
+function calmFlags(f: number) { return (f & 31) === Act.Sleep ? (f & ~31) | Act.Rest : f; }
 function seasonalOffset(d: number) { return -Math.cos(((d - 315) / 360) * 2 * Math.PI) * 11; }
 function ramp(t: number): [number, number, number] { // brown → green
   return [Math.round(150 - 120 * t), Math.round(90 + 130 * t), Math.round(40 + 20 * t)];

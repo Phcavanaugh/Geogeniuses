@@ -18,7 +18,7 @@ import type { CivSetup } from '../shared/sim/types';
 
 const ui = document.getElementById('ui')!;
 const gameEl = document.getElementById('game')!;
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 // ---------------- worker bridge ----------------
 let worker: Worker | null = null;
@@ -28,7 +28,7 @@ let scene: WorldScene | null = null;
 let frame: any = null;
 let followId = -1;
 let current: { saveId: string; setup: any } | null = null;
-/** Checkpoint mode: nobody is shown moving; time only passes in simulated stretches between checkpoints. */
+/** Checkpoint mode: time only passes in simulated stretches between checkpoints; people stroll about at a calm pace. */
 let epochMode = false;
 const listeners: ((m: any) => void)[] = [];
 
@@ -168,7 +168,7 @@ function showNewWorld(prev?: { seed: string; size: number; civs: CivSetup[]; unl
       st.simple && st.gens && !st.epochs ? h('div', { class: 'row wrap', style: { alignItems: 'center' } }, h('span', { class: 'mute' }, 'Each generation lasts'),
         ...GEN_CFG.lengths.map(n => h('button', { class: 'btn small ' + (st.gens === n ? 'on' : 'dark'), onclick: () => { st.gens = n; prefs.set('gens', n); prefs.set('gensLen', n); showNewWorld(st); } }, n + ' years'))) : null,
       st.simple ? h('p', { class: 'mute', style: { margin: 0 } }, st.epochs
-        ? 'No watching. At each checkpoint you shape your people\'s gifts, use your powers, choose whether to issue a sterilization decree, and pick when the next checkpoint comes: 1, 5, 10 or 20 years later. Then the years are simulated and you see the results.'
+        ? 'At each checkpoint you shape your people\'s gifts, use your powers, choose whether to issue a sterilization decree, and pick when the next checkpoint comes: 1, 5, 10 or 20 years later. Then the years are simulated and you see the results.'
         : st.gens
         ? `Played in rounds. Before each generation you get ${GEN_CFG.nudges} gift points to shape your people and can spend your mana on divine powers. Then ${st.gens} years play out on their own, and you see what evolution did.`
         : 'Time stops at the end of each year so you can stir one gift. Use divine powers whenever you like.') : null),
@@ -228,14 +228,14 @@ async function enterGame(startMsg: any) {
   const world = await worldP;
   epochMode = !!world.epochs;
   await once('ready').catch(() => {});
-  const overlays = { territory: prefs.get('territory', true), field: null as string | null, night: prefs.get('night', true) };
+  const overlays = { territory: prefs.get('territory', true), field: null as string | null, night: prefs.get('night', true), people: prefs.get('people', true) };
   const bridge: Bridge = {
-    worker: worker!, overlays, watch: watchState,
+    worker: worker!, overlays, watch: watchState, calm: epochMode,
     onPick: async (x, y, sx, sy) => {
       if (targeting) { scene?.drawTarget(sx, sy); useTargetedPower(x, y); return; }
-      // tap a village to open its card (in checkpoint mode nobody is drawn, so taps always look for a village)
+      // checkpoint mode: zoomed in, tap a person to open them; otherwise a tap opens the village
       const vr = Math.max(2, 3 / Math.max(0.5, (scene?.cameras.main.zoom ?? 2) / 2));
-      if (epochMode) { const v = await req({ type: 'village', x, y, r: vr }); if (v.id >= 0) openVillage(v.id); return; }
+      if (epochMode) { const pid = (scene?.cameras.main.zoom ?? 0) >= 2.2 ? scene!.personAt(x, y, 0.7) : -1; if (pid >= 0) { openPerson(pid); return; } const v = await req({ type: 'village', x, y, r: vr }); if (v.id >= 0) openVillage(v.id); return; }
       const r = await req({ type: 'pick', x, y, r: Math.max(0.9, 1.6 / (scene?.cameras.main.zoom ?? 2) * 2) });
       if (r.id >= 0) { openPerson(r.id); return; }
       const v = await req({ type: 'village', x, y, r: 2 });
@@ -390,6 +390,7 @@ function buildHud(world: any, bridge: Bridge) {
   const fieldBtn = h('button', { class: 'btn small dark', onclick: () => { fi = (fi + 1) % fieldModes.length; fieldBtn.textContent = fieldNames[fi]; const f = fieldModes[fi]; if (f) worker?.postMessage({ type: 'field', field: f }); else scene?.showField(null); } }, fieldNames[0]);
   const nightBtn = h('button', { class: 'btn small ' + (bridge.overlays.night ? 'on' : 'dark'), title: 'Show day and night (only when time is slow enough to see it)', onclick: () => { bridge.overlays.night = !bridge.overlays.night; prefs.set('night', bridge.overlays.night); nightBtn.className = 'btn small ' + (bridge.overlays.night ? 'on' : 'dark'); } }, 'Night');
   const terrBtn = h('button', { class: 'btn small ' + (bridge.overlays.territory ? 'on' : 'dark'), onclick: () => { bridge.overlays.territory = !bridge.overlays.territory; prefs.set('territory', bridge.overlays.territory); terrBtn.className = 'btn small ' + (bridge.overlays.territory ? 'on' : 'dark'); scene?.drawBorders(); } }, 'Borders');
+  const pplBtn = h('button', { class: 'btn small ' + (bridge.overlays.people ? 'on' : 'dark'), title: 'Show people and animals on the map', onclick: () => { bridge.overlays.people = !bridge.overlays.people; prefs.set('people', bridge.overlays.people); pplBtn.className = 'btn small ' + (bridge.overlays.people ? 'on' : 'dark'); } }, 'People');
   const left = h('div', { class: 'hud-left' },
     h('div', { class: 'row', style: { gap: '6px' } },
       h('button', { class: 'btn toolbtn dark', title: 'Zoom in', onclick: () => scene?.zoomBy(1.4) }, '+'),
@@ -402,7 +403,7 @@ function buildHud(world: any, bridge: Bridge) {
         scene?.centerOnTile(sts[homeIdx]?.center ?? frame.civs[panelCiv]?.center ?? frame.civs[0].center);
         if (sts.length > 1) toast(sts[homeIdx].name);
       } }, img(icon('house', 3)))),
-    h('div', { class: 'row', style: { gap: '6px' } }, nightBtn, terrBtn, fieldBtn));
+    h('div', { class: 'row', style: { gap: '6px' } }, world.epochs ? pplBtn : null, nightBtn, terrBtn, fieldBtn));
   const tool = (ic: string, title: string, f: () => void) => h('button', { class: 'btn toolbtn', title, onclick: f }, img(icon(ic, 3)));
   const manaFill = h('i', {});
   const manaTxt = h('span', { class: 'mute', style: { fontSize: '12px' } });
@@ -607,7 +608,7 @@ function runStretch() {
   const strip = h('div', { class: 'runbar panel' },
     h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, h('span', { class: 'mute' }, `Years ${y0}–${y1}`), label, h('div', { class: 'grow' }), pauseBtn, ...rateBtns),
     h('div', { class: 'skip-bar' }, bar),
-    h('div', { class: 'mute', style: { fontSize: '12px' } }, 'Look around while it runs: tap a village, open the panels. Gifts and powers wait for the checkpoint.'));
+    h('div', { class: 'mute', style: { fontSize: '12px' } }, 'Look around while it runs: tap a village, zoom in and tap a person, open the panels. Gifts and powers wait for the checkpoint.'));
   const ticker = h('div', { class: 'ticker panel' });
   const headlines: any[] = [];
   const drawTicker = () => {
@@ -797,7 +798,8 @@ async function useTargetedPower(x: number, y: number) {
   const tile = Math.floor(y) * scene.W + Math.floor(x);
   let person: number | undefined;
   if (p.target === 'person') {
-    const r = await req({ type: 'pick', x, y, r: 2 });
+    const seen = epochMode ? scene.personAt(x, y, 1.5) : -1;
+    const r = seen >= 0 ? { id: seen } : await req({ type: 'pick', x, y, r: 2 });
     if (r.id < 0) { toast('No one there — tap closer to a person'); return; }
     person = r.id;
   }

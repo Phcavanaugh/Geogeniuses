@@ -74,12 +74,9 @@ function sendTiles(force = false) {
 const TRAIL_MAX_SPEED = 16;
 function sendFrame() {
   if (!sim) return;
-  // checkpoint mode never shows anyone moving: the map shows land, borders and buildings only
-  const hide = !!sim.gen?.epochs;
-  const people = hide ? new Float32Array(0) : peopleFrame(sim);
-  const animals = hide ? new Float32Array(0) : animalsFrame(sim);
+  const people = peopleFrame(sim), animals = animalsFrame(sim);
   let trails: Float32Array | null = null;
-  if (sim.recordTrails && !hide) { trails = trailsFrame(sim); if (!trails.length) trails = null; }
+  if (sim.recordTrails) { trails = trailsFrame(sim); if (!trails.length) trails = null; }
   post({
     trails, caption: followId >= 0 ? describe(sim, followId) : '',
     type: 'frame', simple: !!sim.options.simple, tick: sim.tick, day: sim.day, year: sim.year, dayOfYear: sim.dayOfYear, season: seasonOf(sim.dayOfYear),
