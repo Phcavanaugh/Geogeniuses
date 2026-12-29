@@ -3,6 +3,31 @@
 
 const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
 
+// iPhones treat Web Audio like a ringtone: with the ring/silent switch on silent it is muted.
+// Asking for a "playback" session makes it behave like the Music app. Older iOS has no such setting,
+// but playing any looping <audio> (here: silence) has the same effect.
+let quietLoop = null;
+function silentWav() {
+  const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
+}
+export function playOnSilent() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch {}
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (!ios) return;
+  try {
+    if (!quietLoop) {
+      quietLoop = new Audio(silentWav()); quietLoop.loop = true; quietLoop.setAttribute('playsinline', '');
+      document.addEventListener('visibilitychange', () => { if (document.hidden) quietLoop.pause(); });
+    }
+    if (quietLoop.paused) quietLoop.play().catch(() => {});
+  } catch {}
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
 export class AudioEngine {
   constructor() {
     this.ctx = null; this.buffer = null; this.src = null;
@@ -11,6 +36,7 @@ export class AudioEngine {
     this.shift = 0;                      // decoder start-delay correction (see chart.decoderShift)
     this.onEnded = null;
     this._lastCtx = 0; this._lastPerf = 0;
+    this.vol = { music: 1, sfx: 1 }; this._fade = 0;
   }
 
   ensure() {
@@ -19,8 +45,8 @@ export class AudioEngine {
       this.ctx = new AC({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain(); this.master.gain.value = 0.9;
       this.master.connect(this.ctx.destination);
-      this.music = this.ctx.createGain(); this.music.connect(this.master);
-      this.sfx = this.ctx.createGain(); this.sfx.connect(this.master);
+      this.music = this.ctx.createGain(); this.music.gain.value = this.vol.music; this.music.connect(this.master);
+      this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
       this.ctx.onstatechange = () => this.onStateChange?.(this.ctx.state);
     }
     return this.ctx;
@@ -28,10 +54,32 @@ export class AudioEngine {
 
   // Must run inside a tap/click handler the first time (iOS will not start audio otherwise).
   async unlock() {
+    playOnSilent();
+    this._wake();
+    // Several taps can ask at once; they share one check that sound is really running.
+    this._checking ||= this._ensureAlive().finally(() => { this._checking = null; });
+    return this._checking;
+  }
+  _wake() {
     const ctx = this.ensure();
-    if (ctx.state !== 'running') { try { await ctx.resume(); } catch {} }
+    if (ctx.state !== 'running') { try { ctx.resume()?.catch?.(() => {}); } catch {} }
     try { const b = ctx.createBuffer(1, 1, ctx.sampleRate); const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch {}
-    return ctx.state === 'running';
+  }
+  // True once the audio clock is moving. After a call, Siri or switching apps, iOS can leave the
+  // audio system stuck (resume() never finishes, or it says "running" but is silent).
+  async _alive(ms) {
+    const ctx = this.ctx, t0 = ctx.currentTime, end = performance.now() + ms;
+    while (performance.now() < end) { if (ctx.state === 'running' && ctx.currentTime > t0) return true; await wait(15); }
+    return false;
+  }
+  async _ensureAlive() {
+    if (await this._alive(1000)) return true;
+    if (this.playing) return false;
+    const old = this.ctx;
+    old.onstatechange = null; try { old.close()?.catch?.(() => {}); } catch {}
+    this._endFade(); this.stopSource(); this.ctx = null; this._lastCtx = 0;
+    this._wake(); // decoded songs carry over to the new audio system
+    return this._alive(1000);
   }
 
   decode(arrayBuffer) {
@@ -44,8 +92,8 @@ export class AudioEngine {
 
   setVolumes({ music, sfx }) {
     this.ensure();
-    if (music !== undefined) this.music.gain.value = music;
-    if (sfx !== undefined) this.sfx.gain.value = sfx;
+    if (music !== undefined) { this.vol.music = music; if (!this._fade) this.music.gain.value = music; }
+    if (sfx !== undefined) { this.vol.sfx = sfx; this.sfx.gain.value = sfx; }
   }
 
   // Context time "now", smoothed. Safari advances currentTime in audio-block steps, so between
@@ -76,6 +124,7 @@ export class AudioEngine {
 
   play(pos = 0, { delay = 0.06, rate = 1 } = {}) {
     const ctx = this.ensure();
+    this._endFade(); // a quick "Try again" must not be silenced by the last song's fade-out
     this.stopSource();
     this.rate = rate;
     const when = ctx.currentTime + delay;
@@ -132,9 +181,16 @@ export class AudioEngine {
 
   fadeOut(sec = 1) {
     if (!this.ctx) return;
-    const g = this.music.gain, t = this.ctx.currentTime, v = g.value;
-    g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0.0001, t + sec);
-    setTimeout(() => { this.stopSource(); g.cancelScheduledValues(0); g.value = v; }, sec * 1000 + 50);
+    this._endFade();
+    const g = this.music.gain, t = this.ctx.currentTime;
+    g.setValueAtTime(this.vol.music, t); g.linearRampToValueAtTime(0.0001, t + sec);
+    this._fade = setTimeout(() => { this.stopSource(); this._endFade(); }, sec * 1000 + 50);
+  }
+  // Ends any fade-out and puts the music volume back.
+  _endFade() {
+    if (!this._fade) return;
+    clearTimeout(this._fade); this._fade = 0;
+    const g = this.music.gain; g.cancelScheduledValues(0); g.setValueAtTime(this.vol.music, this.ctx.currentTime);
   }
 
   // Context time at which song position `pos` will be heard (for scheduling clicks).

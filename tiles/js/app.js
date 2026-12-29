@@ -354,7 +354,7 @@ function parentTab(tab) {
     </ol>
     <h3>Good to know</h3>
     <ul>
-      <li>If the phone's ring/silent switch is on silent, iPhone may mute the game. Flip it to ring.</li>
+      <li>No sound? Turn the phone's volume up while a song is playing, and check it isn't connected to headphones in another room. The game plays even with the ring/silent switch on silent.</li>
       <li>Add the game to the Home Screen (Share, then Add to Home Screen) for full screen play.</li>
       <li>Auto draft listens for beats and sudden sounds. It often misses the tune and adds drum hits, so always review it.</li>
     </ul></div>`;
