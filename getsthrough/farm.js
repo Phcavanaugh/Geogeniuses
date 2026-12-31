@@ -35,7 +35,7 @@ const stop=()=>{if(bees){H.scene.remove(bees.m);bees=null}};
 const me={
  name:'farm',rivalAt:70,linen:1,water:'#3f9fc4',motes:'#fff0a8',ripen:1,
  start:['Get known before the harvest ends','Your field is on the right. Plant, water, then bake.'],over:['The harvest is over','Time to go home.'],
- items:{grain:'Grain',water:'Water',bread:'Bread',goat:'Goats',honey:'Honey'},bag:{grain:7},homeCost:[0,{grain:5},{grain:8,bread:1},{grain:12,bread:2},{grain:16,bread:3,honey:1}],
+ items:{grain:'Grain',water:'Water',bread:'Bread',goat:'Goats',honey:'Honey'},bag:{grain:7},food:[['grain',2],['bread',1]],gifts:['bread','honey','grain'],homeCost:[0,{grain:5},{grain:8,bread:1},{grain:12,bread:2},{grain:16,bread:3,honey:1}],
  homeModel(t){if(!t)return H.leanTo();const w=['','#cf9f72','#e0b98c','#efd3ab','#fbe6c6'][t],s=[0,.72,1,1.12,1.25][t],p=[[box(4.4*s,2.5,3.6*s),w,m4(0,1.2,0)],[box(4.7*s,.26,3.9*s),'#b0603c',m4(0,2.55,0)],[box(1,1.8,.14),'#3d251b',m4(.6*s,.9,1.8*s)],[box(1.3,.16,.24),'#8a5a34',m4(.6*s,1.9,1.84*s)],[box(.6,.5,.12),'#3d251b',m4(-1.1*s,1.5,1.8*s)]];
   if(t>1)p.push([cyl(.3,.22,.6,8),'#b8603c',m4(1.9*s,.3,2.2*s)],[cyl(.24,.2,.45,8),'#5fb7b0',m4(1.4*s,.22,2.35*s)],[box(4.72*s,.12,.06),'#5fb7b0',m4(0,2.2,1.82*s)]);
   if(t>2)p.push([box(2.9*s,2.1,2.5*s),w,m4(-.5,3.7,-.3)],[box(3.2*s,.24,2.8*s),'#b0603c',m4(-.5,4.85,-.3)],[box(.6,.7,.12),'#3d251b',m4(-.9,3.8,1.25*s-.3)],[box(.6,.7,.12),'#3d251b',m4(.3,3.8,1.25*s-.3)]);
