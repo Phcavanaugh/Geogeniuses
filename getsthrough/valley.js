@@ -24,8 +24,8 @@ const JOKES=[
  {q:'What do you call a hunter with no spear?',o:['Lunch.','A gatherer.','Unprepared. Always bring a spear.']},
  {q:'My hut has a leak.',o:['I told him to go outside.','You should patch it with hide.','Mine too. It is wet.']}];
 
-const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,worth:{meat:4,berries:2,stone:8},homeCost:[0,{meat:2},{meat:3,stone:1},{meat:5,stone:2}],homeModel:iceHome,loot:['meat','berries','stone'],featNote:'Wants: a man who has killed a mammoth or the cave bear.',
-  start:['Get known before dark','Hunt, forage, paint, flirt. Left thumb walks, right thumb looks.'],over:['It is getting dark','Time to go home.'],
+const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,worth:{meat:4,berries:2,stone:8},homeCost:[0,{meat:2},{meat:3,stone:1},{meat:5,stone:2}],homeModel:iceHome,food:[['berries',1],['meat',1]],gifts:['berries','meat','stone'],loot:['meat','berries','stone'],featNote:'Wants: a man who has killed a mammoth or the cave bear.',
+  start:['Get known before dark','Hunt, forage, flirt. Then keep them all fed.'],over:['It is getting dark','Time to go home.'],
   tags:{berries:'wants berries',meat:'wants meat',joke:'wants to laugh',stone:'wants a shiny stone',feat:'wants a big hunter'}})];
 let T3,ren,scene,cam,raf=0,V=null;
 /* ---------- geometry helpers ---------- */
@@ -47,7 +47,7 @@ function iceHome(t){if(!t)return leanTo();const s=[0,.78,1,1.28,1.45][t],p=[[con
   if(t>1)for(const q of[1,-1])p.push([taper([[q*1.05*s,0,2.65*s],[q*1.25*s,1.5*s,2.35*s],[q*.6*s,2.6*s,1.8*s],[0,2.9*s,1.5*s]],.16*s,.06),'#fff3d6']);
   if(t>2){for(const q of[1,-1])p.push([cyl(.07,.1,3.2,6),'#5b3b29',mat4(q*2.6,1.6,3)],[ball(.28,1),'#f3ead6',mat4(q*2.6,3.3,3)],[taper([[q*2.6,3.1,3.1],[q*3.1,3.5,3.3],[q*3.2,4,3.1]],.07,.02,8),'#fff3d6']);p.push([box(1.6,.9,.07),'#8c3526',mat4(0,2.9*s,1.62*s,-.52)])}return p}
 function setHome(t){const o=V.homeM;if(o){scene.remove(o);o.geometry.dispose()}V.home=t;const m=mesh(C.homeModel(t)),[x,z]=HOME;m.position.set(x,ground(x,z)-.05,z);m.rotation.y=Math.atan2(3-x,17-z)-.5;scene.add(m);V.homeM=m;V.homeS[2]=HOMER[t]}
-const costText=c=>Object.entries(c).map(([k,n])=>`${n} ${(n===1?C.items[k].replace(/s$/,''):C.items[k]).toLowerCase()}`).join(', ');
+const costText=c=>Object.entries(c).map(([k,n])=>`${n} ${(n===1?lower(k):C.items[k].toLowerCase())}`).join(', ');
 function homeAct(){if(Math.hypot(V.x-HOME[0],V.z-HOME[1])>HOMER[V.home]+2.2)return null;const c=C.homeCost[V.home+1];if(!c)return null;const nm=V.o.homes[V.home+1];
   return{t:`${V.home?'Move up to':'Claim'} ${nm[0].toLowerCase()+nm.slice(1)} (${costText(c)})`,go:()=>{if(Object.entries(c).some(([k,n])=>V.bag[k]<n)){say('Not yet',`That takes ${costText(c)}.`,2.2);return}for(const k in c)V.bag[k]-=c[k];setHome(V.home+1);V.x+=(V.x-HOME[0])*.25;V.z+=(V.z-HOME[1])*.25;hud();V.o.pts('home'+V.home);V.kit.beep(200,600,.4,'triangle',.1);puff(HOME[0],ground(...HOME)+1.5,HOME[1],'#ffe3a3',16,6);gain([0,5,7,9,11][V.home],nm,'Women notice a man with a nice place.')}}}
 
@@ -120,6 +120,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #vx{left:50%;top:50%;width:30px;height:30px;margin:-15px;border:2.5px solid #fff;border-radius:50%;opacity:.8;box-shadow:0 0 4px #0008}
 #vx::after{content:"";position:absolute;inset:10px;border-radius:50%;background:#fff}#vx.on{border-color:#e8604c;transform:scale(1.25);opacity:1}#vx.on::after{background:#e8604c}
 #vjoy{width:108px;height:108px;border-radius:50%;border:3px solid #ffffff88;background:#26061033}#vjoy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#fbe9cbcc}
+#vtalk .lv{height:9px;border-radius:5px;background:#2c0a1222;overflow:hidden;margin:3px 0 7px}#vtalk .lv i{display:block;height:100%;background:#e8604c;border-radius:5px}
 #val button.v{position:absolute;right:18px;touch-action:none}
 #vthrow{bottom:34px;width:92px;height:92px;border-radius:50%;background:#e8604c;color:#2c0a12;font:400 17px "Bowlby One",Impact,sans-serif;border:4px solid #fbe9cb}
 #vthrow.dn{background:#ffce6b;transform:scale(.93)}
@@ -141,7 +142,7 @@ function build(o){
   C=ERAS[o.era||0](H);const old=!C.build;
   scene=new T3.Scene();cam=new T3.PerspectiveCamera(80,1,.05,420);cam.rotation.order='YXZ';scene.add(cam);MAT=new T3.MeshLambertMaterial({vertexColors:true});
   const kit=o.kit,me=o.me,st=kit.stats(me),fx=f=>kit.fx(me,f);
-  V={o,kit,me,st,w:o.wealth||0,soft:1-(o.wealth||0)*.0025,t:0,time:0,x:3,z:19,yaw:.12,pit:.02,vx:0,vz:0,bob:0,cd:0,arm:0,status:clamp(6+(st[0]-5)+(st[2]-5)*1.5,0,20)+(o.wealth||0)*.2,bag:{...Object.fromEntries(Object.keys(C.items).map(k=>[k,0])),...C.bag},pts:o.pts,solids:[],an:[],folk:[],spears:[],bits:[],bush:[],gems:[],perks:{},log:[],kills:0,big:null,msgT:0,inv:0,
+  V={o,kit,me,st,w:o.wealth||0,soft:1-(o.wealth||0)*.0025,t:0,time:0,x:3,z:19,yaw:.12,pit:.02,vx:0,vz:0,bob:0,cd:0,arm:0,status:clamp(6+(st[0]-5)+(st[2]-5)*1.5,0,20)+(o.wealth||0)*.2,bag:{...Object.fromEntries(Object.keys(C.items).map(k=>[k,0])),...C.bag},pts:o.pts,solids:[],an:[],folk:[],spears:[],bits:[],kids:[],lost:0,bush:[],gems:[],perks:{},log:[],kills:0,big:null,msgT:0,inv:0,
     speed:5.3*(fx('fast')?1.3:fx('slow')?.72:1)*(1+(st[3]-5)*.015),reload:fx('rapid')?.65:1.1,dmg:st[0]>=8?2:1,shaky:fx('shaky'),blind:fx('blind'),keen:fx('scan'),tough:fx('shield'),charm:(st[2]-5)*2+(fx('charm')?12:0)-(fx('ugh')?12:0),wits:st[1]};
   /* land */
   const pg=new T3.PlaneGeometry(240,240,124,124).toNonIndexed();pg.rotateX(-Math.PI/2);const p=pg.attributes.position,col=[],c=new T3.Color();
@@ -197,8 +198,9 @@ function build(o){
   V.birds=Array.from({length:7},(_,i)=>{const m=mesh([[box(.9,.03,.22),'#2c1a1c',mat4(.42,.08,0,0,0,.2)],[box(.9,.03,.22),'#2c1a1c',mat4(-.42,.08,0,0,0,-.2)],[ball(.12,0),'#2c1a1c',mat4(0,0,0,0,0,0,1,1,2.4)]],false);scene.add(m);return{m,p:i*.35}});
   /* tags and compass */
   V.marks=[...(V.th?[{riv:1,th:1,n:'Thief',y:2.5,at:()=>V.th.st==='off'?null:[V.th.x,V.th.z]}]:[]),...V.folk.map(f=>({f,n:f.m.name,y:2.5,at:()=>[f.x,f.z]})),{riv:1,n:V.riv.name,y:2.9,at:()=>[V.riv.x,V.riv.z]},{n:'Your place',pl:1,y:4.6,at:()=>HOME},...(C.marks?C.marks():[{n:'Camp',pl:1,y:5,at:()=>[0,0]},{n:'Painted rock',pl:1,y:6,at:()=>WALL},{n:'Shiny stones',pl:1,y:5,at:()=>DEN},{n:'Mammoths',pl:1,y:5,at:()=>{const a=V.an.find(a=>a.kind==='mammoth'&&!a.dead);return a?[a.x,a.z]:null}},{n:'Elk',pl:1,y:3.2,at:()=>{let b,bd=1e9;for(const a of V.an)if(a.kind==='elk'&&!a.dead){const d=Math.hypot(a.x-V.x,a.z-V.z);if(d<bd){bd=d;b=a}}return b&&bd<(V.keen?90:45)?[b.x,b.z]:null}}])];
-  $('vtags').innerHTML='';$('vcom').innerHTML='';for(const m of V.marks){m.e=document.createElement('span');m.c=document.createElement('span');m.c.textContent=m.pl?m.n:m.n.slice(0,1);if(m.pl)m.c.className='pl';if(m.riv)m.c.className='bad';$('vtags').append(m.e);$('vcom').append(m.c)}
+  $('vtags').innerHTML='';$('vcom').innerHTML='';const l=V.marks;V.marks=[];l.forEach(mark)
 }
+function mark(m){m.e=document.createElement('span');m.c=document.createElement('span');m.c.textContent=m.pl?m.n:m.n.slice(0,1);if(m.pl)m.c.className='pl';if(m.riv||m.kid)m.c.className='bad';$('vtags').append(m.e);$('vcom').append(m.c);V.marks.push(m)}
 function wall(done){const c=V.wc;c.fillStyle='#c9a77f';c.fillRect(0,0,1024,512);for(let i=0;i<260;i++){c.fillStyle=i%2?'#a8855f22':'#e6cba522';c.beginPath();c.ellipse(R()*1024,R()*512,20+R()*70,10+R()*40,R()*3,0,7);c.fill()}
   const run=(x,y,s,col)=>{c.save();c.translate(x,y);c.scale(s,s);c.strokeStyle=c.fillStyle=col;c.lineWidth=7;c.lineCap='round';c.beginPath();c.moveTo(-50,-8);c.quadraticCurveTo(-10,-34,40,-14);c.quadraticCurveTo(66,-32,74,-20);c.lineTo(62,-6);c.quadraticCurveTo(38,16,-44,12);c.closePath();c.fill();c.beginPath();for(const[a,b]of[[-40,-56],[-26,-20],[30,46],[40,66]]){c.moveTo(a,8);c.lineTo(b,46)}c.moveTo(62,-26);c.quadraticCurveTo(56,-56,76,-62);c.moveTo(64,-26);c.quadraticCurveTo(80,-46,96,-46);c.stroke();c.restore()};
   run(200,150,1.25,'#8c3526');run(420,115,.9,'#5a2a1e');run(260,330,.85,'#a8492f');
@@ -212,29 +214,63 @@ function say(a,b='',t=2.6){$('vmsg').innerHTML='';$('vmsg').append(a);if(b){cons
 const soft=n=>n>0?Math.max(1,Math.round(n*V.soft)):n;
 function rep(n){n=soft(n);const a=tierOf(V.status);V.status=clamp(V.status+n,0,100);const b=tierOf(V.status);hud();return a!==b&&n>0?b:null}
 function gain(n,a,b=''){const up=rep(n);const s=(n>0?'+':'\u2212')+Math.abs(soft(n))+' status';if(up==='Legend'&&!V.leg){V.leg=1;V.o.pts('legend')}if(up)say(up==='Legend'?'You are a Legend':`You are now ${up}`,up==='Legend'?'Nobody in this valley will turn you down.':a+'. '+s,4);else say(a,b?b+' '+s:s);}
-function hud(){$('vtier').textContent=tierOf(V.status);$('vbar').style.width=V.status+'%';const n=V.folk.filter(f=>f.won).length;$('vyes').textContent=n+' said yes';$('vbag').textContent=Object.entries(C.items).filter(([k])=>V.bag[k]).map(([k,v])=>`${v} ${V.bag[k]}`).join('\u2002')}
+function hud(){$('vtier').textContent=tierOf(V.status);$('vbar').style.width=V.status+'%';const n=V.kids.filter(k=>!k.dead).length;$('vyes').textContent=n===1?'1 son':n+' sons';$('vbag').textContent=Object.entries(C.items).filter(([k])=>V.bag[k]).map(([k,v])=>`${v} ${V.bag[k]}`).join('\u2002')}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),barOf=f=>Math.max(0,f.bar-3*(V.home||0)),need=f=>V.status>=LEGEND?'yes':V.status<barOf(f)?'low':f.sat||V.status>=barOf(f)+SKIPGIFT?'yes':'want';
 
+/* ---------- family: women who are with you, and the sons ----------
+   love 0-100 per woman, food 0-100 per boy. Tune the numbers here. */
+const FAM={love:60,fade:.15,jealous:19,again:55,rest:36,gift:20,wanted:42,sweet:8,court:3,hungryMum:.55,grief:35,   // women
+  eat:1.33,mum:.68,grown:130,warn:38,meal:72,max:8};                                                             // boys
+const lower=k=>({berries:'berries',stone:'shiny stone',goat:'goat'})[k]||C.items[k].toLowerCase();
+function love(f,n,why){if(!f.won)return;const was=f.love;f.love=clamp(f.love+n,0,100);if(n<0&&why)f.why=why;
+  if(f.love<=0){f.won=false;f.gone=true;const r=V.riv.st==='court'&&V.riv.who===f,b=V.kids.some(k=>k.mum===f);say(`${f.m.name} left you`,(r?`${V.riv.name} talked her into it. `:f.why?f.why+' ':'')+(b?'The boys are still yours.':''),4);V.kit.beep(400,150,.6,'triangle',.08);V.status=clamp(V.status-4,0,100);hud()}
+  else if(was>=26&&f.love<26)say(`${f.m.name} is about to leave`,f.why||'She wants more than this. Bring her something.',3)}
+function born(f,k){f.last=V.time;const first=!f.won;f.won=true;f.gone=false;f.love=first?Math.max(f.love||0,FAM.love):clamp(f.love+4,0,100);
+  for(const o of V.folk)if(o!==f&&o.won)love(o,-FAM.jealous*(V.status>=LEGEND?.5:1),`She heard about ${f.m.name}.`);
+  const b=person({...k.k,beard:false},'#b98a4e',.42);scene.add(b.g);const c={...b,k,mum:f,food:80,age:0,x:f.x+.9,z:f.z+.7,a:R()*6,ph:R()*6,sp:0,tm:0,tx:f.x+1,tz:f.z+1};V.kids.push(c);
+  mark({n:k.name,kid:c,y:1.4,sub:()=>c.age>=FAM.grown?'grown':c.food<FAM.warn?'hungry':'your son',at:()=>c.dead?null:c.food<FAM.warn||dist(c,V)<16?[c.x,c.z]:null});
+  if(first){V.pts('yes');gain(GAIN.yes,`${k.name} is born`,`${f.m.name} is with you now. Feed the boy, and do not neglect her.`)}else{V.pts('again');gain(2,`${k.name} is born`,'Another mouth to feed.')}hud()}
+function mateWith(f,luck){close();letGo();V.o.mate(f.m,luck,V.perks,k=>born(f,k))}
+function askHow(f){if(!V.kids.length&&!V.lost){mateWith(f,false);return}panel(f,'Well, come on then.',[['Guard the egg',()=>mateWith(f,false)],['Leave it to chance',()=>mateWith(f,true),1]])}
+function family(f){const L=f.love,ks=V.kids.filter(k=>k.mum===f&&!k.dead),hungry=ks.find(k=>k.food<FAM.warn),ch=[],wait=FAM.rest+ks.length*6-(V.time-f.last);
+  let line=hungry?`${hungry.k.name} is hungry. I am telling you first and everybody else second.`:L>75?'There you are. I saved you the warm spot.':L>=FAM.again?'You are not the worst decision I have made.':L>30?(f.why?f.why+' I would like to discuss that.':'I see you remembered where I live.'):'Give me one reason to stay. A shiny one, if possible.';
+  if(L>=FAM.again&&wait<=0&&V.kids.length<FAM.max)ch.push([ks.length?'Try for another':'Try for a son',()=>askHow(f)]);
+  const has=C.gifts.filter(k=>V.bag[k]>0).sort((a,b)=>(b===f.w.want)-(a===f.w.want)).slice(0,2);
+  for(const k of has)ch.push([`Give her ${k==='stone'?'a ':''}${lower(k)}${k===f.w.want?' (her favorite)':''}`,()=>{V.bag[k]--;f.why='';love(f,k===f.w.want?FAM.wanted:FAM.gift);hud();V.kit.beep(500,760,.15,'triangle',.08);family(f)}]);
+  if((f.sweet||-99)+30<V.time)ch.push(['Say something sweet',()=>{f.sweet=V.time;love(f,FAM.sweet);family(f)},1]);
+  panel(f,line,ch,L>=FAM.again?(wait>0?`Give her a little time. About ${Math.ceil(wait/5)*5} seconds.`:''):`She will not have you again until she is happier.`)}
+const mood=f=>f.love<26?'about to leave':f.love<FAM.again?'restless':f.love>75?'devoted':'happy with you';
+function famStep(d){
+  for(const f of V.folk)if(f.won){const hungry=V.kids.some(k=>k.mum===f&&!k.dead&&k.food<FAM.warn);love(f,-FAM.fade*(1-.1*V.home)*d);if(hungry)love(f,-FAM.hungryMum*d,'You let the boy go hungry.')}
+  for(const c of V.kids){if(c.dead)continue;c.age+=d;const g=c.age>=FAM.grown,mum=c.mum.won;
+    if(!g){const h=V.kit.stats(c.k)[3];c.food-=FAM.eat*(mum?FAM.mum:1)*(1-.07*V.home)*clamp(1-(h-5)*.05,.6,1.4)*d;
+      if(c.food<FAM.warn&&!c.told){c.told=1;say(`${c.k.name} is hungry`,'Bring him food. He is marked in red.',2.6);V.kit.beep(700,500,.3,'triangle',.07)}if(c.food>=FAM.warn)c.told=0;
+      if(c.food<=0){c.dead=1;V.lost=(V.lost||0)+1;scene.remove(c.g);V.o.lost(c.k);say(`${c.k.name} did not make it`,'He starved. Children need feeding.',4);V.kit.beep(300,90,1,'triangle',.09);V.status=clamp(V.status-4,0,100);love(c.mum,-FAM.grief,`${c.k.name} is gone.`);hud();continue}}
+    c.g.scale.setScalar(.42+.4*Math.min(1,c.age/FAM.grown));c.tm-=d;c.sp=0;const D=dist(c,V),beg=c.food<FAM.warn&&D<24;
+    if(c.tm<0){c.tm=2+R()*3;const q=mum?c.mum:{x:HOME[0]-3,z:HOME[1]+3},a=R()*6.28,r=1.2+R()*2.6;c.tx=q.x+Math.sin(a)*r;c.tz=q.z+Math.cos(a)*r}
+    const tx=beg?V.x:c.tx,tz=beg?V.z:c.tz,q=Math.hypot(tx-c.x,tz-c.z);if(q>(beg?1.6:.5)){c.sp=beg?3.6:1.7;turn(c,Math.atan2(tx-c.x,tz-c.z),d*6);c.x+=Math.sin(c.a)*c.sp*d;c.z+=Math.cos(c.a)*c.sp*d;slide(c,.25)}else if(D<5)turn(c,Math.atan2(V.x-c.x,V.z-c.z),d*5)}}
+function feedAct(){let c=null,bd=2.8;for(const k of V.kids)if(!k.dead&&k.age<FAM.grown&&k.food<65){const d=dist(k,V);if(d<bd){bd=d;c=k}}if(!c)return null;const m=C.food.find(([k,n])=>V.bag[k]>=n);if(!m)return c.food<FAM.warn?{t:`${c.k.name} needs food`,go:()=>say('Nothing to give him',`He eats ${C.food.map(x=>C.items[x[0]].toLowerCase()).join(' or ')}.`,2)}:null;
+  return{t:`Feed ${c.k.name} (${m[1]} ${lower(m[0])})`,go:()=>{V.bag[m[0]]-=m[1];c.food=Math.min(100,c.food+FAM.meal);c.told=0;V.pts('feed');love(c.mum,5);hud();V.kit.beep(500,900,.15,'triangle',.08);say(`${c.k.name} is fed`,'',1.2)}}}
+
 /* ---------- talking ---------- */
-function talk(f){V.busy=f;V.joy=null;V.look=null;$('vjoy').hidden=true;f.a=Math.atan2(V.x-f.x,V.z-f.z);$('vthrow').style.display='none';if(f.w.want==='feat'&&V.big)f.sat=true;
+function talk(f){if(f.won){V.busy=f;V.joy=V.look=null;$('vjoy').hidden=true;$('vthrow').style.display='none';f.a=Math.atan2(V.x-f.x,V.z-f.z);family(f);return}V.busy=f;V.joy=null;V.look=null;$('vjoy').hidden=true;f.a=Math.atan2(V.x-f.x,V.z-f.z);$('vthrow').style.display='none';if(f.w.want==='feat'&&V.big)f.sat=true;
   const n=need(f);let line,first=!f.met;if(n!=='low')f.met=true;
-  if(f.won)line='I already said yes. Go be impressive somewhere else.';
-  else if(f.gone&&V.status<LEGEND)line=`I am with ${V.riv.name} now. It is mostly the arms.`;
+  if(f.gone&&V.status<LEGEND)line=`I am with ${V.riv.name} now. It is mostly the arms.`;
   else if(f.wait>V.time)line='I need a minute after that last one.';
   else if(n==='low')line=C.snub[(f.j+(V.time/20|0))%4];
   else if(n==='yes')line=V.status>=LEGEND?(f.gone?`${V.riv.name} who?`:'It is you. It is actually you.'):f.sat?f.w.thanks:'I have heard good things. Mostly from you, but still.';
   else line=f.w.hello;
   panel(f,line)}
-function panel(f,line,extra){const n=need(f),free=!f.won&&!(f.gone&&V.status<LEGEND)&&f.wait<=V.time,ch=[];
+function panel(f,line,extra,memo){const n=need(f),free=!f.won&&!(f.gone&&V.status<LEGEND)&&f.wait<=V.time,ch=[];
   if(extra)ch.push(...extra);else if(free){
-    if(n==='yes')ch.push([['Come sit under my hide','Come back to my place','Come see my place','You have to see my place','Yes, that one is mine'][V.home],()=>{f.won=true;f.gone=false;V.o.pts('yes');V.log.push(f.m.name);V.kit.beep(440,880,.25,'triangle',.1);close();gain(GAIN.yes,`${f.m.name} said yes`)}]);
+    if(n==='yes')ch.push([['Come sit under my hide','Come back to my place','Come see my place','You have to see my place','Yes, that one is mine'][V.home],()=>{V.kit.beep(440,880,.25,'triangle',.1);askHow(f)}]);
     if(n==='want'){const w=f.w;
-      if(w.want in C.items){if(V.bag[w.want]>=w.n)ch.push([`Give ${w.n>1?w.n+' ':''}${(w.n===1?C.items[w.want].replace(/s$/,''):C.items[w.want]).toLowerCase()}`,()=>{V.bag[w.want]-=w.n;C.give?.(f);f.sat=true;hud();V.kit.beep(500,700,.15,'triangle',.08);panel(f,w.thanks)}])}
+      if(w.want in C.items){if(V.bag[w.want]>=w.n)ch.push([`Give ${w.n>1?w.n+' ':''}${(w.n===1?lower(w.want):C.items[w.want].toLowerCase())}`,()=>{V.bag[w.want]-=w.n;C.give?.(f);f.sat=true;hud();V.kit.beep(500,700,.15,'triangle',.08);panel(f,w.thanks)}])}
       if(w.want==='joke')ch.push(['Tell a joke',()=>joke(f)]);
       ch.push(['Just ask anyway',()=>{const ok=R()<.12+V.st[2]*.02;if(ok){f.sat=true;panel(f,'You know what? Fine. The nerve of it.')}else{f.wait=V.time+20;rep(GAIN.no);panel(f,C.nope[Math.random()*3|0])}},1])}}
-  ch.push([f.won||n!=='yes'?'Leave':'Not right now',close,1]);
-  const T=V.kit.T,t=f.m.t,note=!free||extra?'':n==='low'?`Won't talk until your status is ${barOf(f)}. You have ${Math.round(V.status)}.`:n==='want'&&f.w.want in C.items?`Wants: ${f.w.n>1?f.w.n+' ':''}${C.items[f.w.want].toLowerCase()}. You have ${V.bag[f.w.want]}.`:n==='want'&&f.w.want==='feat'?C.featNote:'';
-  $('vtalk').innerHTML=`<div class="card"><div class="pic">${V.kit.face(f.m,V.o.era||0)}</div><div><h3>${f.m.name}</h3><ul class="tr">${t.slice(0,2).map(x=>`<li class="${T[x].good?'':'b'}">${x}</li>`).join('')}<li class="h">Something hidden</li></ul></div><q class="full">${line}</q>${note?`<p class="note full"><b>${note}</b></p>`:''}<div class="ch full">${ch.map((c,i)=>`<button class="${c[2]?'lo':''}" data-i="${i}">${c[0]}</button>`).join('')}</div></div>`;
+  ch.push([extra||n!=='yes'?'Leave':'Not right now',close,1]);
+  const T=V.kit.T,t=f.m.t,note=memo?memo:!free||extra?'':n==='low'?`Won't talk until your status is ${barOf(f)}. You have ${Math.round(V.status)}.`:n==='want'&&f.w.want in C.items?`Wants: ${f.w.n>1?f.w.n+' ':''}${C.items[f.w.want].toLowerCase()}. You have ${V.bag[f.w.want]}.`:n==='want'&&f.w.want==='feat'?C.featNote:'';
+  $('vtalk').innerHTML=`<div class="card"><div class="pic">${V.kit.face(f.m,V.o.era||0)}</div><div><h3>${f.m.name}</h3>${f.won?`<p class="note" style="color:#8a2a3c;font-weight:700">${mood(f)}</p><div class="lv"><i style="width:${f.love}%"></i></div>`:''}<ul class="tr">${t.slice(0,2).map(x=>`<li class="${T[x].good?'':'b'}">${x}</li>`).join('')}<li class="h">Something hidden</li></ul></div><q class="full">${line}</q>${note?`<p class="note full"><b>${note}</b></p>`:''}<div class="ch full">${ch.map((c,i)=>`<button class="${c[2]?'lo':''}" data-i="${i}">${c[0]}</button>`).join('')}</div></div>`;
   $('vtalk').style.display='block';$('vtalk').querySelectorAll('.ch button').forEach((b,i)=>b.onclick=ch[i][1])}
 function joke(f){const J=C.jokes[f.j];let o=J.o.map((x,i)=>[x,i===0]);if(V.wits>=8)o=o.filter((x,i)=>i!==1);o.sort(()=>R()-.5);
   panel(f,`You say: "${J.q}" Finish it.`,o.map(([x,ok])=>[x,()=>{if(ok){f.sat=true;V.kit.beep(500,900,.2,'triangle',.08);panel(f,f.w.thanks)}else{f.wait=V.time+22;f.j=(f.j+1)%3;panel(f,'That was information, not a joke.')}},1]))}
@@ -242,12 +278,14 @@ function close(){V.busy=null;$('vtalk').style.display='none';$('vthrow').style.d
 
 /* ---------- actions ---------- */
 function findAct(){
+  {const h=feedAct();if(h&&/^Feed/.test(h.t))return h}
   let b=null,bd=3.4;for(const f of V.folk){const d=dist(V,f);if(d<bd){bd=d;b={t:`Talk to ${f.m.name}`,go:()=>talk(f)}}}
   const r=V.riv;if(r.st==='court'&&dist(V,r)<5)b={t:`Tell ${r.name} to get lost`,go:shoo};
   if(b)return b;
+  {const h=feedAct();if(h)return h}
   {const h=homeAct();if(h)return h}
   if(C.act)return C.act();
-  for(const u of V.bush)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.6)return{t:'Pick berries',go:()=>{u.m.visible=false;V.bag.berries++;hud();V.kit.beep(300,500,.1,'triangle',.08);say('Berries','A hungry woman will want these.',1.6)}};
+  for(const u of V.bush)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.6)return{t:'Pick berries',go:()=>{u.m.visible=false;u.re=V.time+50;V.bag.berries++;hud();V.kit.beep(300,500,.1,'triangle',.08);say('Berries','For her, or for a hungry boy.',1.6)}};
   for(const u of V.gems)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.4)return{t:'Grab shiny stone',go:()=>{u.m.visible=false;V.bag.stone++;hud();V.kit.beep(900,1500,.2,'triangle',.07);say('Shiny stone','Useless. Beautiful.',1.8)}};
   if(!V.perks.scan&&Math.hypot(V.wallP[0]-V.x,V.wallP[1]-V.z)<5)return{t:V.paint?'Painting...':'Paint yourself on the wall',go:()=>{V.paint??=0.01}};
   if(Math.hypot(V.x,V.z)<4){if(V.bag.meat)return{t:'Share meat with everyone',go:()=>{V.bag.meat--;V.o.pts('feast');gain(GAIN.feast,'You fed the camp','They chant your name, roughly.');V.kit.beep(400,600,.2,'triangle',.08)}};if(V.time>45)return{t:'End the day early',go:()=>V.time=DAY}}
@@ -294,7 +332,7 @@ function step(d){
   C.step?.(d);
   for(const a of V.an){
     if(a.own&&!a.dead){C.think(a,d);continue}
-    if(a.dead){if(a.fall<1){a.fall=Math.min(1,a.fall+d*2.2)}if(!a.got&&dist(V,a)<a.r+2.4){a.got=1;V.bag.meat+=a.meat;hud();say(`Meat ${a.meat}`,'A gift for her, or share it at the fire.',2.2);V.kit.beep(300,420,.12,'triangle',.08)}continue}
+    if(a.dead){if(a.fall<1){a.fall=Math.min(1,a.fall+d*2.2)}if(!a.got&&dist(V,a)<a.r+2.4){a.got=1;V.bag.meat+=a.meat;hud();say(`Meat ${a.meat}`,'Feed a boy, give it to her, or share it at the fire.',2.2);V.kit.beep(300,420,.12,'triangle',.08)}continue}
     a.tm-=d;const D=dist(V,a),away=Math.atan2(a.x-V.x,a.z-V.z);let sp=0,ts=1.6;
     if(a.kind==='bear'&&a.st==='graze'&&D<12){a.st='charge';a.tm=9;say('Cave bear',`${Math.ceil(a.hp/V.dmg)} good hits, or run.`,2);V.kit.beep(120,70,.6,'sawtooth',.12)}
     if(a.fear&&D<a.fear*(l>.6?1:.6)&&a.st!=='flee'){a.st='flee';a.tm=2.5+R()*2}
@@ -306,10 +344,11 @@ function step(d){
   /* people */
   for(const f of V.folk){const D=dist(V,f);if(D<9)turn(f,Math.atan2(V.x-f.x,V.z-f.z),d*4)}
   const r=V.riv;r.tm-=d;r.sp=0;const go=(x,z)=>{const D=Math.hypot(x-r.x,z-r.z);if(D>2){turn(r,Math.atan2(x-r.x,z-r.z),d*4);r.x+=Math.sin(r.a)*4.2*d;r.z+=Math.cos(r.a)*4.2*d;slide(r,.4);r.sp=4.2;return false}return true};
-  if(r.st==='idle'&&r.tm<0){const c=V.folk.filter(f=>!f.won&&!f.gone);if(c.length){r.who=c[R()*c.length|0];r.st='go'}else r.tm=99}
-  else if(r.st==='go'){if(r.who.won){r.st='leave';r.tm=30}else if(go(r.who.x+1.2,r.who.z+.6)){r.st='court';r.tm=17;say(`${r.name} is flirting with ${r.who.m.name}`,'Get over there or lose her.',3)}}
-  else if(r.st==='court'){turn(r,Math.atan2(r.who.x-r.x,r.who.z-r.z),d*4);if(r.who.won){r.st='leave';r.tm=30}else if(r.tm<0){r.who.gone=true;say(`${r.who.m.name} went for ${r.name}`,V.status>=LEGEND?'You could still change that.':'Only a Legend could win her back.',3);r.st='leave';r.tm=24}}
+  if(r.st==='idle'&&r.tm<0){const c=V.folk.filter(f=>!f.gone).sort((a,b)=>(a.won?a.love:50+R()*30)-(b.won?b.love:50+R()*30));if(c.length){r.who=R()<.65?c[0]:c[R()*c.length|0];r.w0=r.who.won;r.st='go'}else r.tm=99}
+  else if(r.st==='go'){if(r.who.won!==r.w0){r.st='leave';r.tm=30}else if(go(r.who.x+1.2,r.who.z+.6)){r.st='court';r.tm=17;say(`${r.name} is flirting with ${r.who.m.name}`,'Get over there or lose her.',3)}}
+  else if(r.st==='court'){turn(r,Math.atan2(r.who.x-r.x,r.who.z-r.z),d*4);if(r.who.won!==r.w0){r.st='leave';r.tm=26}else if(r.w0){love(r.who,-FAM.court*d,`${r.name} listens to her.`);if(r.tm<0){r.st='leave';r.tm=28}}else if(r.tm<0){r.who.gone=true;say(`${r.who.m.name} went for ${r.name}`,V.status>=LEGEND?'You could still change that.':'Only a Legend could win her back.',3);r.st='leave';r.tm=24}}
   else if(r.st==='leave'&&go(...r.home)&&r.tm<0){r.st='idle';r.tm=0}
+  famStep(d);for(const u of V.bush)if(!u.m.visible&&V.time>u.re)u.m.visible=true;
   if(V.th)thief(d);
   /* spears */
   for(const s of V.spears){if(s.l>8)continue;const n=3;for(let i=0;i<n&&s.l<8;i++){s.v.y-=13*d/n;s.p.addScaledVector(s.v,d/n);s.l+=d/n;for(const a of V.an){if(a.dead||a.tame)continue;const dx=s.p.x-a.x,dy=s.p.y-ground(a.x,a.z)-a.y,dz=s.p.z-a.z;if(dx*dx+dy*dy*.8+dz*dz<a.r*a.r){s.m.position.copy(s.p);strike(s,a);break}}
@@ -331,8 +370,8 @@ function draw(){
   if(V.busy){const f=V.busy,dx=f.x-V.x,dz=f.z-V.z,ty=Math.atan2(-dx,-dz),k=.12;V.yaw+=Math.atan2(Math.sin(ty-V.yaw),Math.cos(ty-V.yaw))*k;V.pit=lerp(V.pit,-.34,k)}
   const th=V.arm>0?Math.sin(V.arm*Math.PI):0,dn=V.down?1:0;V.dn=lerp(V.dn||0,dn,.25);V.hand.visible=!V.busy;V.hand.position.set(.27-V.dn*.03,-.27+Math.sin(V.bob)*.014+V.dn*.1,-.5+V.dn*.2-th*.35);V.hand.rotation.set(.05+V.dn*.06-th*.3,.1,0);V.held.visible=V.cd<=.18;
   for(const a of V.an){a.g.position.set(a.x,ground(a.x,a.z)+(a.kind==='rabbit'?Math.abs(Math.sin(a.ph))*Math.min(.35,a.sp*.06):0)+(a.up||0),a.z);a.g.rotation.set(0,a.a,a.dead?a.fall*1.45:0);if(a.dead)a.g.position.y+=a.fall*a.r*.22;const s=clamp(a.sp/3,0,1)*.6;if(a.wing!==undefined)a.legs.forEach((l,i)=>l.rotation.z=a.wing*(i?-1:1));else a.legs.forEach((l,i)=>l.rotation.x=Math.sin(a.ph*2+(i===0||i===3?0:Math.PI))*s);a.body.position.y=Math.abs(Math.sin(a.ph*2))*s*.08}
-  for(const f of [...V.folk,V.riv,...(V.th?[V.th]:[]),...(V.crew||[])]){const sp=f.sp||0,s=walkAnimV(f,sp);f.g.position.set(f.x,Math.max(ground(f.x,f.z),-.55),f.z);f.g.rotation.y=f.a;f.head.rotation.x=Math.sin(w*1.4+f.ph)*.05;f.head.position.y=1.76+Math.sin(w*2+f.x)*.008;
-    if(f.won){f.a_[0]=-2.7+Math.sin(w*6)*.3}else if(f===V.riv&&f.st==='court'){f.a_[0]=-2;f.a_[1]=-2}else if(V.busy===f)f.a_[0]=-.7+Math.sin(w*4)*.25;f.a[0]?.rotation}
+  for(const f of [...V.folk,V.riv,...(V.th?[V.th]:[]),...(V.crew||[]),...V.kids.filter(k=>!k.dead)]){const sp=f.sp||0,s=walkAnimV(f,sp);f.g.position.set(f.x,Math.max(ground(f.x,f.z),-.55),f.z);f.g.rotation.y=f.a;f.head.rotation.x=Math.sin(w*1.4+f.ph)*.05;f.head.position.y=1.76+Math.sin(w*2+f.x)*.008;
+    if(f.won&&f.love>=26&&dist(f,V)<14){f.a_[0]=-2.7+Math.sin(w*6)*.3}else if(f===V.riv&&f.st==='court'){f.a_[0]=-2;f.a_[1]=-2}else if(V.busy===f)f.a_[0]=-.7+Math.sin(w*4)*.25;f.a[0]?.rotation}
   V.fire.forEach((m,i)=>{m.scale.set(1+Math.sin(w*9+i)*.12,1+Math.sin(w*13+i*2)*.2,1);m.rotation.y=w*(1+i)});
   V.birds.forEach((b,i)=>{const q=w*.14+b.p;b.m.position.set(Math.cos(q)*38,22+Math.sin(w+i)*1.5,Math.sin(q)*38);b.m.rotation.set(0,-q,Math.sin(w*7+i)*.25)});
   {const a=V.snow.geometry.attributes.position,p=a.array;for(let i=0;i<p.length;i+=3){p[i+1]-=.02+(i%5)*.004;p[i]+=Math.sin(w+i)*.006;if(p[i+1]<-8)p[i+1]=8}a.needsUpdate=true;V.snow.position.copy(cam.position)}
@@ -340,9 +379,9 @@ function draw(){
   /* overlay */
   const W=el.clientWidth,H=el.clientHeight,q=v3(),cw=$('vcom').clientWidth,taken=[],tagged=[];
   for(const m of V.marks){const at=m.at(),f=m.f;if(m.th)m.c.textContent='!';if(!at||V.busy){m.e.style.display=m.c.style.display='none';if(V.busy)continue;continue}const D=Math.hypot(at[0]-V.x,at[1]-V.z);
-    let a=Math.atan2(at[0]-V.x,-(at[1]-V.z))+V.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));m.c.style.display='';m.c.style.transform=`translateX(${clamp(cw/2+a/1.75*cw/2,14,cw-14)}px) translateX(-50%)`;if(m.pl){const wd=m.c.offsetWidth/2+3,cx=cw/2+a/1.75*cw/2;if(Math.abs(a)>1.45||cx<wd||cx>cw-wd||taken.some(t=>Math.abs(t[0]-cx)<t[1]+wd))m.c.style.display='none';else taken.push([cx,wd])}else taken.push([clamp(cw/2+a/1.75*cw/2,14,cw-14),11]);if(f)m.c.className=f.won?'won':f.gone&&V.status<LEGEND?'gone':'';
+    let a=Math.atan2(at[0]-V.x,-(at[1]-V.z))+V.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));m.c.style.display=m.kid&&m.kid.food>=FAM.warn?'none':'';m.c.style.transform=`translateX(${clamp(cw/2+a/1.75*cw/2,14,cw-14)}px) translateX(-50%)`;if(m.pl){const wd=m.c.offsetWidth/2+3,cx=cw/2+a/1.75*cw/2;if(Math.abs(a)>1.45||cx<wd||cx>cw-wd||taken.some(t=>Math.abs(t[0]-cx)<t[1]+wd))m.c.style.display='none';else taken.push([cx,wd])}else taken.push([clamp(cw/2+a/1.75*cw/2,14,cw-14),11]);if(f)m.c.className=f.won?(f.love<26?'bad':'won'):f.gone&&V.status<LEGEND?'gone':'';
     q.set(at[0],Math.max(ground(at[0],at[1]),-.55)+m.y,at[1]).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&D<(m.pl?(m.n==='Elk'?90:200):V.keen?200:42)&&(!m.pl||D>9)&&Math.abs(a)<1.4&&!(m.pl&&tagged.some(t=>Math.abs(t[0]-q.x*W/2)<78&&Math.abs(t[1]-q.y*H/2)<38));if(vis)tagged.push([q.x*W/2,q.y*H/2]);m.e.style.display=vis?'':'none';
-    if(vis){const s=f?(f.won?'said yes':f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<barOf(f)?`needs status ${barOf(f)}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.sub?m.sub():m.th?(V.th.got?'has your things':'throw something'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv?'#ffb070':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
+    if(vis){const s=f?(f.won?mood(f):f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<barOf(f)?`needs status ${barOf(f)}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.sub?m.sub():m.th?(V.th.got?'has your things':'throw something'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv||m.kid?.food<FAM.warn||f?.won&&f.love<26?'#ffb070':m.kid?'#a9f2dc':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
   $('vday').firstChild.style.left=clamp(V.time/DAY,.04,.96)*100+'%';$('vmsg').style.opacity=V.msgT>0&&!V.busy?1:0;$('vhurt').style.opacity=V.hurt;$('vx').style.display=V.busy?'none':'';$('vx').classList.toggle('on',!V.busy&&!!aim());
   if(!V.busy&&!V.over){const a=findAct();V.act=a;const b=$('vact');b.style.display=a?'block':'none';if(a&&b.textContent!==a.t)b.textContent=a.t}else $('vact').style.display='none';
 }
@@ -374,12 +413,14 @@ addEventListener('keyup',e=>{if(V)V.keys[e.key.toLowerCase()]=0});addEventListen
 function fit(){if(!ren||!cam)return;const w=innerWidth,h=innerHeight;ren.setPixelRatio(Math.min(devicePixelRatio||1,V?.low?1:1.75));ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=clamp(2*Math.atan(Math.tan(.48)/cam.aspect)*57.3,62,84);cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
 let last=0,slow=0;
-function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;last=n;if(document.hidden||window.paused)return;const d=Math.min(.045,ms/1000||0);
+function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;last=n;if(document.hidden||window.paused||V.hold)return;const d=Math.min(.045,ms/1000||0);
   if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
-function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
+function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),lost:V.lost,status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
 const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
   run(o){build(o);V.keys={};el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
-  dbg:()=>({V,step,draw,toss,talk,ground,aim,findAct,DAY})};
+  hold(){letGo();V.hold=true;el.classList.remove('on');this.on=false},
+  resume(){el.classList.add('on');this.on=true;V.hold=false;last=performance.now();$('vthrow').style.display='';fit()},
+  dbg:()=>({V,born,family,step,draw,toss,talk,ground,aim,findAct,DAY})};
 }
