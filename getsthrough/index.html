@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Something gets through</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Guard the egg. You will fail. Whatever beats you is your son.">
+<meta property="og:title" content="Something gets through">
+<meta property="og:description" content="Guard the egg. You will fail. Whatever beats you is your son. A game about 12,000 years of bad decisions.">
+<meta property="og:image" content="https://geogeniuses.win/getsthrough/share.jpg">
+<meta property="og:url" content="https://geogeniuses.win/getsthrough/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#3b0c18">
+<meta name="apple-mobile-web-app-title" content="Gets Through">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* One palette in both themes: inside of a body (oxblood, coral), a golden egg, cream cards. */
+:root{--bg:#3b0c18;--deep:#260610;--coral:#e8604c;--egg:#ffce6b;--cream:#fbe9cb;--ink:#2c0a12;--good:#a9f2dc;--bad:#ff9440}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--cream);color-scheme:dark;font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+h1,h2,h3{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go{background:var(--egg);color:var(--ink);font:400 18px/1.1 "Bowlby One",Impact,sans-serif;padding:16px 22px;border-radius:16px;width:100%;box-shadow:0 5px 0 #b97a1e}
+.go:active{transform:translateY(4px);box-shadow:0 1px 0 #b97a1e}
+.quiet{min-height:44px;padding:8px 12px;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#game{position:fixed;inset:0;margin:auto;display:block;touch-action:none}
+#mute{position:fixed;top:8px;right:8px;z-index:5;min-height:44px;padding:0 12px;font-size:14px;background:#26061099;border-radius:12px}
+.screen{position:fixed;inset:0;overflow-y:auto;z-index:3;display:none}
+.screen.on{display:block}
+.in{max-width:560px;min-height:100%;margin:auto;padding:60px 16px 28px;display:flex;flex-direction:column;gap:16px}
+.solid{background:var(--bg)}
+#title .in{justify-content:space-between;padding-top:12vh}
+#title h1{font-size:clamp(44px,13vw,68px);text-shadow:0 5px 0 var(--deep)}
+#title p{font-size:18px;max-width:30ch;margin-top:14px;font-weight:500}
+#title .foot{background:var(--deep);border-radius:22px;padding:18px;display:grid;gap:10px}
+#title .foot p{margin:0;font-size:15px;max-width:none;font-weight:400}
+</style>
+<canvas id="game" aria-label="Egg defence game"></canvas>
+<button id="mute">Sound on</button><button id="info">Traits</button><div id="score" hidden><small>Score</small><b>0</b></div>
+<style>
+#info{position:fixed;top:8px;right:108px;z-index:5;min-height:44px;padding:0 14px;font-size:14px;font-weight:700;background:var(--egg);color:var(--ink);border-radius:12px}
+#score{position:fixed;top:8px;left:16px;z-index:4;line-height:1.1;pointer-events:none;text-shadow:0 0 6px #260610,0 1px 3px #260610}
+#score small{display:block;font-size:13px;font-weight:500}#score b{font:400 24px/1.05 "Bowlby One",Impact,sans-serif;color:var(--egg);font-variant-numeric:tabular-nums}
+body:has(#val.on) #score{display:none}
+.solid.on .in::before{content:"";position:fixed;top:0;left:0;right:0;height:56px;background:var(--bg);z-index:1}#guide .in::before{display:none}
+.pts{display:flex;justify-content:space-between;gap:12px;font-weight:700}.pts b{font:400 20px/1.2 "Bowlby One",Impact,sans-serif}
+#final{font:400 clamp(44px,14vw,64px)/1 "Bowlby One",Impact,sans-serif;color:var(--egg)}
+body:has(#val.on) #info{top:60px;right:8px}
+#guide{z-index:6}#guide .in{padding-top:0;gap:14px}
+#guide .top{position:sticky;top:0;z-index:1;background:var(--bg);padding:14px 0 10px;display:grid;gap:10px}
+#guide .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#shut{background:var(--egg);color:var(--ink);font-weight:700;border-radius:12px;min-height:44px;padding:0 18px}
+#flt{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px}
+#flt button{min-height:44px;border-radius:12px;background:var(--deep);padding:0 13px;font-size:14px;font-weight:500}
+#flt [aria-pressed=true]{background:var(--coral);color:var(--ink);font-weight:700}
+#facts{background:var(--deep);border-radius:18px;padding:14px;display:grid;gap:8px;font-size:15px}
+#tl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#tl li{background:var(--cream);color:var(--ink);border-radius:16px;padding:12px 14px;display:grid;gap:4px;font-size:15px;line-height:1.35}
+#tl .n{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:17px}
+#tl .n small{font-size:13px;font-weight:500;flex:none}
+#tl .n span{color:#0b5c49}#tl .b .n span{color:#a33413}
+#tl .s{font-weight:700;font-size:14px}#tl .e{background:#ffce6b;border-radius:10px;padding:7px 10px;margin-top:3px}
+#tl .mine{outline:4px solid var(--egg);outline-offset:-4px}
+</style>
+<section class="screen solid" id="guide" role="dialog" aria-label="Trait guide"><div class="in">
+<div class="top"><div class="hd"><h2>Traits</h2><button id="shut">Close</button></div>
+<div id="flt"><button data-f="all">All</button><button data-f="good">Good</button><button data-f="bad">Bad</button><button data-f="fx">Changes play</button></div></div>
+<div id="facts"><p><b>Strength:</b> at 8 or more, your throws hit twice as hard.</p><p><b>Wits:</b> at 8 or more, one bad joke is ruled out for you.</p><p><b>Charm:</b> women will talk to you at a lower status, and asking without a gift works more often.</p><p><b>Health:</b> you walk a little faster.</p><p class="note">Everyone starts at 5 in each. Your last descendant's scores also decide their job in 2026. Bigger traits show up in later waves.</p><p><b>Score:</b> each rejected sperm is worth the wave number. Good traits in your sons add points and bad ones cost some. On foot, every yes, big feat and shared meal counts.</p></div>
+<ul id="tl"></ul></div></section>
+<section class="screen on" id="title"><div class="in">
+<div><h1>Something gets through</h1><p>Guard the egg. You will fail. Whatever beats you is your son.</p></div>
+<div class="foot"><p>Hold and drag to move and shoot. Let go to stop shooting and let a good one in. Keyboard: arrows and space.</p>
+<button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button></div>
+</div></section>
+<style>
+.era{font-weight:500;color:var(--egg)}
+.in h2{font-size:clamp(28px,8vw,38px)}
+.me{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center}
+.me h3{font-size:20px}
+.pic svg{display:block;width:100%;border-radius:16px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opts button{background:var(--deep);border-radius:14px;padding:12px 8px;min-height:64px;line-height:1.2;font-size:14px;border:3px solid transparent}
+.opts b{display:block;font-size:16px;margin-bottom:3px}
+.opts [aria-pressed=true]{background:var(--coral);color:var(--ink);border-color:var(--cream)}
+.opts button:disabled{opacity:.4;cursor:default}
+.lab{font-weight:700;margin-bottom:8px}
+.note{font-size:14px;opacity:.85}
+.card{background:var(--cream);color:var(--ink);border-radius:20px;padding:14px;display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px 14px;text-align:left;width:100%;align-items:start}
+.card h3{font-size:20px}
+.card .full{grid-column:1/-1}
+button.card{box-shadow:0 5px 0 #a8804f}
+button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
+.tr{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:15px;line-height:1.3}
+.tr li{padding-left:22px;position:relative}
+.tr li::before{content:"+";position:absolute;left:0;top:1px;width:16px;height:16px;line-height:15px;text-align:center;border-radius:50%;background:#0d6b55;color:#fff;font-weight:700;font-size:14px}
+.tr li.b::before{content:"\2212";background:#b8401c}
+.tr li.h::before{content:"?";background:#6b4a50}
+.tr small{display:block;font-size:13px;opacity:.8}
+.st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px}
+.st i{display:block;height:8px;border-radius:4px;background:#2c0a1226;overflow:hidden;margin-top:3px}
+.st i::before{content:"";display:block;height:100%;width:var(--w);background:var(--coral)}
+.me .st i{background:#fbe9cb33}
+.pick{font-weight:700;text-align:center;background:var(--egg);border-radius:12px;padding:10px}
+#birth .in{justify-content:center}
+#birth .card{grid-template-columns:minmax(0,1fr);gap:12px}
+#birth .pic{width:min(210px,58%);margin:auto}
+#birth .card h2{text-align:center}
+#birth .center{text-align:center}
+@media (prefers-reduced-motion:no-preference){#birth .tr li{animation:pop .35s both;animation-delay:calc(.35s + var(--i)*.45s)}@keyframes pop{from{opacity:0;transform:translateY(10px)}}}
+.tree{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px}
+.tree div{font-size:13px;line-height:1.25}
+.tree b{display:block;margin-top:5px;font-size:14px}
+</style>
+<section class="screen solid" id="season"><div class="in" id="seasonIn"></div></section>
+<section class="screen solid" id="mates"><div class="in" id="matesIn"></div></section>
+<section class="screen" id="birth"><div class="in" id="birthIn"></div></section>
+<section class="screen solid" id="heirs"><div class="in" id="heirsIn"></div></section>
+<section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
+<section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
+<script src="three.min.js?v=128" async id="three"></script>
+<script src="valley.js?v=1"></script>
+<script src="farm.js?v=1"></script>
+<script>
+{
+const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- TUNING: change these to change how the shooter feels ---------- */
+const TUNE={
+  waveLen:10,        // seconds per wave
+  gap:1.45,          // seconds between arrivals at the start
+  gapRamp:36,        // smaller = crowds arrive sooner
+  speed:.105,        // share of the screen fallen per second at the start
+  speedRamp:58,      // smaller = they speed up sooner
+  fire:.15,          // seconds between shots
+  ship:560           // top speed of the gun
+};
+
+/* ---------- TRAITS: name, tier 1-4, good?, group, [strength,wits,charm,health], description, effect ---------- */
+const T={};
+[
+['Slightly tall',1,1,'legs',[1,0,0,0],'Reaches the good berries.'],
+['Nice teeth',1,1,'teeth',[0,0,1,0],'All of them, even.'],
+['Good sleeper',1,1,'sleep',[0,0,0,1],'Out like a rock, on a rock.'],
+['Firm handshake',1,1,'hands',[1,0,0,0],'Nobody knows what it means yet.'],
+['Can whistle',1,1,'voice',[0,0,1,0],'One song.'],
+['Counts to nine',1,1,'mind',[0,1,0,0],'Suspects there is more.'],
+['Long legs',2,1,'legs',[1,0,0,1],'Your gun moves faster.','fast'],
+['Steady hands',2,1,'hands',[1,1,0,0],'You shoot faster.','rapid'],
+['Eagle eyes',2,1,'eyes',[0,1,0,1],'You see hidden traits.','scan'],
+['Strong back',2,1,'body',[2,0,0,0],'Everyone asks for help moving.'],
+['Quick study',2,1,'mind',[0,2,0,0],'Touched the fire only once.'],
+['Dimples',2,1,'face',[0,0,2,0],'Has gotten away with things.'],
+['Iron stomach',2,1,'gut',[0,0,0,2],'Ate the mushroom. Fine.'],
+['Built like an ox',3,1,'body',[4,0,0,1],'Doors are a suggestion.'],
+['Genius',3,1,'mind',[0,4,0,0],'Insufferable at dinner.'],
+['Irresistible',3,1,'face',[0,0,4,0],'One extra mating each generation.','charm'],
+['Never gets sick',3,1,'gut',[0,0,0,4],'Has never once covered a cough.'],
+['Silver tongue',3,1,'voice',[0,1,3,0],'Sold a cave to its owner.'],
+['Thick skull',3,1,'skull',[2,-1,0,3],'The egg survives one hit each round.','shield'],
+['Living legend',4,1,'body',[5,0,2,1],'There are songs. Several are accurate.'],
+['Mind of the age',4,1,'mind',[0,6,1,0],'Invents things, then warns about them.'],
+['Dangerously charming',4,1,'face',[0,1,6,0],'One extra mating. Two extra feuds.','charm'],
+['Basically immortal',4,1,'gut',[1,0,0,6],'Outlived three doctors.'],
+['Mild cough',1,0,'gut',[0,0,0,-1],'It is always mild.'],
+['Weak chin',1,0,'face',[0,0,-1,0],'It is more of a neck.'],
+['Sweaty palms',1,0,'hands',[0,0,-1,0],'Drops the spear.'],
+['Talks in sleep',1,0,'sleep',[0,0,-1,0],'Names names.'],
+['Picky eater',1,0,'teeth',[-1,0,0,0],'Mammoth, but only plain.'],
+['Hums constantly',1,0,'voice',[0,0,-1,0],'No tune. Never a tune.'],
+['Nearsighted',2,0,'eyes',[-1,0,0,0],'You read traits only up close.','blind'],
+['Shaky hands',2,0,'hands',[-1,0,0,0],'Your shots stray.','shaky'],
+['Bad knees',2,0,'legs',[-2,0,0,0],'Your gun moves slower.','slow'],
+['Gullible',2,0,'mind',[0,-2,0,0],'Owns several bridges.'],
+['Foul breath',2,0,'teeth',[0,0,-2,0],'Precedes a person.'],
+['Allergic to grass',2,0,'gut',[0,0,0,-2],'There is a lot of grass.'],
+['Afraid of birds',3,0,'fear',[-1,-1,-1,0],'They know.'],
+['Terrible temper',3,0,'mood',[1,-1,-3,0],'Fought a tree. Lost.'],
+['Compulsive gambler',3,0,'luck',[0,-3,-1,0],'Bet the goats.'],
+['Faints at loud noises',3,0,'skull',[-3,0,0,-1],'Including applause.'],
+['Always falling over',3,0,'body',[-3,0,0,-1],'The ground is right there.'],
+['Repellent',3,0,'face',[0,0,-4,0],'One less mating each generation.','ugh'],
+['Part-time goat',4,0,'mind',[0,-6,-1,1],'The goats have doubts.'],
+['Sworn enemy of soap',4,0,'teeth',[0,0,-5,-2],'Downwind villages have moved.'],
+['Probably cursed',4,0,'luck',[-2,-2,-2,-2],'Lightning, twice. Indoors.'],
+['Made of glass',4,0,'gut',[-2,0,0,-5],'Sneezed. Broke an arm.']
+].forEach(([n,tier,good,g,s,d,fx])=>T[n]={n,tier,good:!!good,g,s,d,fx});
+const all=Object.values(T);
+
+/* ---------- ERAS: year, name, clothing, names, rough / decent / great season ---------- */
+/* m: you, your sons and the rival. f: the women you are trying to win over. */
+const N1={m:['Ug','Grob','Thok','Dag','Bonk','Zug','Hurk','Krug','Mok','Tarn','Gor','Brak'],f:['Oona','Mim','Urla','Nin','Asha','Isha','Lum','Neela','Ona','Suri']},
+N2={m:['Enlil','Tarku','Shub','Kleon','Doros','Idris','Hattu','Nabu','Lykos','Ramun','Belu'],f:['Nefru','Iset','Hebe','Mara','Thaleia','Ninsun','Kira','Meru','Damaris']},
+N3={m:['Gaius','Sven','Bruno','Ulf','Otho','Titus','Erik','Lucius','Harald','Magnus','Felix'],f:['Livia','Astrid','Marcia','Sigrid','Hilda','Flavia','Ingrid','Drusilla','Freya']},
+N4={m:['Lorenzo','Percival','Cornelius','Ambrose','Horace','Matteo','Archibald','Edmund','Silas','Barnaby'],f:['Bianca','Agnes','Mabel','Edith','Winifred','Lucrezia','Beatrice','Henrietta','Florence']},
+N5={m:['Kyle','Tyler','Doug','Todd','Marcus','Kevin','Brandon','Raj','Derek','Greg'],f:['Brenda','Megan','Ashlyn','Priya','Jen','Tiffany','Kelsey','Monica','Danielle']};
+const E=[
+['10,000 BC','Ice Age',0,N1,'You hid from a mammoth. It was a bush.','You speared a respectable deer.','You brought down a mammoth. People saw.'],
+['8000 BC','First farms',1,N1,'You planted rocks. No rocks grew.','You grew a small, sad wheat.','You invented soup.'],
+['5500 BC','Copper Age',1,N2,'You traded your hut for a shiny pebble.','You made a decent axe.','You control the regional pebble market.'],
+['3000 BC','Bronze Age',1,N2,'The pyramid you built was a pile.','You were promoted to head brick carrier.','You married into the brick family.'],
+['1200 BC','Iron Age',1,N2,'You brought a bronze sword.','You survived a siege by napping.','You came up with the horse idea.'],
+['AD 100','Roman days',1,N3,'Thumbs went down.','You ran a tidy little aqueduct.','The crowd chanted your name.'],
+['AD 900','Viking age',0,N3,'You were seasick for a decade.','You raided a village and left a thank-you note.','You found a continent and told no one.'],
+['1450','Renaissance',2,N4,'You painted hands. Badly.','A duke bought your worst painting.','You were painted, shirtless, by request.'],
+['1880','Steam age',3,N4,'You invested in a steam-powered hat.','You own a sensible quantity of railway.','Your moustache has its own fortune.'],
+['2026','Right now',3,N5,'You replied all.','You got promoted to senior associate something.','Your podcast has listeners.']];
+
+const SKIN=['#f6cfa8','#e8b184','#cf9163','#a86c44','#7d4a2d','#5a3320'],HAIR=['#2a1610','#6b3a1c','#b8552a','#d9a441','#8b8078'];
+const newLook=()=>({skin:R()*6|0,hair:R()*5|0,style:R()*4|0,nose:R()*3|0,jaw:R()*3|0,beard:R()<.4,bg:R()*4|0}),newWoman=()=>({...newLook(),beard:false,f:1});
+const mix=(a,b)=>{const o={};for(const k in a)o[k]=R()<.5?a[k]:b[k];o.skin=Math.round((a.skin+b.skin)/2+(R()-.5)*.8);o.skin=clamp(o.skin,0,5);o.bg=R()*4|0;o.beard=R()<(a.beard?.65:.3);delete o.f;return o};
+const has=(p,n)=>p.t.includes(n),fx=(p,f)=>p.t.some(n=>T[n].fx===f);
+function stats(p){const s=[5,5,5,5];p.t.forEach(n=>T[n].s.forEach((v,i)=>s[i]+=v));return s.map(v=>clamp(v,0,12))}
+
+/* ---------- PORTRAITS ---------- */
+function face(p,era){
+  const l=p.k,s=stats(p),sk=SKIN[l.skin],h=HAIR[l.hair],fe=!!l.f,w=(fe?22:24)+l.jaw*(fe?1.2:2)+(s[0]>8&&!fe?3:0),chin=has(p,'Weak chin')?10:w*(fe?.46:.62),neck=fe?clamp(7+s[0]*.6,8,14):clamp(9+s[0]*1.3,10,24);
+  const bg=['#e8604c','#f0a544','#7fc7b2','#c9485b'][l.bg],mad=has(p,'Terrible temper'),sick=s[3]<4,dim=s[1]<3,hot=s[2]>7,yuck=has(p,'Foul breath')||has(p,'Sworn enemy of soap');
+  const cl=E[era][2],cloth=[`<path d="M8 100Q14 76 38 75L50 84 62 75Q86 76 92 100Z" fill="#8a5a34"/><path d="M10 96l6-8 5 8 6-9 5 9 6-8 6 8 6-8 6 8 6-9 5 9 6-8 6 8 6-8v12H8Z" fill="#6b4226"/>`,
+  `<path d="M12 100Q16 78 38 76L50 88 62 76Q84 78 88 100Z" fill="#f3e6cf"/><path d="M62 76Q84 78 88 100H70Z" fill="#b8323e"/>`,
+  `<path d="M12 100Q18 84 50 84T88 100Z" fill="#7a1f33"/><ellipse cx="50" cy="80" rx="27" ry="8" fill="#fff6e4"/><path d="M26 80q4-6 8 0t8 0 8 0 8 0 8 0 8 0" fill="none" stroke="#cbb89a" stroke-width="2"/>`,
+  `<path d="M12 100Q16 80 38 76H62Q84 80 88 100Z" fill="#2f3b52"/><path d="M40 76L50 92 60 76Z" fill="#fff"/><path d="M48 80h4l2 14-4 6-4-6Z" fill="#e8604c"/>`][cl];
+  const lash=x=>fe?`<path d="M${x-5.5} 44.5Q${x} 39.5 ${x+5.5} 44.5M${x<50?x-5.5:x+5.5} 44.5l${x<50?-3:3}-2.4" fill="none" stroke="#2c0a12" stroke-width="2" stroke-linecap="round"/>`:'';
+  const back=!fe?'':['<path d="M22 44Q18 8 50 8T78 44L82 84Q66 92 50 88T18 84Z"/>','<path d="M24 46Q20 10 50 10T76 46Q78 58 72 64H28Q22 58 24 46Z"/><path d="M69 56q10 8 6 20t2 20l-9 2q-5-12-2-22t-3-16Z"/>','<path d="M19 50q-6-12 4-19-2-12 9-14 4-10 18-9 14-1 18 9 11 2 9 14 10 7 4 19 4 10-4 15 1 10-9 10H32q-10 0-9-10-8-5-4-15Z"/>','<path d="M24 44Q22 12 50 12T76 44V54H24Z"/><circle cx="50" cy="9" r="9"/>'][l.style];
+  const eye=(x)=>has(p,'Nearsighted')&&cl<2?`<path d="M${x-4} 46h8" stroke="#2c0a12" stroke-width="2.4" stroke-linecap="round"/>`:
+   `<ellipse cx="${x}" cy="46" rx="5" ry="${dim?5.5:sick?3:4.4}" fill="#fff"/><circle cx="${x+(dim?(x<50?2:-2):0)}" cy="46" r="2.3" fill="#2c0a12"/>${sick?`<path d="M${x-5} 52q5 3 10 0" fill="none" stroke="#0003" stroke-width="2"/>`:''}`;
+  const br=mad?5:s[1]>8?-2:0,brow=`<path d="M34 ${38-br*.4}L46 ${38+br*.6}M66 ${38-br*.4}L54 ${38+br*.6}" stroke="${h}" stroke-width="${fe?2.4:cl?3.4:5}" stroke-linecap="round"/>`;
+  const mouth=mad?`<path d="M42 66q8-6 16 0" fill="none" stroke="#5a1520" stroke-width="3" stroke-linecap="round"/>`:has(p,'Nice teeth')||hot?`<path d="M39 61h22q-3 10-11 10T39 61Z" fill="#fff" stroke="#5a1520" stroke-width="2"/>`:yuck?`<path d="M40 62h20q-2 9-10 9t-10-9Z" fill="#5a1520"/><path d="M44 62h4v4h-4ZM54 62h3v3h-3Z" fill="#e2d06a"/>`:s[2]<4?`<path d="M42 65h16" stroke="#5a1520" stroke-width="3" stroke-linecap="round"/>`:`<path d="M41 62q9 8 18 0" fill="none" stroke="#5a1520" stroke-width="3" stroke-linecap="round"/>`;
+  const top=fe?[`<path d="M${50-w-1} 46Q${49-w} 14 50 13T${51+w} 46Q${46+w} 30 54 22 40 34 ${50-w-1} 46Z"/>`,`<path d="M${50-w} 42Q${50-w} 13 50 13T${50+w} 42Q${44+w} 27 50 27T${50-w} 42Z"/>`,`<path d="M${50-w-1} 44q-2-14 8-18 6-12 19-12t18 11q10 6 7 19-6-3-7-9-7 1-11-5-6 6-13 3-5 7-12 5-2 5-9 6Z"/>`,`<path d="M${50-w} 40Q${50-w} 15 50 15T${50+w} 40Q${46+w} 24 50 24T${50-w} 40Z"/>`][l.style]:[`<path d="M${50-w-2} 46Q${46-w} 10 50 11T${52+w} 46Q${46+w} 28 50 28T${50-w-2} 46Z"/>`,
+   `<path d="M${48-w} 60Q${40-w} 8 50 9T${52+w} 60L${48+w} 34Q50 22 ${52-w} 34Z"/>`,
+   `<path d="M${50-w} 38l-4-14 9 4 1-14 10 9 5-13 7 12 10-8 1 14 9-3-4 13Q50 20 ${50-w} 38Z"/>`,
+   `<path d="M${50-w} 40Q${50-w} 14 60 14T${50+w} 40Q60 34 56 26 44 36 ${50-w} 40Z"/>`][l.style];
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Portrait of ${p.name}"><rect width="100" height="100" fill="${bg}"/><circle cx="50" cy="46" r="40" fill="#fff" opacity=".16"/><g fill="${h}">${back}</g><g fill="#0002">${back}</g>
+  <path d="M${50-neck} 100V60h${neck*2}V100Z" fill="${sk}"/><path d="M${50-neck} 72q${neck} 12 ${neck*2} 0v8q-${neck} 10-${neck*2} 0Z" fill="#0002"/>${cloth}
+  <circle cx="${50-w}" cy="48" r="5" fill="${sk}"/><circle cx="${50+w}" cy="48" r="5" fill="${sk}"/>
+  <path d="M${50-w} 40Q${50-w} 16 50 16T${50+w} 40Q${50+w} 62 ${50+chin} 72Q50 ${chin<12?76:82} ${50-chin} 72Q${50-w} 62 ${50-w} 40Z" fill="${sk}"/>
+  <path d="M${50+w} 40Q${50+w} 62 ${50+chin} 72Q56 79 50 79Q68 62 ${50+w-7} 30Z" fill="#0001"/>
+  ${l.beard?`<path d="M${50-w} 50Q${50-w} 88 50 88T${50+w} 50Q${46+w} 60 60 58H40Q${54-w} 60 ${50-w} 50Z" fill="${h}"/>`:''}
+  ${hot&&!l.beard?`<circle cx="33" cy="59" r="4" fill="#e8604c" opacity=".45"/><circle cx="67" cy="59" r="4" fill="#e8604c" opacity=".45"/>`:''}
+  ${eye(40)}${eye(60)}${lash(40)}${lash(60)}${brow}<path d="${['M50 46l-5 11h8','M48 46q-8 12 2 12t4-3','M47 47q-7 11 3 11t3-11'][l.nose]}" fill="${sick?'#d9483c55':'#0002'}"/>${fe?mouth.replaceAll('#5a1520','#b02a45'):mouth}
+  <g fill="${h}">${top}</g>${has(p,'Nearsighted')&&cl>1?`<g fill="none" stroke="#2c0a12" stroke-width="2"><circle cx="40" cy="46" r="8"/><circle cx="60" cy="46" r="8"/><path d="M48 46h4"/></g>`:''}
+  ${yuck?`<path d="M64 70q6-5 11 0t11-1M66 78q6-5 11 0t9-1" fill="none" stroke="#b9c43f" stroke-width="3" stroke-linecap="round"/>`:''}</svg>`;
+}
+const li=(n,i,hid,desc=1)=>`<li class="${T[n].good?'':'b'}" style="--i:${i}">${n}${hid?' (hidden until now)':''}${desc?`<small>${T[n].d}</small>`:''}</li>`;
+const bars=p=>{const s=stats(p);return `<div class="st full">${['Strength','Wits','Charm','Health'].map((l,i)=>`<span>${l}<i style="--w:${s[i]/12*100}%"></i></span>`).join('')}</div>`};
+
+/* ---------- SOUND ---------- */
+let ac,mute=false;
+const beep=(f,to,d,type='square',v=.04)=>{if(mute||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch{}};
+addEventListener('pointerup',()=>{try{ac??=new (window.AudioContext||webkitAudioContext)();ac.resume()}catch{}},true);
+$('mute').onclick=()=>{mute=!mute;$('mute').textContent=mute?'Sound off':'Sound on'};
+
+/* ---------- SCORE: S.score is banked; S.day is the current day or round, banked when it ends ---------- */
+const PTS={yes:100,rabbit:25,elk:50,bear:150,mammoth:250,paint:100,feast:40,rival:60,legend:200,  // any season
+  harvest:15,goat:40,bull:250,drive:20,  // First farms
+  good:[0,20,80,180,320],bad:[0,10,30,60,100],   // per trait in a kid, by size: minor, solid, major, extreme
+  stat:50};                                      // per point of the final descendant's four scores
+const fmt=n=>Math.round(n).toLocaleString('en-US'),total=()=>Math.max(0,(S?.score||0)+(S?.day||0));
+const paintScore=()=>{$('score').hidden=!S;$('score').lastChild.textContent=fmt(total());const e=$('vscore');if(e)e.textContent='Score '+fmt(total())};
+const pts=n=>{S.day=(S.day||0)+n;paintScore()},bank=()=>{const n=S.day||0;S.score=total();S.day=0;paintScore();return n};
+let best=0;try{best=+localStorage.getItem('sgt-best')||0}catch{}
+const kidPts=t=>t.reduce((a,n)=>a+(T[n].good?PTS.good[T[n].tier]:-PTS.bad[T[n].tier]),0),sign=n=>(n<0?'\u2212':'+')+fmt(Math.abs(n));
+
+/* ---------- RUN STATE ---------- */
+let S=null;const KEY='sgt-1';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const show=id=>{document.querySelectorAll('.screen:not(#guide)').forEach(e=>e.classList.toggle('on',e.id===id));if(id){$(id).scrollTop=0}paintScore()};
+function fill(id,html){$(id+'In').innerHTML=html;show(id)}
+const drawT=(max,good)=>{const c=all.filter(t=>t.good===good&&t.tier<=max),w=c.map(t=>[1,1.6,2.2,2][t.tier-1]*(t.tier>=max-1?1.7:.5));let r=R()*w.reduce((a,b)=>a+b);return c[w.findIndex(x=>(r-=x)<0)]||c[0]};
+const add=(list,n)=>{if(!list.some(m=>T[m].g===T[n].g))list.push(n)};
+function start(g){const t=[];add(t,drawT(2,true).n);add(t,drawT(2,false).n);
+  S={v:1,men:1,gen:0,me:{name:pick(N1.m),t,k:newLook()},line:[],kids:[],left:0,total:0,season:1,perk:'shield',at:'season',shot:0,score:0,day:0};if(g===1){S.gen=1;S.test=1;S.me.name=pick(N1.m)}S.line.push(S.me);season()}
+/* ---------- ICE AGE, FIRST PERSON (valley.js). Other eras still use the quick pick below. ---------- */
+const FEEL={fast:'You run faster.',slow:'You walk slower.',rapid:'You throw faster.',scan:'You spot people and animals from far away.',blind:'Anything far away is a blur.',shaky:'Your throws stray.',charm:'Women are easier to win over.',ugh:'Women are harder to win over.',shield:'Getting trampled costs you less.'};
+const SEASON=[
+ {h:'Make a name before dark',p:['You have one day, about four minutes. Five women live in this valley. Each one who says yes is one mating.','Status decides who will talk to you. Hunt, paint and feed the camp to raise it. Then bring each woman what she wants. At Legend, nobody turns you down.'],
+  perk:{shield:'for taking down something huge. Blocks one hit each round.',scan:'for your painting. Shows hidden traits.',rapid:'for four kills. You shoot quicker.'}},
+ {h:'Same valley, 2,000 years later',p:['The ice is gone and somebody invented farming. You have one growing season, about four minutes, and five new women to win over.','Plant grain, water it from the lake, and throw stones at whatever tries to eat it. Bake bread. Walk up slowly to a goat and offer it grain. If you are feeling brave, there is a bull.'],
+  perk:{shield:'for taming the bull. Blocks one hit each round.',scan:'for finishing the stone circle. Shows hidden traits.',rapid:'for driving off five thieves. You shoot quicker.'}}];
+function mkFolk(){const out=[],names=[...E[S.gen][3].f].sort(()=>R()-.5);for(let i=0;i<5;i++){const t=[],luck=.25+i*.15,lv=[2,2,3,3,4][i];add(t,drawT(lv,true).n);while(t.length<2)add(t,drawT(Math.min(3,lv),R()<luck).n);while(t.length<3)add(t,drawT(3,R()<.5).n);out.push({name:names[i],t,k:newWoman()})}
+  return{folk:out,rival:{name:pick(E[S.gen][3].m.filter(n=>n!==S.me.name)),k:{...newLook(),beard:true,jaw:2,hair:0}}}}
+function outside(){S.at='season';S.day=0;S.kids=[];S.queue=S.off=null;S.town??=mkFolk();save();const st=stats(S.me),n=[];S.me.t.forEach(t=>FEEL[T[t].fx]&&n.push([t,FEEL[T[t].fx]]));if(st[0]>=8)n.push(['Strong','Your throws hit twice as hard.']);if(st[1]>=8)n.push(['Sharp','You rule out a bad joke before you tell it.']);
+  fill('season',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${SEASON[S.gen].h}</h2></div>
+  <div class="me"><div class="pic">${face(S.me,S.gen)}</div><div><h3>${S.me.name}</h3><ul class="tr">${S.me.t.map((t,i)=>li(t,i,0,0)).join('')}</ul></div></div>
+  ${SEASON[S.gen].p.map(x=>`<p>${x}</p>`).join('')}
+  ${n.length?`<p>${n.map(([a,b])=>`<b>${a}:</b> ${b}`).join('<br>')}</p>`:''}
+  <p class="note">Left thumb walks, right thumb looks. Hold Throw to aim, let go to throw. On a computer: WASD, mouse, click to throw, E to act, Shift to walk slowly.</p>
+  <button class="go" id="out">Step outside</button><button class="quiet" id="skip">Skip this and pick a result</button>`);
+  $('skip').onclick=quick;$('out').onclick=()=>{const b=$('out');b.textContent='Loading the valley';let tries=0;const go=()=>{if(window.valley?.ready()){show(null);G.mode='idle';S.day=0;valley.run({era:S.gen,painted:!!S.painted,me:S.me,pts:k=>pts(PTS[k]),folk:S.town.folk,rival:S.town.rival,kit:{face,stats,fx,T,beep},done:dusk})}else if(++tries<40&&!window.THREE)setTimeout(go,250);else{b.textContent='3D will not start on this device';b.disabled=true}};go()}}
+function dusk(r){const won=bank(),pt=SEASON[S.gen].perk;if(S.gen===0)S.painted=!!r.perks.scan;S.perks=r.perks;S.queue=r.won;S.season=r.won.length?1:0;S.total=S.left=Math.max(1,r.won.length);S.off=null;S.town=null;S.at='mates';save();const n=r.won.length,pk=[r.perks.shield&&['Egg shield',pt.shield],r.perks.scan&&['Scanner',pt.scan],r.perks.rapid&&['Fast gun',pt.rapid]].filter(Boolean);
+  fill('dusk',`<div><p class="era">${S.gen?'After the harvest':'Nightfall'}</p><h2>${n>3?(S.gen?'What a season':'What a day'):n?`${n} said yes`:'Nobody said yes'}</h2></div>
+  <p>You finished as ${r.tier==='Nobody'?'a nobody':r.tier==='Legend'?'a Legend':r.tier}, with status ${r.status}${r.kills?` and ${r.kills} kill${r.kills>1?'s':''}`:''}. ${r.tally?r.tally[0].toUpperCase()+r.tally.slice(1)+'. ':''}${n?'':'But there is one woman who missed the whole thing and has not heard about you.'}</p>
+  ${n?`<div class="tree">${r.won.map(m=>`<div class="pic">${face(m,S.gen)}<b>${m.name}</b>${m.t.slice(0,2).join(', ')}</div>`).join('')}</div>`:''}
+  <p class="pts"><span>Points earned</span><b>${sign(won)}</b></p>
+  ${pk.length?`<div><p class="lab">You earned</p><ul class="tr">${pk.map(([a,b])=>`<li><b>${a}</b> ${b}</li>`).join('')}</ul></div>`:''}
+  <button class="go" id="bed">${n?'To the hut':'Meet her'}</button>`);$('bed').onclick=mates}
+function season(){S.gen<SEASON.length?outside():quick()}
+function quick(){S.at='season';S.kids=[];S.perks=S.queue=S.town=null;save();const e=E[S.gen];
+  $('seasonIn').innerHTML=`<div><p class="era">${e[0]}, ${e[1]}</p><h2>How did your season go?</h2></div>
+  <div class="me"><div class="pic">${face(S.me,S.gen)}</div><div><h3>${S.me.name}</h3><ul class="tr">${S.me.t.map((n,i)=>li(n,i,0,!!T[n].fx)).join('')}</ul></div></div>
+  <p class="note">This era has no first-person part yet. For now, just pick a result.</p>
+  <div class="opts" id="lv">${[['Rough',1],['Decent',3],['Great',5]].map(([n,c],i)=>`<button data-i="${i}"><b>${n}</b>${mateCount(i)} mating${mateCount(i)>1?'s':''}</button>`).join('')}</div>
+  <p id="story"></p>
+  <div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Egg shield','Blocks one hit'],['scan','Scanner','Shows hidden traits'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>
+  <button class="go" id="mateGo">Go find a woman</button>`;
+  const paint=()=>{document.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S.season));document.querySelectorAll('#pk button').forEach(b=>{b.disabled=!S.season;b.setAttribute('aria-pressed',!!S.season&&b.dataset.k===S.perk)});$('story').textContent=e[4+S.season]+(S.season?'':' No reward.')};
+  $('lv').onclick=v=>{const b=v.target.closest('button');if(b){S.season=+b.dataset.i;paint()}};
+  $('pk').onclick=v=>{const b=v.target.closest('button');if(b){S.perk=b.dataset.k;paint()}};
+  $('mateGo').onclick=()=>{S.total=S.left=mateCount(S.season);S.off=null;mates()};paint();show('season')}
+const mateCount=i=>Math.max(1,[1,3,5][i]+(fx(S.me,'charm')?1:0)-(fx(S.me,'ugh')?1:0));
+function mkMate(){const t=[],lv=S.season+1,luck=.35+S.season*.15;add(t,drawT(lv+1,R()<luck).n);while(t.length<2)add(t,drawT(lv+1,R()<luck).n);while(t.length<3)add(t,drawT(3,R()<.5).n);return{name:pick(E[S.gen][3].f),t,k:newWoman()}}
+function mates(){S.at='mates';if(S.queue?.length)S.off=S.queue;if(!S.off){S.off=[mkMate()];if(S.season){let m;do m=mkMate();while(m.name===S.off[0].name);S.off.push(m)}}save();
+  fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.queue?.length?(S.queue.length>1?'Who is next?':`Just ${S.queue[0].name} left`):S.season?'Who will it be?':'One woman is available'}</h2></div><p>Her traits turn up more often in the swarm.</p>
+  ${S.off.map((m,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(m,S.gen)}</div><div><h3>${m.name}</h3><ul class="tr">${li(m.t[0],0,0,0)}${li(m.t[1],1,0,0)}<li class="h">Something she would rather not discuss</li></ul></div><span class="pick full">${S.season?'Choose '+m.name:'Fine. '+m.name+'.'}</span></button>`).join('')}`);
+  document.querySelectorAll('#mates .card').forEach(b=>b.onclick=()=>{S.mate=S.off[+b.dataset.i];if(S.queue)S.queue=S.queue.filter(m=>m!==S.mate);play()})}
+function birth(sp){
+  const t=[];sp.t.forEach(x=>add(t,x.n));const fam=S.me.t.filter(n=>!t.some(m=>T[m].g===T[n].g));if(fam.length&&R()<.75)t.push(pick(fam));
+  const used=S.kids.map(k=>k.name).concat(S.me.name),kid={name:pick(E[S.gen][3].m.filter(n=>!used.includes(n)))||'Junior',t,k:mix(S.me.k,S.mate.k),by:S.mate.name};
+  const hid=sp.t.filter(x=>x.hid).map(x=>x.n),fromMe=n=>!sp.t.some(x=>x.n===n);
+  const rp=S.day,kp=kidPts(t);pts(kp);bank();S.kids.push(kid);S.left--;S.shot+=G.kills;S.off=null;S.at=S.left?'mates':'heirs';save();
+  const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),lost=G.best?`You shot down ${G.kills}, including one with "${G.best.n}."`:`You shot down ${G.kills}.`;
+  fill('birth',`<div class="card"><h2>${good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
+  <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}<p class="note center">You held out ${Math.round(G.t)} seconds. ${lost}</p>
+  <div><p class="pts"><span>Sperm rejected</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
+  <button class="go" id="next">${S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button></div>`);
+  $('next').onclick=()=>S.left?mates():heirs()}
+function heirs(){S.at='heirs';save();const n=S.kids.length;
+  fill('heirs',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${n>1?`${n} sons. One heir.`:'Your only option'}</h2></div><p>${n>1?'You continue as the one you pick. His traits change how you shoot.':'No choices this time. A better season gets you more.'}</p>
+  ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3><p class="note">Mother: ${k.by}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}`);
+  document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{S.me=S.kids[+b.dataset.i];S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;season()}})}
+function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s.reduce((a,b)=>a+b),tier=sum<17?0:sum<27?1:2;
+  const job=[['Professional mattress tester','Regional sales manager','Firefighter calendar, all twelve months'],['Forwards chain emails','Adjunct professor','Nobel laureate, unbearable'],['Local radio, overnight','Real estate agent on every bench','Beloved movie star'],['Medical curiosity','Owns a standing desk','Runs ultramarathons, mentions it']][hi][tier];
+  const bp=sum*PTS.stat;if(!S.paid){S.paid=true;S.day=0;pts(bp);bank()}save();const record=S.score>best&&!S.test;if(S.score>=best&&!S.test){best=S.score;try{localStorage.setItem('sgt-best',best)}catch{}}
+  const txt=`Something gets through\nScore: ${fmt(S.score)}\n12,000 years of evolution produced ${S.me.name}: ${job}.\nTraits: ${S.me.t.join(', ')}.\nSperm rejected along the way: ${S.shot}.`;
+  fill('end',`<div><p class="era">12,000 years later</p><h2>${S.me.name}: ${job}</h2></div><div><p class="lab">Final score</p><p id="final">${fmt(S.score)}</p><p>${record?'Your best yet.':`Your best is ${fmt(best)}.`} That includes ${fmt(bp)} for how ${S.me.name} turned out.</p></div><p>It took ${S.line.length-1} generations and ${S.shot} rejected sperm to get here.</p>
+  <div class="tree">${S.line.map((p,i)=>`<div class="pic">${face(p,Math.max(0,i-1))}<b>${p.name}</b>${p.t.slice(0,2).join(', ')}</div>`).join('')}</div>
+  <button class="go" id="copy">Copy my result</button><button class="quiet" id="again">Start a new bloodline</button>`);
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch{$('copy').textContent='Copying is blocked here'}};$('again').onclick=()=>start()}
+
+/* ---------- THE SHOOTER ---------- */
+const cv=$('game'),c=cv.getContext('2d'),W=400;let H=700,sc=1;
+function size(){const h=innerHeight,w=Math.min(innerWidth,h*.72),d=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*d;cv.height=h*d;sc=w*d/W;H=h*W/w}
+addEventListener('resize',size);size();
+const ER=430,egY=()=>H-150+ER,dome=x=>egY()-Math.sqrt(ER*ER-(x-200)**2);
+let G={mode:'demo'},keys={},hold=false;
+const fresh=mode=>({mode,t:0,sp:[],b:[],p:[],x:200,tx:200,cd:0,next:.4,kills:0,best:null,shield:false,wave:1,flash:0,msg:'',msgT:0});
+const perk=k=>S.perks?!!S.perks[k]:!!S.season&&S.perk===k;
+function play(){const me=S.me;S.day=0;G=fresh('play');G.shield=perk('shield')||fx(me,'shield');G.scan=perk('scan')||fx(me,'scan');
+  G.rate=TUNE.fire/((perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1));G.v=TUNE.ship*(fx(me,'fast')?1.5:fx(me,'slow')?.5:1);G.shaky=fx(me,'shaky');G.blind=fx(me,'blind');
+  G.msg='Hold and drag to shoot';G.msgT=3;hold=false;show(null)}
+function traits(w){const out=[],n=w<3?1:w<6?1+(R()<.5):2+(R()<.35),max=Math.min(4,1+(w/2|0));
+  for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&G.mode==='play'&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
+  return out.map((t,i)=>({n:t.n,good:t.good,g:t.g,tier:t.tier,hid:w>2&&R()<.26}))}
+function spawn(o={}){const w=G.wave,t=o.t||traits(w),top=Math.max(...t.map(x=>x.tier)),bad=t.filter(x=>!x.good).length,good=t.length-bad;
+  const s={t,bad,good,r:o.r||11+top*2.2,x:o.x??30+R()*340,y:o.y??-30,ph:R()*9,hp:o.hp||(top>2?2:1),v:.85+R()*.35,wob:18+R()*22,born:G.t,hit:0};
+  if(w>3&&!o.t){const r=R();if(bad>good&&r<.35){s.wob=75;s.zig=1}else if(bad&&r<.6)s.split=1;else if(r>.82){s.hp+=2;s.bub=1}}
+  s.x0=s.x;G.sp.push(s);return s}
+const burst=(x,y,col,n)=>{for(let i=0;i<n&&G.p.length<160;i++){const a=R()*6.28,v=30+R()*130;G.p.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+R()*.3,col,r:1.5+R()*3})}};
+const known=s=>{const v=s.t.filter(t=>!t.hid||G.scan||s===G.win);return{good:v.filter(t=>t.good).length,bad:v.filter(t=>!t.good).length}};
+const tint=q=>{const s=known(q);return !s.good&&!s.bad?'#f3d9c4':s.good&&s.bad?'#ffe9b8':s.bad?'#ff9440':'#a9f2dc'};
+function step(d){
+  G.t+=d;G.msgT-=d;G.flash=Math.max(0,G.flash-d*2);
+  if(G.mode==='hit'){G.hitT+=d;if(G.hitT>1.5){const s=G.win;G.mode='idle';birth(s)}return}
+  if(G.mode==='idle')return;
+  const demo=G.mode==='demo';
+  if(!demo){const w=1+(G.t/TUNE.waveLen|0);if(w>G.wave){G.wave=w;G.msg=['','','Wave 2','Wave 3: some hide things','Wave 4: they fight dirty now','Wave 5','Wave 6: legends and disasters'][w]||['Getting crowded','This is not going well','Pick one and pray','Honestly impressive'][(w-7)%4];G.msgT=2}}
+  G.next-=d;if(G.next<=0){G.next=demo?.9:TUNE.gap/(1+G.t/TUNE.gapRamp)*(.7+R()*.6);const s=spawn();
+    if(!demo&&G.wave>3&&s.good&&!s.bad&&R()<.25){const t=drawT(Math.min(4,G.wave/2+1|0),false);spawn({x:s.x,y:s.y-46,t:[{...t,hid:false}]}).tail=1}}
+  const sp=TUNE.speed*H*(1+(demo?0:G.t)/TUNE.speedRamp);
+  for(const s of G.sp){s.y+=sp*s.v*d;s.ph+=d;const k=clamp((s.y+30)/200,0,1);s.px=s.x;s.x=clamp(s.x0+Math.sin(s.ph*(s.zig?3.2:1.6))*s.wob*k,22,378);s.hit=Math.max(0,s.hit-d*6)}
+  if(!demo){
+    const kd=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);if(kd)G.tx=clamp(G.x+kd*60,16,384);else if(G.kb&&!hold)G.tx=G.x;G.kb=kd;
+    G.x+=clamp(G.tx-G.x,-G.v*d,G.v*d);G.cd-=d;
+    if((hold||keys[' '])&&G.cd<=0){G.cd=G.rate;G.b.push({x:G.x,y:dome(G.x)-40,vx:G.shaky?(R()-.5)*150:0});beep(620,240,.07)}
+    for(const b of G.b){b.y-=760*d;b.x+=b.vx*d}
+    for(const s of [...G.sp])for(const b of G.b){if(b.dead||s.dead||Math.abs(b.x-s.x)>s.r+5||Math.abs(b.y-s.y)>s.r+11)continue;b.dead=1;s.hp--;s.hit=1;
+      if(s.hp<=0){s.dead=1;G.kills++;pts(G.wave);burst(s.x,s.y,tint(s),10);beep(180,60,.13,'triangle',.08);const g=s.t.filter(t=>t.good).sort((a,b)=>b.tier-a.tier)[0];if(g&&g.tier>2&&g.tier>(G.best?.tier||0))G.best=g;
+        if(s.split){const t=[s.t.find(x=>!x.good)];for(const q of[-1,1]){const n=spawn({x:clamp(s.x+q*30,24,376),y:s.y-6,t,r:11,hp:1});n.wob=8;n.ph=0}}}
+      else beep(300,280,.05,'square',.03)}
+    G.b=G.b.filter(b=>!b.dead&&b.y>-20)}
+  G.sp=G.sp.filter(s=>!s.dead);
+  for(const s of G.sp)if(s.y+s.r>dome(s.x)){if(demo){s.dead=1;continue}
+    if(G.shield){G.shield=false;G.flash=1;G.msg='Shield gone';G.msgT=1.6;for(const o of G.sp)if(o.y>H*.45){o.dead=1;burst(o.x,o.y,tint(o),6)}beep(900,120,.4,'sawtooth',.06);break}
+    G.mode='hit';G.hitT=0;G.win=s;G.flash=1;hold=false;beep(120,700,.5,'triangle',.12);break}
+  G.sp=G.sp.filter(s=>!s.dead);
+  for(const p of G.p){p.x+=p.vx*d;p.y+=p.vy*d;p.l-=d}G.p=G.p.filter(p=>p.l>0)}
+
+/* ---------- DRAWING ---------- */
+const veins=Array.from({length:7},(_,i)=>({x:i*70-10,a:20+R()*30,f:R()*6,w:16+R()*26}));
+function swimmer(q0,lab){
+  const s={...q0,...known(q0)},r=s.r,col=tint(q0),n=11,sw=Math.cos(s.ph*(s.zig?3.2:1.6))*s.wob*.004;
+  c.save();c.translate(s.x,s.y);
+  c.lineCap='round';c.strokeStyle=col;let lx=0,ly=-r*.8;for(let i=1;i<=n;i++){const x=Math.sin(s.ph*13-i*.65)*i*.95-sw*i*22,y=-r*.8-i*r*.36;c.lineWidth=Math.max(1.3,r*.42*(1-i/n));c.beginPath();c.moveTo(lx,ly);c.lineTo(x,y);c.stroke();lx=x;ly=y}
+  c.rotate(-sw*2);const sx=r*.86,sy=r*1.12;
+  const head=()=>{c.beginPath();c.ellipse(0,0,sx,sy,0,0,7)};
+  c.fillStyle=s.hit>.3?'#fff':s.good?'#a9f2dc':s.bad?'#ff9440':'#f3d9c4';head();c.fill();
+  if(s.good&&s.bad&&s.hit<=.3){c.fillStyle='#ff9440';c.beginPath();c.ellipse(0,0,sx,sy,0,-1.57,1.57);c.fill()}
+  c.fillStyle='#2c0a1230';c.beginPath();c.ellipse(0,0,sx,sy,0,.5,2.64);c.fill();
+  c.fillStyle='#fff';for(const q of[-1,1]){c.beginPath();c.arc(q*r*.34,r*.12,r*.27,0,7);c.fill()}
+  c.fillStyle='#2c0a12';for(const q of[-1,1]){c.beginPath();c.arc(q*r*.34,r*.2,r*.13,0,7);c.fill()}
+  c.strokeStyle='#2c0a12';c.lineWidth=1.8;c.beginPath();
+  if(s.bad){c.moveTo(-r*.6,-r*.32);c.lineTo(-r*.14,-r*.08);if(!s.good||s.bad){c.moveTo(r*.6,-r*.32);c.lineTo(r*.14,-r*.08)}c.stroke()}
+  c.beginPath();if(s.bad>s.good)c.arc(0,r*.82,r*.24,3.5,5.9);else c.arc(0,r*.52,r*.26,.3,2.84);c.stroke();
+  if(s.bub&&s.hp>1){c.strokeStyle='#ffffffcc';c.fillStyle='#ffffff1c';c.lineWidth=2.5;c.beginPath();c.arc(0,0,r*1.5,0,7);c.fill();c.stroke()}
+  c.restore();
+  if(lab){c.font='700 13px Rubik,sans-serif';c.textAlign='center';c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#260610';
+    s.t.forEach((t,i)=>{const hid=t.hid&&!G.scan,far=G.blind&&s.y<H*.42,x0=hid?'? ? ?':far?'~~~~~':(t.good?'+ ':'\u2212 ')+t.n,w=x0.length*3.7,x=clamp(s.x,w+4,396-w),y=s.y+r*1.15+15+i*15;c.strokeText(x0,x,y);c.fillStyle=hid||far?'#fbe9cb':t.good?'#a9f2dc':'#ffb070';c.fillText(x0,x,y)})}
+}
+function draw(now){
+  c.setTransform(sc,0,0,sc,0,0);
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3b0c18');g.addColorStop(.75,'#8d2230');g.addColorStop(1,'#b83a3c');c.fillStyle=g;c.fillRect(0,0,W,H);
+  if(G.mode==='hit'&&!calm){const k=Math.min(1,G.hitT*1.6),z=1+k*k*(3-2*k)*1.1,s=G.win;c.translate(200+(s.x-200)*(1-k),H*.5+(s.y-H*.5)*(1-k));c.scale(z,z);c.translate(-s.x,-s.y);c.fillStyle='#8d2230';c.fillRect(-300,-300,1000,H*.4+300)}
+  for(const v of veins){c.strokeStyle='#e8604c1c';c.lineWidth=v.w;c.beginPath();for(let y=-20;y<=H;y+=40){const x=v.x+Math.sin(y*.011+v.f+now*.00025)*v.a;y<0?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}
+  const ey=egY();
+  c.fillStyle='#ffce6b2e';c.beginPath();c.arc(200,ey,ER+20+Math.sin(now*.002)*3,0,7);c.fill();
+  const e=c.createRadialGradient(150,ey-ER+120,10,200,ey-ER+160,330);e.addColorStop(0,'#fff0bd');e.addColorStop(.45,'#ffce6b');e.addColorStop(1,'#e88f3c');c.fillStyle=e;c.beginPath();c.arc(200,ey,ER,0,7);c.fill();
+  c.fillStyle='#e8604c55';c.beginPath();c.ellipse(200,H-50,64,38,0,0,7);c.fill();c.fillStyle='#e8604c';c.beginPath();c.ellipse(192,H-54,34,21,0,0,7);c.fill();c.fillStyle='#ffd9b0';c.beginPath();c.ellipse(182,H-61,10,5,-.4,0,7);c.fill();
+  if(G.shield){c.strokeStyle='#a9f2dc';c.lineWidth=5;c.setLineDash([22,9]);c.lineDashOffset=-now*.02;c.beginPath();c.arc(200,ey,ER+9,0,7);c.stroke();c.setLineDash([])}
+  const lab=G.mode==='play'||G.mode==='hit';
+  c.fillStyle='#fff6e0';for(const b of G.b||[]){c.beginPath();c.ellipse(b.x,b.y,3.2,10,0,0,7);c.fill()}
+  const l=[...(G.sp||[])].sort((a,b)=>a.y-b.y);for(const s of l)if(s!==G.win)swimmer(s,G.mode==='play');if(G.mode==='hit')swimmer(G.win,false);
+  for(const p of G.p||[]){c.globalAlpha=clamp(p.l*2,0,1);c.fillStyle=p.col;c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill()}c.globalAlpha=1;
+  if(G.mode==='play'){const x=G.x,y=dome(x)-24;c.save();c.translate(x,y);c.rotate((x-200)/ER+clamp((G.tx-x)*.004,-.25,.25));
+    c.fillStyle='#26061066';c.beginPath();c.ellipse(0,20,22,5,0,0,7);c.fill();
+    c.fillStyle='#fbe9cb';c.beginPath();c.roundRect(-5,-20,10,20,4);c.fill();c.fillStyle='#d9b98a';c.fillRect(1,-18,4,16);
+    c.fillStyle='#fbe9cb';c.beginPath();c.moveTo(-22,14);c.quadraticCurveTo(-20,-8,0,-9);c.quadraticCurveTo(20,-8,22,14);c.closePath();c.fill();c.fillStyle='#d9b98a';c.beginPath();c.moveTo(4,14);c.quadraticCurveTo(16,4,8,-7);c.quadraticCurveTo(20,-6,22,14);c.closePath();c.fill();
+    c.fillStyle='#2c0a12';c.beginPath();c.ellipse(-1,2,9,6,0,0,7);c.fill();c.fillStyle='#a9f2dc';c.beginPath();c.ellipse(-3,0,4,2.4,0,0,7);c.fill();c.restore();
+    c.textAlign='left';c.fillStyle='#fbe9cb';c.font='400 20px "Bowlby One",sans-serif';c.fillText('Wave '+G.wave,14,82);c.font='500 14px Rubik,sans-serif';c.fillText(G.kills+' rejected',14,101);
+    if(G.msgT>0){c.textAlign='center';c.globalAlpha=clamp(G.msgT*2,0,1);c.font='400 22px "Bowlby One",sans-serif';c.lineWidth=6;c.strokeStyle='#260610';c.strokeText(G.msg,200,H*.4,380);c.fillStyle='#ffce6b';c.fillText(G.msg,200,H*.4,380);c.globalAlpha=1}}
+  c.setTransform(sc,0,0,sc,0,0);if(G.flash>0){c.fillStyle=`rgba(255,240,200,${G.flash*(calm?.2:.6)})`;c.fillRect(0,0,W,H)}
+}
+
+/* ---------- INPUT ---------- */
+let last=0,px=0;const vx=e=>e.clientX*W/cv.clientWidth;
+cv.addEventListener('pointerdown',e=>{if(G.mode!=='play')return;hold=true;px=vx(e);try{cv.setPointerCapture(e.pointerId)}catch{}if(e.pointerType==='mouse')G.tx=clamp(vx(e)-cv.offsetLeft*W/cv.clientWidth,16,384)});
+cv.addEventListener('pointermove',e=>{if(G.mode!=='play')return;if(e.pointerType==='mouse')G.tx=clamp(vx(e)-cv.offsetLeft*W/cv.clientWidth,16,384);else if(hold){G.tx=clamp(G.tx+(vx(e)-px)*1.35,16,384);px=vx(e)}});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>hold=false);
+addEventListener('keydown',e=>{keys[e.key]=1;if(G.mode==='play'&&/^Arrow| /.test(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=0);
+addEventListener('blur',()=>{keys={};hold=false});
+function frame(n){const d=Math.min(.034,(n-last)/1000||0);last=n;if(!document.hidden&&!window.paused&&!window.valley?.on){step(d);draw(n)}requestAnimationFrame(frame)}
+G=fresh('demo');for(let i=0;i<7;i++){spawn({y:H*(.36+i*.06),x:40+(i*137)%330})}
+window.game={step,play,get G(){return G},get S(){return S},hold:v=>hold=v,TUNE};
+
+/* ---------- TRAIT GUIDE: [on foot in the Ice Age, in the sperm rounds, choosing a season result in later eras] ---------- */
+const DOES={fast:['You run faster.','Your gun moves faster.'],slow:['You walk slower.','Your gun moves at half speed.'],rapid:['You throw faster.','You shoot faster.'],scan:['You spot people and animals from farther away.','Hidden traits are always visible.'],blind:['Anything far away is a blur.','You can only read traits in the lower part of the screen.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','The egg survives one hit each round.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
+const NAMES=['Strength','Wits','Charm','Health'],SIZE=['','Minor','Solid','Major','Extreme'];let flt='all';
+function guide(){const mine=S?.me?.t||[];$('flt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===flt));
+  const l=all.filter(t=>flt==='all'||(flt==='fx'?t.fx:t.good===(flt==='good'))).sort((a,b)=>mine.includes(b.n)-mine.includes(a.n)||b.good-a.good||a.tier-b.tier);
+  $('tl').innerHTML=l.map(t=>{const d=DOES[t.fx],st=t.s.map((v,i)=>v?`${v>0?'+':'\u2212'}${Math.abs(v)} ${NAMES[i]}`:'').filter(Boolean).join(', ');
+    return `<li class="${t.good?'':'b'}${mine.includes(t.n)?' mine':''}"><div class="n"><span>${t.good?'+':'\u2212'} ${t.n}</span><small>${mine.includes(t.n)?'You have this':SIZE[t.tier]}</small></div><div>${d?'':t.d+' '}<span class="s">${st}</span></div>${d?`<div class="e">${[['On foot',d[0]],['Sperm rounds',d[1]],['Later eras',d[2]]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${x[1]}</div>`).join('')}</div>`:''}</li>`}).join('')}
+$('info').onclick=()=>{dispatchEvent(new Event('blur'));try{document.exitPointerLock?.()}catch{}window.paused=true;flt='all';guide();$('guide').classList.add('on');$('guide').scrollTop=0};
+const shut=()=>{window.paused=false;$('guide').classList.remove('on')};$('shut').onclick=shut;
+$('flt').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;guide();$('guide').scrollTop=0}};
+addEventListener('keydown',e=>{if(window.paused){if(e.key==='Escape')shut();e.stopImmediatePropagation()}},true);
+
+/* ---------- START ---------- */
+const tidy=()=>{if(S.men)return;S.men=1;const fem=[N1,N2,N3,N4,N5].flatMap(n=>n.f),all5=g=>E[Math.min(g,9)][3];
+  S.line.forEach((p,j)=>{if(fem.includes(p.name))p.name=pick(all5(Math.max(0,j-1)).m)});if(S.line.length)S.me=S.line[S.line.length-1];S.kids.forEach(p=>{if(fem.includes(p.name))p.name=pick(all5(S.gen).m)});
+  S.town=null;for(const m of [...(S.off||[]),...(S.queue||[])]){m.k={...m.k,beard:false,f:1};if(!fem.includes(m.name))m.name=pick(all5(S.gen).f)}};
+const go=()=>(tidy(),({season,mates,heirs,end}[S.at]||season)());
+$('start').onclick=start;$('jump').onclick=()=>{start(1)};
+function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
