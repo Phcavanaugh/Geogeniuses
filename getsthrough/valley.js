@@ -24,7 +24,7 @@ const JOKES=[
  {q:'What do you call a hunter with no spear?',o:['Lunch.','A gatherer.','Unprepared. Always bring a spear.']},
  {q:'My hut has a leak.',o:['I told him to go outside.','You should patch it with hide.','Mine too. It is wet.']}];
 
-const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,worth:{meat:4,berries:2,stone:8},loot:['meat','berries','stone'],featNote:'Wants: a man who has killed a mammoth or the cave bear.',
+const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,worth:{meat:4,berries:2,stone:8},homeCost:[0,{meat:2},{meat:3,stone:1},{meat:5,stone:2}],homeModel:iceHome,loot:['meat','berries','stone'],featNote:'Wants: a man who has killed a mammoth or the cave bear.',
   start:['Get known before dark','Hunt, forage, paint, flirt. Left thumb walks, right thumb looks.'],over:['It is getting dark','Time to go home.'],
   tags:{berries:'wants berries',meat:'wants meat',joke:'wants to laugh',stone:'wants a shiny stone',feat:'wants a big hunter'}})];
 let T3,ren,scene,cam,raf=0,V=null;
@@ -39,6 +39,17 @@ const mesh=(parts,sh=true)=>{const m=new T3.Mesh(bake(parts),MAT);m.castShadow=s
 const cyl=(a,b,h,n=7)=>new T3.CylinderGeometry(a,b,h,n),ball=(r,d=1)=>new T3.IcosahedronGeometry(r,d),cone=(r,h,n=7)=>new T3.ConeGeometry(r,h,n),box=(x,y,z)=>new T3.BoxGeometry(x,y,z);
 const tube=(pts,r,n=10)=>new T3.TubeGeometry(new T3.CatmullRomCurve3(pts.map(p=>new T3.Vector3(...p))),n,r,6,false);
 const taper=(pts,r0,r1,n=12)=>{const g=tube(pts,1,n),cv=new T3.CatmullRomCurve3(pts.map(p=>new T3.Vector3(...p))),p=g.attributes.position;for(let i=0;i<=n;i++){const c=cv.getPointAt(i/n),r=lerp(r0,r1,i/n);for(let j=0;j<=6;j++){const k=i*7+j;p.setXYZ(k,c.x+(p.getX(k)-c.x)*r,c.y+(p.getY(k)-c.y)*r,c.z+(p.getZ(k)-c.z)*r)}}return g};
+
+/* ---------- your place: levels 0-4, one model per level ---------- */
+const HOME=[10.5,13.5],HOMER=[1.3,2,2.6,3.2,3.6];
+const leanTo=()=>[[box(2.2,.08,2),'#a9784d',mat4(0,1,0,.65)],[cyl(.05,.06,1.9,5),'#5b3b29',mat4(-1,.8,.75)],[cyl(.05,.06,1.9,5),'#5b3b29',mat4(1,.8,.75)],[box(1.5,.14,.9),'#7a5a3c',mat4(0,.12,.1)],[ball(.2,1),'#c9a27a',mat4(-.5,.26,.1,0,0,0,1.4,.6,1)]];
+function iceHome(t){if(!t)return leanTo();const s=[0,.78,1,1.28,1.45][t],p=[[cone(2.6*s,3.7*s,9),'#b5703f',mat4(0,1.8*s,0)],[cone(2.02*s,2.7*s,9),'#d99a5c',mat4(0,2.42*s,0,0,.3,0)],[box(1.1*s,1.8*s,.2),'#38211a',mat4(0,.9*s,1.98*s,-.52,0,0)],[cone(1.05*s,1.1*s,9),'#e8604c',mat4(0,3.42*s,0)]];
+  if(t>1)for(const q of[1,-1])p.push([taper([[q*1.05*s,0,2.65*s],[q*1.25*s,1.5*s,2.35*s],[q*.6*s,2.6*s,1.8*s],[0,2.9*s,1.5*s]],.16*s,.06),'#fff3d6']);
+  if(t>2){for(const q of[1,-1])p.push([cyl(.07,.1,3.2,6),'#5b3b29',mat4(q*2.6,1.6,3)],[ball(.28,1),'#f3ead6',mat4(q*2.6,3.3,3)],[taper([[q*2.6,3.1,3.1],[q*3.1,3.5,3.3],[q*3.2,4,3.1]],.07,.02,8),'#fff3d6']);p.push([box(1.6,.9,.07),'#8c3526',mat4(0,2.9*s,1.62*s,-.52)])}return p}
+function setHome(t){const o=V.homeM;if(o){scene.remove(o);o.geometry.dispose()}V.home=t;const m=mesh(C.homeModel(t)),[x,z]=HOME;m.position.set(x,ground(x,z)-.05,z);m.rotation.y=Math.atan2(3-x,17-z)-.5;scene.add(m);V.homeM=m;V.homeS[2]=HOMER[t]}
+const costText=c=>Object.entries(c).map(([k,n])=>`${n} ${(n===1?C.items[k].replace(/s$/,''):C.items[k]).toLowerCase()}`).join(', ');
+function homeAct(){if(Math.hypot(V.x-HOME[0],V.z-HOME[1])>HOMER[V.home]+2.2)return null;const c=C.homeCost[V.home+1];if(!c)return null;const nm=V.o.homes[V.home+1];
+  return{t:`${V.home?'Move up to':'Claim'} ${nm[0].toLowerCase()+nm.slice(1)} (${costText(c)})`,go:()=>{if(Object.entries(c).some(([k,n])=>V.bag[k]<n)){say('Not yet',`That takes ${costText(c)}.`,2.2);return}for(const k in c)V.bag[k]-=c[k];setHome(V.home+1);V.x+=(V.x-HOME[0])*.25;V.z+=(V.z-HOME[1])*.25;hud();V.o.pts('home'+V.home);V.kit.beep(200,600,.4,'triangle',.1);puff(HOME[0],ground(...HOME)+1.5,HOME[1],'#ffe3a3',16,6);gain([0,5,7,9,11][V.home],nm,'Women notice a man with a nice place.')}}}
 
 /* ---------- land ---------- */
 const LAKE=[36,-28,17],DEN=[52,34],WALL=[-54,-34];
@@ -141,7 +152,7 @@ function build(o){
   const ice=new T3.Mesh(new T3.CircleGeometry(LAKE[2]+4,40),new T3.MeshPhongMaterial({color:C.water||'#8cc9dd',specular:'#ffffff',shininess:70,transparent:true,opacity:.93}));ice.rotation.x=-Math.PI/2;ice.position.set(LAKE[0],-.55,LAKE[1]);ice.receiveShadow=true;scene.add(ice);
   const put=(m,x,z,ry=0,s=1,y=0)=>{m.position.set(x,ground(x,z)+y,z);m.rotation.y=ry;m.scale.setScalar(s);scene.add(m);return m},solid=(x,z,r)=>V.solids.push([x,z,r]);Object.assign(H._,{put,solid});if(C.water)solid(LAKE[0],LAKE[1],LAKE[2]+1.6);
   /* trees and rocks, instanced */
-  const free=(x,z,pad)=>Math.hypot(x,z)>17&&Math.hypot(x-LAKE[0],z-LAKE[1])>LAKE[2]+4&&Math.hypot(x-DEN[0],z-DEN[1])>11&&Math.hypot(x-WALL[0],z-WALL[1])>14&&(C.clear||[]).every(q=>Math.hypot(x-q[0],z-q[1])>q[2])&&C.wants.every(w=>Math.hypot(x-w.spot[0],z-w.spot[1])>5)&&!(Math.abs(x+z*.1)<5&&z>10&&z<30)&&V.solids.every(s=>Math.hypot(x-s[0],z-s[1])>s[2]+pad);
+  const free=(x,z,pad)=>Math.hypot(x,z)>17&&Math.hypot(x-LAKE[0],z-LAKE[1])>LAKE[2]+4&&Math.hypot(x-DEN[0],z-DEN[1])>11&&Math.hypot(x-WALL[0],z-WALL[1])>14&&(C.clear||[]).every(q=>Math.hypot(x-q[0],z-q[1])>q[2])&&Math.hypot(x-HOME[0],z-HOME[1])>7&&C.wants.every(w=>Math.hypot(x-w.spot[0],z-w.spot[1])>5)&&!(Math.abs(x+z*.1)<5&&z>10&&z<30)&&V.solids.every(s=>Math.hypot(x-s[0],z-s[1])>s[2]+pad);
   const many=(geo,n,rad,pad,lo,hi,sink)=>{const im=new T3.InstancedMesh(geo,V.landM,n),m=new T3.Matrix4();im.castShadow=im.receiveShadow=true;let k=0;for(let i=0;i<n*25&&k<n;i++){const a=R()*6.28,r=14+Math.sqrt(R())*80,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!free(x,z,pad)||r<62&&Math.sin(x*.08)*Math.cos(z*.09+1)<-.05)continue;const s=lo+R()*(hi-lo);m.copy(mat4(x,ground(x,z)-sink,z,0,R()*6,0,s));im.setMatrixAt(k++,m);solid(x,z,rad*s)}im.count=k;im.frustumCulled=false;scene.add(im)};
   const pine=(g1,g2,sn=1)=>bake([[cyl(.18,.28,1.6,6),'#5b3b29',mat4(0,.7,0)],[cone(1.75,2.5,8),g1,mat4(0,2.3,0)],[cone(1.4,2.2,8),g2,mat4(0,3.7,0,0,.4,0)],[cone(1,1.9,8),g1,mat4(0,5,0)],...(sn?[[cone(1.28,1,8),'#f4fafc',mat4(0,4.55,0,0,.4,0)],[cone(.72,1.15,8),'#f4fafc',mat4(0,5.6,0)]]:[])],.07);
   if(C.trees)C.trees(many,pine);else{many(pine('#2f5f57','#3a7065'),75,.55,2.6,.8,1.7,.1);many(pine('#426b4e','#517c56'),55,.55,2.6,.7,1.35,.1);
@@ -174,6 +185,7 @@ function build(o){
   /* a thief, only for rich men's sons */
   if(V.w>=45){const b=person({...o.rival.k,hair:0,style:0,beard:false},'#3b3a44',.95);b.g.visible=false;scene.add(b.g);V.th={...b,x:0,z:0,a:0,sp:0,y:1.2,r:.8,st:'off',tm:V.w>=70?35:55,ph:0,got:null}}
   C.rich?.(V);
+  V.homeS=[HOME[0],HOME[1],1.3];V.solids.push(V.homeS);setHome(o.home||0);
   /* your hand and spear */
   const spearGeo=bake([[cyl(.022,.028,2.1,6),'#8a5a34',mat4(0,0,0,Math.PI/2,0,0)],[cone(.06,.26,4),'#59616e',mat4(0,0,-1.17,-Math.PI/2,0,0)],[cyl(.036,.036,.13,6),'#e8604c',mat4(0,0,-1,Math.PI/2,0,0)]]);V.sg=C.shot?C.shot():spearGeo;
   V.hand=new T3.Group();V.held=new T3.Mesh(C.held?C.held():spearGeo,MAT);V.held.position.set(0,.03,C.held?0:-.25);const sk=SKIN[me.k.skin];V.hand.add(V.held,mesh([[ball(.07,2),sk,mat4(0,0,0,0,0,0,1,.95,1.2)],[cyl(.045,.065,.42,10),sk,mat4(.03,-.13,.2,1.0,0,0)],[cyl(.1,.12,.2,7),old?'#8a5a34':'#efe3c8',mat4(.05,-.28,.4,1.0,0,0)],...[0,1,2,3].map(i=>[ball(.024,2),sk,mat4(-.05,.028,-.055+i*.036,0,0,0,1.7,1,.85)])],false));cam.add(V.hand);
@@ -184,7 +196,7 @@ function build(o){
   const sp=new Float32Array(900);for(let i=0;i<900;i++)sp[i]=(R()-.5)*(i%3===1?16:34);const sg=new T3.BufferGeometry();sg.setAttribute('position',new T3.BufferAttribute(sp,3));V.snow=new T3.Points(sg,new T3.PointsMaterial({color:C.motes||'#fff',size:.05,transparent:true,opacity:.85}));V.snow.frustumCulled=false;scene.add(V.snow);
   V.birds=Array.from({length:7},(_,i)=>{const m=mesh([[box(.9,.03,.22),'#2c1a1c',mat4(.42,.08,0,0,0,.2)],[box(.9,.03,.22),'#2c1a1c',mat4(-.42,.08,0,0,0,-.2)],[ball(.12,0),'#2c1a1c',mat4(0,0,0,0,0,0,1,1,2.4)]],false);scene.add(m);return{m,p:i*.35}});
   /* tags and compass */
-  V.marks=[...(V.th?[{riv:1,th:1,n:'Thief',y:2.5,at:()=>V.th.st==='off'?null:[V.th.x,V.th.z]}]:[]),...V.folk.map(f=>({f,n:f.m.name,y:2.5,at:()=>[f.x,f.z]})),{riv:1,n:V.riv.name,y:2.9,at:()=>[V.riv.x,V.riv.z]},...(C.marks?C.marks():[{n:'Camp',pl:1,y:5,at:()=>[0,0]},{n:'Painted rock',pl:1,y:6,at:()=>WALL},{n:'Shiny stones',pl:1,y:5,at:()=>DEN},{n:'Mammoths',pl:1,y:5,at:()=>{const a=V.an.find(a=>a.kind==='mammoth'&&!a.dead);return a?[a.x,a.z]:null}},{n:'Elk',pl:1,y:3.2,at:()=>{let b,bd=1e9;for(const a of V.an)if(a.kind==='elk'&&!a.dead){const d=Math.hypot(a.x-V.x,a.z-V.z);if(d<bd){bd=d;b=a}}return b&&bd<(V.keen?90:45)?[b.x,b.z]:null}}])];
+  V.marks=[...(V.th?[{riv:1,th:1,n:'Thief',y:2.5,at:()=>V.th.st==='off'?null:[V.th.x,V.th.z]}]:[]),...V.folk.map(f=>({f,n:f.m.name,y:2.5,at:()=>[f.x,f.z]})),{riv:1,n:V.riv.name,y:2.9,at:()=>[V.riv.x,V.riv.z]},{n:'Your place',pl:1,y:4.6,at:()=>HOME},...(C.marks?C.marks():[{n:'Camp',pl:1,y:5,at:()=>[0,0]},{n:'Painted rock',pl:1,y:6,at:()=>WALL},{n:'Shiny stones',pl:1,y:5,at:()=>DEN},{n:'Mammoths',pl:1,y:5,at:()=>{const a=V.an.find(a=>a.kind==='mammoth'&&!a.dead);return a?[a.x,a.z]:null}},{n:'Elk',pl:1,y:3.2,at:()=>{let b,bd=1e9;for(const a of V.an)if(a.kind==='elk'&&!a.dead){const d=Math.hypot(a.x-V.x,a.z-V.z);if(d<bd){bd=d;b=a}}return b&&bd<(V.keen?90:45)?[b.x,b.z]:null}}])];
   $('vtags').innerHTML='';$('vcom').innerHTML='';for(const m of V.marks){m.e=document.createElement('span');m.c=document.createElement('span');m.c.textContent=m.pl?m.n:m.n.slice(0,1);if(m.pl)m.c.className='pl';if(m.riv)m.c.className='bad';$('vtags').append(m.e);$('vcom').append(m.c)}
 }
 function wall(done){const c=V.wc;c.fillStyle='#c9a77f';c.fillRect(0,0,1024,512);for(let i=0;i<260;i++){c.fillStyle=i%2?'#a8855f22':'#e6cba522';c.beginPath();c.ellipse(R()*1024,R()*512,20+R()*70,10+R()*40,R()*3,0,7);c.fill()}
@@ -201,7 +213,7 @@ const soft=n=>n>0?Math.max(1,Math.round(n*V.soft)):n;
 function rep(n){n=soft(n);const a=tierOf(V.status);V.status=clamp(V.status+n,0,100);const b=tierOf(V.status);hud();return a!==b&&n>0?b:null}
 function gain(n,a,b=''){const up=rep(n);const s=(n>0?'+':'\u2212')+Math.abs(soft(n))+' status';if(up==='Legend'&&!V.leg){V.leg=1;V.o.pts('legend')}if(up)say(up==='Legend'?'You are a Legend':`You are now ${up}`,up==='Legend'?'Nobody in this valley will turn you down.':a+'. '+s,4);else say(a,b?b+' '+s:s);}
 function hud(){$('vtier').textContent=tierOf(V.status);$('vbar').style.width=V.status+'%';const n=V.folk.filter(f=>f.won).length;$('vyes').textContent=n+' said yes';$('vbag').textContent=Object.entries(C.items).filter(([k])=>V.bag[k]).map(([k,v])=>`${v} ${V.bag[k]}`).join('\u2002')}
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),need=f=>V.status>=LEGEND?'yes':V.status<f.bar?'low':f.sat||V.status>=f.bar+SKIPGIFT?'yes':'want';
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),barOf=f=>Math.max(0,f.bar-3*(V.home||0)),need=f=>V.status>=LEGEND?'yes':V.status<barOf(f)?'low':f.sat||V.status>=barOf(f)+SKIPGIFT?'yes':'want';
 
 /* ---------- talking ---------- */
 function talk(f){V.busy=f;V.joy=null;V.look=null;$('vjoy').hidden=true;f.a=Math.atan2(V.x-f.x,V.z-f.z);$('vthrow').style.display='none';if(f.w.want==='feat'&&V.big)f.sat=true;
@@ -215,13 +227,13 @@ function talk(f){V.busy=f;V.joy=null;V.look=null;$('vjoy').hidden=true;f.a=Math.
   panel(f,line)}
 function panel(f,line,extra){const n=need(f),free=!f.won&&!(f.gone&&V.status<LEGEND)&&f.wait<=V.time,ch=[];
   if(extra)ch.push(...extra);else if(free){
-    if(n==='yes')ch.push(['Come back to my hut',()=>{f.won=true;f.gone=false;V.o.pts('yes');V.log.push(f.m.name);V.kit.beep(440,880,.25,'triangle',.1);close();gain(GAIN.yes,`${f.m.name} said yes`)}]);
+    if(n==='yes')ch.push([['Come sit under my hide','Come back to my place','Come see my place','You have to see my place','Yes, that one is mine'][V.home],()=>{f.won=true;f.gone=false;V.o.pts('yes');V.log.push(f.m.name);V.kit.beep(440,880,.25,'triangle',.1);close();gain(GAIN.yes,`${f.m.name} said yes`)}]);
     if(n==='want'){const w=f.w;
       if(w.want in C.items){if(V.bag[w.want]>=w.n)ch.push([`Give ${w.n>1?w.n+' ':''}${(w.n===1?C.items[w.want].replace(/s$/,''):C.items[w.want]).toLowerCase()}`,()=>{V.bag[w.want]-=w.n;C.give?.(f);f.sat=true;hud();V.kit.beep(500,700,.15,'triangle',.08);panel(f,w.thanks)}])}
       if(w.want==='joke')ch.push(['Tell a joke',()=>joke(f)]);
       ch.push(['Just ask anyway',()=>{const ok=R()<.12+V.st[2]*.02;if(ok){f.sat=true;panel(f,'You know what? Fine. The nerve of it.')}else{f.wait=V.time+20;rep(GAIN.no);panel(f,C.nope[Math.random()*3|0])}},1])}}
   ch.push([f.won||n!=='yes'?'Leave':'Not right now',close,1]);
-  const T=V.kit.T,t=f.m.t,note=!free||extra?'':n==='low'?`Won't talk until your status is ${f.bar}. You have ${Math.round(V.status)}.`:n==='want'&&f.w.want in C.items?`Wants: ${f.w.n>1?f.w.n+' ':''}${C.items[f.w.want].toLowerCase()}. You have ${V.bag[f.w.want]}.`:n==='want'&&f.w.want==='feat'?C.featNote:'';
+  const T=V.kit.T,t=f.m.t,note=!free||extra?'':n==='low'?`Won't talk until your status is ${barOf(f)}. You have ${Math.round(V.status)}.`:n==='want'&&f.w.want in C.items?`Wants: ${f.w.n>1?f.w.n+' ':''}${C.items[f.w.want].toLowerCase()}. You have ${V.bag[f.w.want]}.`:n==='want'&&f.w.want==='feat'?C.featNote:'';
   $('vtalk').innerHTML=`<div class="card"><div class="pic">${V.kit.face(f.m,V.o.era||0)}</div><div><h3>${f.m.name}</h3><ul class="tr">${t.slice(0,2).map(x=>`<li class="${T[x].good?'':'b'}">${x}</li>`).join('')}<li class="h">Something hidden</li></ul></div><q class="full">${line}</q>${note?`<p class="note full"><b>${note}</b></p>`:''}<div class="ch full">${ch.map((c,i)=>`<button class="${c[2]?'lo':''}" data-i="${i}">${c[0]}</button>`).join('')}</div></div>`;
   $('vtalk').style.display='block';$('vtalk').querySelectorAll('.ch button').forEach((b,i)=>b.onclick=ch[i][1])}
 function joke(f){const J=C.jokes[f.j];let o=J.o.map((x,i)=>[x,i===0]);if(V.wits>=8)o=o.filter((x,i)=>i!==1);o.sort(()=>R()-.5);
@@ -233,6 +245,7 @@ function findAct(){
   let b=null,bd=3.4;for(const f of V.folk){const d=dist(V,f);if(d<bd){bd=d;b={t:`Talk to ${f.m.name}`,go:()=>talk(f)}}}
   const r=V.riv;if(r.st==='court'&&dist(V,r)<5)b={t:`Tell ${r.name} to get lost`,go:shoo};
   if(b)return b;
+  {const h=homeAct();if(h)return h}
   if(C.act)return C.act();
   for(const u of V.bush)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.6)return{t:'Pick berries',go:()=>{u.m.visible=false;V.bag.berries++;hud();V.kit.beep(300,500,.1,'triangle',.08);say('Berries','A hungry woman will want these.',1.6)}};
   for(const u of V.gems)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.4)return{t:'Grab shiny stone',go:()=>{u.m.visible=false;V.bag.stone++;hud();V.kit.beep(900,1500,.2,'triangle',.07);say('Shiny stone','Useless. Beautiful.',1.8)}};
@@ -253,7 +266,7 @@ function toss(){if(V.cd>0||V.busy)return;V.cd=V.reload;V.arm=1;const m=new T3.Me
 function thief(d){const t=V.th;t.tm-=d;t.sp=0;const D=Math.hypot(V.x-t.x,V.z-t.z);
   if(t.st==='off'){if(t.tm<0){if(!C.loot.some(k=>V.bag[k])){t.tm=8;return}const a=V.yaw+(R()<.5?1:-1)*(1.1+R()*.8);t.x=V.x-Math.sin(a)*25;t.z=V.z-Math.cos(a)*25;slide(t,.4);t.got=null;t.st='in';t.tm=22;t.g.visible=true;say('A thief','He heard you come from money. Throw something at him.',2.6);V.kit.beep(500,250,.3,'triangle',.08)}return}
   let to=Math.atan2(V.x-t.x,V.z-t.z);
-  if(t.st==='in'){t.sp=4.9;if(t.tm<0)t.st='out';if(D<1.5){const ks=C.loot.filter(k=>V.bag[k]);if(ks.length){const k=ks.sort((a,b)=>V.bag[b]*(C.worth[b]||1)-V.bag[a]*(C.worth[a]||1))[0],n=Math.ceil(V.bag[k]*.4);V.bag[k]-=n;t.got=[k,n];hud();say('Robbed',`He took ${n} ${C.items[k].toLowerCase()}. Hit him to get it back.`,2.6);V.kit.beep(300,120,.3,'sawtooth',.08)}t.st='out';t.tm=11}}
+  if(t.st==='in'){t.sp=4.9;if(t.tm<0)t.st='out';if(D<1.5){const ks=C.loot.filter(k=>V.bag[k]);if(ks.length){const k=ks.sort((a,b)=>V.bag[b]*(C.worth[b]||1)-V.bag[a]*(C.worth[a]||1))[0],n=Math.max(1,Math.round(V.bag[k]*(.4-.07*V.home)));V.bag[k]-=n;t.got=[k,n];hud();say('Robbed',`He took ${n} ${C.items[k].toLowerCase()}. Hit him to get it back.`,2.6);V.kit.beep(300,120,.3,'sawtooth',.08)}t.st='out';t.tm=11}}
   else{t.sp=5.5;to+=Math.PI;if(t.tm<0||D>42){if(t.got)say('He got away','That is what you get for having things.',2);thiefOff()}}
   if(t.st!=='off'){turn(t,to,d*5);t.x+=Math.sin(t.a)*t.sp*d;t.z+=Math.cos(t.a)*t.sp*d;slide(t,.4)}}
 function thiefOff(){const t=V.th;t.st='off';t.g.visible=false;t.tm=V.w>=70?32:50}
@@ -329,7 +342,7 @@ function draw(){
   for(const m of V.marks){const at=m.at(),f=m.f;if(m.th)m.c.textContent='!';if(!at||V.busy){m.e.style.display=m.c.style.display='none';if(V.busy)continue;continue}const D=Math.hypot(at[0]-V.x,at[1]-V.z);
     let a=Math.atan2(at[0]-V.x,-(at[1]-V.z))+V.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));m.c.style.display='';m.c.style.transform=`translateX(${clamp(cw/2+a/1.75*cw/2,14,cw-14)}px) translateX(-50%)`;if(m.pl){const wd=m.c.offsetWidth/2+3,cx=cw/2+a/1.75*cw/2;if(Math.abs(a)>1.45||cx<wd||cx>cw-wd||taken.some(t=>Math.abs(t[0]-cx)<t[1]+wd))m.c.style.display='none';else taken.push([cx,wd])}else taken.push([clamp(cw/2+a/1.75*cw/2,14,cw-14),11]);if(f)m.c.className=f.won?'won':f.gone&&V.status<LEGEND?'gone':'';
     q.set(at[0],Math.max(ground(at[0],at[1]),-.55)+m.y,at[1]).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&D<(m.pl?(m.n==='Elk'?90:200):V.keen?200:42)&&(!m.pl||D>9)&&Math.abs(a)<1.4&&!(m.pl&&tagged.some(t=>Math.abs(t[0]-q.x*W/2)<78&&Math.abs(t[1]-q.y*H/2)<38));if(vis)tagged.push([q.x*W/2,q.y*H/2]);m.e.style.display=vis?'':'none';
-    if(vis){const s=f?(f.won?'said yes':f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<f.bar?`needs status ${f.bar}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.sub?m.sub():m.th?(V.th.got?'has your things':'throw something'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv?'#ffb070':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
+    if(vis){const s=f?(f.won?'said yes':f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<barOf(f)?`needs status ${barOf(f)}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.sub?m.sub():m.th?(V.th.got?'has your things':'throw something'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv?'#ffb070':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
   $('vday').firstChild.style.left=clamp(V.time/DAY,.04,.96)*100+'%';$('vmsg').style.opacity=V.msgT>0&&!V.busy?1:0;$('vhurt').style.opacity=V.hurt;$('vx').style.display=V.busy?'none':'';$('vx').classList.toggle('on',!V.busy&&!!aim());
   if(!V.busy&&!V.over){const a=findAct();V.act=a;const b=$('vact');b.style.display=a?'block':'none';if(a&&b.textContent!==a.t)b.textContent=a.t}else $('vact').style.display='none';
 }
@@ -363,9 +376,9 @@ addEventListener('resize',fit);
 let last=0,slow=0;
 function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;last=n;if(document.hidden||window.paused)return;const d=Math.min(.045,ms/1000||0);
   if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
-function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
+function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
-const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,hud,hurt,dist,turn,slide,puff,person,thiefHit,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
+const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
   run(o){build(o);V.keys={};el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
   dbg:()=>({V,step,draw,toss,talk,ground,aim,findAct,DAY})};

@@ -54,7 +54,7 @@ body:has(#val.on) #score{display:none}
 #jobs [aria-pressed=true]{background:var(--coral);color:var(--ink);border-color:var(--cream)}#jobs .no{opacity:.62;background:none;border:2px dashed #fbe9cb44;padding:8px 14px}
 #odds{display:grid;gap:7px}#odds div{display:grid;grid-template-columns:62px minmax(0,1fr) 44px 82px;gap:8px;align-items:center;font-size:15px}#odds i{height:12px;border-radius:6px;background:#fbe9cb22;overflow:hidden}#odds u{display:block;height:100%;background:var(--egg);border-radius:6px}#odds b,#odds small{text-align:right;font-size:14px}
 .hr{display:grid;grid-template-columns:minmax(0,1fr) 44px 22px 44px;gap:6px;align-items:center;padding:8px 0;text-align:center}.hr div{text-align:left}.hr small{display:block;font-size:13px;opacity:.85}.hr button{height:44px;border-radius:12px;background:var(--egg);color:var(--ink);font-weight:700;font-size:20px}.hr button:disabled{opacity:.3}
-.me.lone{display:block}#staff[hidden]{display:none}
+.me.lone{display:block}.hm{grid-template-columns:120px minmax(0,1fr);align-items:center;gap:12px}.hm h3{font-size:18px;color:var(--egg);margin:2px 0 4px}#buyhome{background:var(--egg);color:var(--ink);font-weight:700;border-radius:12px;min-height:46px;padding:8px 12px;width:100%;line-height:1.25}#buyhome:disabled{opacity:.35}#undohome{min-height:44px}#staff[hidden]{display:none}
 .pts{display:flex;justify-content:space-between;gap:12px;font-weight:700}.pts b{font:400 20px/1.2 "Bowlby One",Impact,sans-serif}
 #final{font:400 clamp(44px,14vw,64px)/1 "Bowlby One",Impact,sans-serif;color:var(--egg)}
 body:has(#val.on) #info{top:60px;right:8px}
@@ -77,7 +77,7 @@ body:has(#val.on) #info{top:60px;right:8px}
 <section class="screen solid" id="guide" role="dialog" aria-label="Trait guide"><div class="in">
 <div class="top"><div class="hd"><h2>Traits</h2><button id="shut">Close</button></div>
 <div id="flt"><button data-f="all">All</button><button data-f="good">Good</button><button data-f="bad">Bad</button><button data-f="fx">Changes play</button></div></div>
-<div id="facts"><p><b>Strength:</b> at 8 or more, your throws hit twice as hard.</p><p><b>Wits:</b> at 8 or more, one bad joke is ruled out for you.</p><p><b>Charm:</b> women will talk to you at a lower status, and asking without a gift works more often.</p><p><b>Health:</b> you walk a little faster.</p><p class="note">Everyone starts at 5 in each. Your last descendant's scores also decide their job in 2026. Bigger traits show up in later waves.</p><p><b>Inheritance:</b> your status and leftover goods become an estate, split between your sons. A rich heir starts ahead, but he earns status more slowly and attracts thieves.</p><p><b>Work:</b> from the Copper Age on, a soldier needs Strength 7, a craftsman Wits 7 and a trader Charm 7. Owning things takes money. If you have neither, you are a serf.</p><p><b>Score:</b> each rejected sperm is worth the wave number. Good traits in your sons add points and bad ones cost some. On foot, every yes, big feat and shared meal counts.</p></div>
+<div id="facts"><p><b>Strength:</b> at 8 or more, your throws hit twice as hard.</p><p><b>Wits:</b> at 8 or more, one bad joke is ruled out for you.</p><p><b>Charm:</b> women will talk to you at a lower status, and asking without a gift works more often.</p><p><b>Health:</b> you walk a little faster.</p><p class="note">Everyone starts at 5 in each. Your last descendant's scores also decide their job in 2026. Bigger traits show up in later waves.</p><p><b>Inheritance:</b> your status and leftover goods become an estate, split between your sons. A rich heir starts ahead, but he earns status more slowly and attracts thieves.</p><p><b>Your place:</b> spend goods or money on somewhere better to live. Women ask for less status, and good lives get likelier. Your heir gets it whole, but he pays the upkeep or moves down a level.</p><p><b>Work:</b> from the Copper Age on, a soldier needs Strength 7, a craftsman Wits 7 and a trader Charm 7. Owning things takes money. If you have neither, you are a serf.</p><p><b>Score:</b> each rejected sperm is worth the wave number. Good traits in your sons add points and bad ones cost some. On foot, every yes, big feat and shared meal counts.</p></div>
 <ul id="tl"></ul></div></section>
 <section class="screen on" id="title"><div class="in">
 <div><h1>Something gets through</h1><p>Guard the egg. You will fail. Whatever beats you is your son.</p></div>
@@ -130,8 +130,8 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=4"></script>
-<script src="farm.js?v=4"></script>
+<script src="valley.js?v=5"></script>
+<script src="farm.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -265,6 +265,7 @@ $('mute').onclick=()=>{mute=!mute;$('mute').textContent=mute?'Sound off':'Sound 
 /* ---------- SCORE: S.score is banked; S.day is the current day or round, banked when it ends ---------- */
 const PTS={yes:100,rabbit:25,elk:50,bear:150,mammoth:250,paint:100,feast:40,rival:60,legend:200,  // any season
   harvest:15,goat:40,bull:250,drive:20,hire:30,  // First farms
+  home1:40,home2:80,home3:140,home4:220,  // a better place, by level
   work:[0,60,150],  // a rough, decent or great life in the later eras
   good:[0,20,80,180,320],bad:[0,10,30,60,100],   // per trait in a kid, by size: minor, solid, major, extreme
   stat:50};                                      // per point of the final descendant's four scores
@@ -303,20 +304,40 @@ function mkFolk(){const out=[],names=[...E[S.gen][3].f].sort(()=>R()-.5);for(let
 function outside(){S.at='season';S.day=0;S.kids=[];S.queue=S.off=null;S.town??=mkFolk();save();const st=stats(S.me),n=[];S.me.t.forEach(t=>FEEL[T[t].fx]&&n.push([t,FEEL[T[t].fx]]));if(st[0]>=8)n.push(['Strong','Your throws hit twice as hard.']);if(st[1]>=8)n.push(['Sharp','You rule out a bad joke before you tell it.']);
   fill('season',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${SEASON[S.gen].h}</h2></div>
   <div class="me"><div class="pic">${face(S.me,S.gen)}</div><div><h3>${S.me.name}</h3><ul class="tr">${S.me.t.map((t,i)=>li(t,i,0,0)).join('')}</ul></div></div>
-  ${legacy()}
+  ${legacy()}${homeBox(S.gen,S.home||0,S.home?'Your father left it to you.':'It is by the camp. Bring goods there to trade up.')}
   ${SEASON[S.gen].p.map(x=>`<p>${x}</p>`).join('')}
   ${n.length?`<p>${n.map(([a,b])=>`<b>${a}:</b> ${b}`).join('<br>')}</p>`:''}
   <p class="note">Left thumb walks, right thumb looks. Hold Throw to aim, let go to throw. On a computer: WASD, mouse, click to throw, E to act, Shift to walk slowly.</p>
   <button class="go" id="out">Step outside</button><button class="quiet" id="skip">Skip this and pick a result</button>`);
-  $('skip').onclick=quick;$('out').onclick=()=>{const b=$('out');b.textContent='Loading the valley';let tries=0;const go=()=>{if(window.valley?.ready()){show(null);G.mode='idle';S.day=0;valley.run({era:S.gen,men:E[S.gen][3].m.filter(n=>n!==S.me.name&&n!==S.town.rival.name).sort(()=>R()-.5).slice(0,3),wealth:S.wealth||0,painted:!!S.painted,me:S.me,pts:k=>pts(PTS[k]),folk:S.town.folk,rival:S.town.rival,kit:{face,stats,fx,T,beep},done:dusk})}else if(++tries<40&&!window.THREE)setTimeout(go,250);else{b.textContent='3D will not start on this device';b.disabled=true}};go()}}
-function dusk(r){const won=bank(),pt=SEASON[S.gen].perk;if(S.gen===0)S.painted=!!r.perks.scan;S.estate=estate(r.status,r.goods);S.perks=r.perks;S.queue=r.won;S.season=r.won.length?1:0;S.total=S.left=Math.max(1,r.won.length);S.off=null;S.town=null;S.at='mates';save();const n=r.won.length,pk=[r.perks.shield&&['Egg shield',pt.shield],r.perks.scan&&['Scanner',pt.scan],r.perks.rapid&&['Fast gun',pt.rapid]].filter(Boolean);
+  $('skip').onclick=quick;$('out').onclick=()=>{const b=$('out');b.textContent='Loading the valley';let tries=0;const go=()=>{if(window.valley?.ready()){show(null);G.mode='idle';S.day=0;valley.run({era:S.gen,home:S.home||0,homes:HOMES[S.gen],men:E[S.gen][3].m.filter(n=>n!==S.me.name&&n!==S.town.rival.name).sort(()=>R()-.5).slice(0,3),wealth:S.wealth||0,painted:!!S.painted,me:S.me,pts:k=>pts(PTS[k]),folk:S.town.folk,rival:S.town.rival,kit:{face,stats,fx,T,beep},done:dusk})}else if(++tries<40&&!window.THREE)setTimeout(go,250);else{b.textContent='3D will not start on this device';b.disabled=true}};go()}}
+function dusk(r){const won=bank(),pt=SEASON[S.gen].perk;if(S.gen===0)S.painted=!!r.perks.scan;S.estate=estate(r.status,r.goods);S.home=r.home||0;S.perks=r.perks;S.queue=r.won;S.season=r.won.length?1:0;S.total=S.left=Math.max(1,r.won.length);S.off=null;S.town=null;S.at='mates';save();const n=r.won.length,pk=[r.perks.shield&&['Egg shield',pt.shield],r.perks.scan&&['Scanner',pt.scan],r.perks.rapid&&['Fast gun',pt.rapid]].filter(Boolean);
   fill('dusk',`<div><p class="era">${S.gen?'After the harvest':'Nightfall'}</p><h2>${n>3?(S.gen?'What a season':'What a day'):n?`${n} said yes`:'Nobody said yes'}</h2></div>
   <p>You finished as ${r.tier==='Nobody'?'a nobody':r.tier==='Legend'?'a Legend':r.tier}, with status ${r.status}${r.kills?` and ${r.kills} kill${r.kills>1?'s':''}`:''}. ${r.tally?r.tally[0].toUpperCase()+r.tally.slice(1)+'. ':''}${n?'':'But there is one woman who missed the whole thing and has not heard about you.'}</p>
   ${n?`<div class="tree">${r.won.map(m=>`<div class="pic">${face(m,S.gen)}<b>${m.name}</b>${m.t.slice(0,2).join(', ')}</div>`).join('')}</div>`:''}
   <p class="pts"><span>Points earned</span><b>${sign(won)}</b></p>
   <div class="lg"><p class="pts"><span>Your estate</span><b>${rank(S.estate)}</b></p><p>It comes from your status and whatever you still own. Your sons split it, so more sons means less for each.</p></div>
+  ${homeBox(S.gen,S.home,'Your heir gets this whole, if he can afford to keep it.')}
   ${pk.length?`<div><p class="lab">You earned</p><ul class="tr">${pk.map(([a,b])=>`<li><b>${a}</b> ${b}</li>`).join('')}</ul></div>`:''}
   <button class="go" id="bed">${n?'To the hut':'Meet her'}</button>`);$('bed').onclick=mates}
+/* ---------- PROPERTY: S.home is 0-4 and passes whole to the heir. Upkeep comes out of his share; if he cannot pay, he drops a level. ---------- */
+const HOMES=[['Under a hide','A small hut','A good hut','The big hut','The bone palace'],['A borrowed corner','A mud room','A mud house','A two-storey house','The house on the hill'],['A corner of the camp','A mud house','A house with a yard','A walled house','The chief\'s compound'],['A shared roof','A brick house','A courtyard house','A town mansion','A small palace'],['A spot by the pigs','A round hut','A roundhouse','A feasting hall','The hill fort'],['A bunk over a bakery','A rented floor','A town house','A villa','A villa with baths'],['A bench in the hall','A turf house','A farmhouse','A longhouse','The great hall'],['A room over a tavern','A town house','A stone house','A manor','A castle'],['A shared bed','A terraced house','A suburban villa','A country house','An estate'],['A friend\'s couch','A studio apartment','A condo','A house in the suburbs','A penthouse']];
+const HOMECOST=[0,8,14,22,32],upkeep=h=>h*5;
+const passOn=(each,h)=>each>=upkeep(h)?[each-upkeep(h),h]:[each,Math.max(0,h-1)];
+function house(g,t){const st=['tent','mud','mud','brick','thatch','roman','turf','stone','vic','now'][g],sky=['#9fc9dd','#a9d6ee','#f2c98a','#f2c98a','#a9c7d6','#a9d6ee','#8fb3c7','#a9c7d6','#c9b8a8','#2b3560'][g],gr=['#eef4f7','#9dbb58','#d9b483','#e0b878','#7fa354','#a9b96a','#dfe9e4','#7fa354','#8fa36a','#4a4f6a'][g],A=[];
+  const box=(x,y,w,h,c)=>A.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`),P=(d,c)=>A.push(`<path d="${d}" fill="${c}"/>`),B=78;
+  const win=(x,y,c='#2c0a12')=>box(x,y,6,8,c),door=(x,h=16,c='#3d251b')=>box(x,B-h,10,h,c);
+  if(!t){if(g===9){box(0,0,160,B,'#c9b8a8');box(40,52,80,20,'#e8604c');box(34,46,12,28,'#c9485b');box(114,46,12,28,'#c9485b');box(60,46,40,10,'#fbe9cb')}else if(g===5||g===7||g===8){box(30,18,100,60,g===8?'#a8584a':'#d9b48a');P('M24 18H136L124 6H36Z',g===8?'#4a4450':'#b0603c');box(66,30,28,22,'#2c0a12');box(70,40,20,10,'#ffce6b');door(44,20)}else{P('M46 78L108 44 114 50 60 78Z','#a9784d');box(104,48,4,30,'#5b3b29');box(62,72,34,6,'#7a5a3c')}}
+  else{const w=[0,44,62,84,108][t],x=80-w/2,fl=t<3?1:t<4?2:3,h=18*fl+6;
+   if(st==='tent'){const H=[0,34,46,58,66][t];P(`M${x} 78L80 ${B-H}L${x+w} 78Z`,'#b5703f');P(`M80 ${B-H}L${x+w} 78H88Z`,'#0002');P('M72 78L80 56 88 78Z','#38211a');P(`M70 ${B-H+12}L80 ${B-H}L90 ${B-H+12}Z`,'#e8604c');if(t>1)A.push(`<path d="M${x-6} 78Q${x-8} 44 ${x+16} 40M${x+w+6} 78Q${x+w+8} 44 ${x+w-16} 40" fill="none" stroke="#fff3d6" stroke-width="4" stroke-linecap="round"/>`);if(t>3){P('M16 78L30 52 44 78Z','#a9784d');P('M116 78L130 52 144 78Z','#a9784d')}}
+   else if(st==='thatch'||st==='turf'){const rc=st==='turf'?'#6f9a4e':'#c9a24e',wc=st==='turf'?'#7a5a3c':'#d9c3a0',hh=[0,16,18,22,26][t];box(x,B-hh,w,hh,wc);P(st==='turf'?`M${x-6} ${B-hh+3}Q80 ${B-hh-34-t*4} ${x+w+6} ${B-hh+3}Z`:`M${x-8} ${B-hh+4}L80 ${B-hh-26-t*5}L${x+w+8} ${B-hh+4}Z`,rc);door(75,15);if(t>1){win(x+8,B-hh+5);win(x+w-14,B-hh+5)}if(t>2)for(const q of[x-4,x+w])box(q,28,3,50,'#5b3b29');if(t>3){box(8,60,144,6,'#7a5a3c');for(let q=8;q<152;q+=9)P(`M${q} 78V58l3-5 3 5V78Z`,'#8a6a48')}}
+   else if(st==='roman'){box(x,B-h,w,h,'#f6ead2');P(`M${x-6} ${B-h}H${x+w+6}L${x+w-6} ${B-h-12}H${x+6}Z`,'#c9603c');for(let q=x+4;q<x+w-4;q+=12)box(q,B-(t>2?h:18)+3,4,(t>2?h:18)-3,'#fff');door(75,14);if(t>2)P(`M${x+w/2-22} ${B-h}L80 ${B-h-22}L${x+w/2+22} ${B-h}Z`,'#fff3d6');if(t>3){A.push('<ellipse cx="80" cy="88" rx="46" ry="6" fill="#4fb3d0"/>')}}
+   else if(st==='stone'){const c='#b9b2a8';box(x,B-h,w,h,c);if(t<3)P(`M${x-5} ${B-h}L80 ${B-h-20}L${x+w+5} ${B-h}Z`,'#7a4a3a');else for(let q=x;q<x+w-3;q+=10)box(q,B-h-5,6,6,c);if(t>3)for(const q of[x-10,x+w-8]){box(q,14,18,64,'#a39c92');P(`M${q-3} 14L${q+9} -2 ${q+21} 14Z`,'#c9485b')}door(74,18);for(let k=0;k<fl;k++){win(x+9,B-h+7+k*18,'#ffce6b');win(x+w-15,B-h+7+k*18,'#ffce6b')}}
+   else if(st==='vic'){box(x,B-h-6,w,h+6,'#a8483c');P(`M${x-4} ${B-h-6}L${x+10} ${B-h-22}H${x+w-10}L${x+w+4} ${B-h-6}Z`,'#4a4450');for(let k=0;k<fl+(t>1?1:0);k++)for(let q=x+7;q<x+w-8;q+=14)if(!(k===0&&Math.abs(q-77)<10))win(q,B-16-k*17,'#ffe3a3');box(x+8,B-h-32,7,16,'#8a3a30');door(75,17,'#26506a');if(t>3){P('M8 78q6-26 12 0Z','#4f7f4b');P('M140 78q6-26 12 0Z','#4f7f4b')}}
+   else if(st==='now'){const H=[0,34,46,40,72][t];if(t===3){box(x,B-26,w,26,'#e8d9c0');P(`M${x-6} ${B-26}L80 ${B-50}L${x+w+6} ${B-26}Z`,'#5a6a8a');box(x+w-28,B-18,22,18,'#fff');door(74,17,'#e8604c');win(x+10,B-18,'#ffe07a');win(x+22,B-18,'#ffe07a')}else{const ww=t===4?52:w;box(80-ww/2,B-H,ww,H,t===4?'#8fd0f0':'#7a86a8');for(let yy=B-H+5;yy<B-10;yy+=11)for(let q=80-ww/2+5;q<80+ww/2-7;q+=11)box(q,yy,6,6,(q*7+yy)%3?'#ffe07a':'#3a4a78');if(t===4){box(50,2,60,8,'#fff');box(56,-2,48,5,'#ffce6b')}}}
+   else{const c=st==='brick'?'#c98a5c':'#dcb78a';box(x,B-26,w,26,c);box(x-3,B-29,w+6,5,'#b0603c');if(t>2){box(x+12,B-50,w-24,22,c);box(x+9,B-53,w-18,5,'#b0603c');win(x+20,B-44);win(x+w-26,B-44)}if(t>3){box(66,8,28,18,c);box(63,5,34,5,'#b0603c');box(4,62,152,16,'#c9a27a')}door(75,17);if(t>1){win(x+9,B-19);win(x+w-15,B-19)}if(st==='brick'&&t>1)for(let q=x+4;q<x+w;q+=10)box(q,B-10,5,2,'#0002')}}
+  return `<svg viewBox="0 0 160 96" role="img" aria-label="${HOMES[g][t]}"><rect width="160" height="96" fill="${sky}"/><circle cx="134" cy="18" r="9" fill="${g===9?'#fff':'#fff4c9'}"/><path d="M0 70Q40 52 84 66T160 60V96H0Z" fill="#0001"/><rect y="76" width="160" height="20" fill="${gr}"/>${A.join('')}</svg>`}
+const homeBox=(g,t,txt)=>`<div class="lg hm"><div class="pic">${house(g,t)}</div><div><span>Your place</span><h3>${HOMES[g][t]}</h3>${txt?`<p>${txt}</p>`:''}</div></div>`;
+
 /* ---------- STATIONS: what a man can be in the eras without a first-person part.
    need: [stat index, score] or a wealth level. Serf only appears when nothing else is open. ---------- */
 const JOBS={
@@ -336,25 +357,28 @@ const HELP={guard:['Bodyguard',10,2,'Halves the chance of being robbed. Fewer th
 const open=k=>{const q=JOBS[k].need;return q===null?false:typeof q==='string'?(S.wealth||0)>=+q.slice(1):stats(S.me)[q[0]]>=q[1]};
 const openJobs=()=>{const o=Object.keys(JOBS).filter(open);return o.length?o:['serf']};
 const canHire=(h,k)=>h==='guard'?true:h==='worker'?k==='boss'||k==='free':k==='boss';
-function chances(k,h){const j=JOBS[k],x=(stats(S.me)[j.stat]-5)*.035;let [a,b,c]=j.odds;c=Math.max(.02,c+x*(k==='serf'?.4:1))+(h.army?.14:0);a=Math.max(.05,a-x-h.guard*.05)+(h.army?.08:0);b=Math.max(.05,1-a-c);const t=a+b+c;return[a/t,b/t,c/t]}
+function chances(k,h,hm=0){const j=JOBS[k],x=(stats(S.me)[j.stat]-5)*.035;let [a,b,c]=j.odds;c=Math.max(.02,c+x*(k==='serf'?.4:1))+(h.army?.14:0)+hm*.025;a=Math.max(.05,a-x-h.guard*.05)+(h.army?.08:0);b=Math.max(.05,1-a-c);const t=a+b+c;return[a/t,b/t,c/t]}
 const robbed=(left,h)=>left<20?0:(.2+left*.004)*Math.pow(.5,h.guard);
 function life(){S.at='season';S.kids=[];S.perks=null;S.queue=null;S.town=null;S.day=0;S.fate??=null;if(S.fate)return fate();save();
-  const e=E[S.gen],w=S.wealth||0,js=openJobs(),st=stats(S.me),h={guard:0,worker:0,army:0};let k=js[0];const cost=()=>h.guard*10+h.worker*6+h.army*30,ti=S.gen-2;
+  const e=E[S.gen],w=S.wealth||0,js=openJobs(),st=stats(S.me),h={guard:0,worker:0,army:0};let k=js[0];let hm=S.home||0;const hm0=hm,hc=()=>{let c=0;for(let x=hm0+1;x<=hm;x++)c+=HOMECOST[x];return c},cost=()=>h.guard*10+h.worker*6+h.army*30+hc(),ti=S.gen-2;
   const why=q=>q===null?'':typeof q==='string'?`Needs money. You are ${rank(w).toLowerCase()}.`:`Needs ${['Strength','Wits','Charm','Health'][q[0]]} ${q[1]}. You have ${st[q[0]]}.`;
-  const draw=()=>{const c=chances(k,h),left=w-cost(),rb=robbed(left,h);
+  const draw=()=>{const c=chances(k,h,hm),left=w-cost(),rb=robbed(left,h);
     $('jobs').innerHTML=Object.keys(JOBS).filter(x=>x!=='serf'||js[0]==='serf').sort((a,b)=>js.includes(b)-js.includes(a)).map(x=>js.includes(x)?`<button data-k="${x}" aria-pressed="${x===k}"><b>${JOBS[x].t[ti]}</b><span>${{boss:'Open to you: you have the money',free:'Open to you: you can afford a start',serf:'All that is left for you'}[x]||`Open to you: ${['Strength','Wits','Charm','Health'][JOBS[x].stat]} ${st[JOBS[x].stat]}`}</span></button>`:`<div class="no"><b>${JOBS[x].t[ti]}</b><span>${why(JOBS[x].need)}</span></div>`).join('');
     $('odds').innerHTML=['Rough','Decent','Great'].map((n,i)=>`<div><span>${n}</span><i><u style="width:${c[i]*100}%"></u></i><b>${Math.round(c[i]*100)}%</b><small>${JOBS[k].n[i]+extra()} mating${JOBS[k].n[i]+extra()>1?'s':''}</small></div>`).join('')+(rb?`<p class="note">Chance of being robbed: ${Math.round(rb*100)}%</p>`:'');
+    $('prop').innerHTML=homeBox(S.gen,hm,hm?`A good address: ${Math.round(hm*2.5)}% better chance of a great life${hm>2?', and one more mating if life goes well':''}.`:'Nobody has ever been impressed by this.')+(hm<4?`<button id="buyhome" ${left>=HOMECOST[hm+1]?'':'disabled'}>${HOMES[S.gen][hm+1]}: ${HOMECOST[hm+1]}${left>=HOMECOST[hm+1]?'':`. You have ${left}`}</button>`:'')+(hm>hm0?'<button class="quiet" id="undohome">Undo</button>':'');
     $('staff').hidden=w<10;if(w>=10){$('purse').textContent=`${left} of ${w} left`;$('hire').innerHTML=Object.entries(HELP).filter(([x])=>canHire(x,k)).map(([x,[n,p,m,d]])=>`<div class="hr"><div><b>${n}</b> <span>${p} each</span><small>${d}</small></div><button data-m="${x}" ${h[x]?'':'disabled'} aria-label="Fewer: ${n}">\u2212</button><b>${h[x]}</b><button data-p="${x}" ${h[x]<m&&left>=p?'':'disabled'} aria-label="More: ${n}">+</button></div>`).join('')}};
   fill('season',`<div><p class="era">${e[0]}, ${e[1]}</p><h2>${js[0]==='serf'?'This is what is left':'Make a living'}</h2></div>
   <div class="me"><div class="pic">${face(S.me,S.gen)}</div><div><h3>${S.me.name}</h3><ul class="tr">${S.me.t.map((n,i)=>li(n,i,0,0)).join('')}</ul></div></div><div class="me lone">${bars(S.me)}</div>
   ${js[0]==='serf'?'<p>No money and no particular skills. Nobody asked what you wanted to be.</p>':''}
   <div id="jobs"></div><div id="odds"></div>
-  <div class="lg" id="staff"><p class="pts"><span>Your money</span><b id="purse"></b></p><div id="hire"></div></div>
+  <div id="prop" style="display:grid;gap:8px"></div>
+  <div class="lg" id="staff"><p class="pts"><span>Hired help</span><b id="purse"></b></p><div id="hire"></div></div>
   ${legacy()}<button class="go" id="live">${js[0]==='serf'?'Get to work':'Live your life'}</button>`);
   $('jobs').onclick=v=>{const b=v.target.closest('button');if(b){k=b.dataset.k;for(const x in h)if(!canHire(x,k))h[x]=0;draw()}};
+  $('prop').onclick=v=>{const b=v.target.closest('button');if(!b||b.disabled)return;if(b.id==='buyhome')hm++;else hm--;draw()};
   $('hire').onclick=v=>{const b=v.target.closest('button');if(b&&!b.disabled){if(b.dataset.p)h[b.dataset.p]++;else h[b.dataset.m]--;draw()}};
-  $('live').onclick=()=>{const c=chances(k,h),r=R(),res=r<c[0]?0:r<c[0]+c[1]?1:2,left=w-cost();let est=JOBS[k].pay[res]+left*.3+h.worker*[1,8,12][res];const rob=R()<robbed(left,h);if(rob)est*=.65;
-    S.estate=clamp(Math.round(est),0,100);S.season=res;S.fate={k,res,rob,h:{...h},s:pick(JOBS[k].s[res]),n:JOBS[k].n[res]+extra()};S.shieldPick=0;pts(PTS.work[res]);bank();fate()};
+  $('live').onclick=()=>{const c=chances(k,h,hm),r=R(),res=r<c[0]?0:r<c[0]+c[1]?1:2,left=w-cost();let est=JOBS[k].pay[res]+left*.3+h.worker*[1,8,12][res];const rob=R()<robbed(left,h);if(rob)est*=.65;
+    S.estate=clamp(Math.round(est),0,100);S.season=res;S.fate={k,res,rob,h:{...h},s:pick(JOBS[k].s[res]),n:JOBS[k].n[res]+extra()+(hm>2&&res?1:0),hb:hm>hm0};let hp=0;for(let x=hm0+1;x<=hm;x++)hp+=PTS['home'+x];S.fate.p=hp+PTS.work[res];S.home=hm;pts(S.fate.p);bank();fate()};
   draw()}
 const extra=()=>(fx(S.me,'charm')?1:0)-(fx(S.me,'ugh')?1:0);
 function fate(){save();const q=S.fate,h=q.h,n=Math.max(1,q.n),line=[];
@@ -363,8 +387,9 @@ function fate(){save();const q=S.fate,h=q.h,n=Math.max(1,q.n),line=[];
   if(q.rob)line.push('You were robbed. A third of it is gone.');else if(h.guard)line.push(`Your bodyguard${h.guard>1?'s':''} kept the thieves away.`);
   fill('season',`<div><p class="era">${JOBS[q.k].t[S.gen-2]}</p><h2>${['A rough life','A decent life','A great life'][q.res]}</h2></div><div class="me"><div class="pic">${face(S.me,S.gen)}</div><p style="font-size:18px">${q.s}</p></div>
   ${line.length?line.map(x=>`<p>${x}</p>`).join(''):''}
-  <p class="pts"><span>Points earned</span><b>${sign(PTS.work[q.res])}</b></p>
+  <p class="pts"><span>Points earned</span><b>${sign(q.p??PTS.work[q.res])}</b></p>
   <div class="lg"><p class="pts"><span>Your estate</span><b>${rank(S.estate)}</b></p><p>Your sons will split it.</p></div>
+  ${homeBox(S.gen,S.home||0,q.hb?'Newly yours. Your heir gets it whole.':'Your heir gets this whole, if he can afford to keep it.')}
   ${q.res?`<div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Egg shield','Blocks one hit'],['scan','Scanner','Shows hidden traits'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>`:''}
   <button class="go" id="mateGo">${n>1?`Meet women (${n} matings)`:'Meet a woman (1 mating)'}</button>`);
   const paint=()=>document.querySelectorAll('#pk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.perk));if($('pk'))$('pk').onclick=v=>{const b=v.target.closest('button');if(b){S.perk=b.dataset.k;paint()}};paint();
@@ -410,16 +435,17 @@ function birth(sp){
   <div><p class="pts"><span>Sperm rejected</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
   <button class="go" id="next">${S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
   $('next').onclick=()=>S.left?mates():heirs()}
-function heirs(){S.at='heirs';save();const n=S.kids.length,each=Math.round((S.estate||0)*share(n));
+function heirs(){S.at='heirs';save();const n=S.kids.length,each=Math.round((S.estate||0)*share(n)),hm=S.home||0,[keep,hm2]=passOn(each,hm);
   fill('heirs',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${n>1?`${n} sons. One heir.`:'Your only option'}</h2></div><p>${n>1?'You continue as the one you pick. His traits change how you shoot.':'No choices this time. A better season gets you more.'}</p>
-  ${S.gen<E.length-1?`<div class="lg"><p class="pts"><span>${n>1?'Each son inherits':'He inherits'}</span><b>${rank(each)}</b></p><p>${n>1?`Your estate was ${rank(S.estate||0).toLowerCase()}. Split ${n} ways, each son gets ${Math.round(share(n)*100)}% of it.`:'An only son gets all of it.'}</p></div>`:''}
+  ${S.gen<E.length-1?`<div class="lg"><p class="pts"><span>${n>1?'Each son inherits':'He inherits'}</span><b>${rank(each)}</b></p><p>${n>1?`Your estate was ${rank(S.estate||0).toLowerCase()}. Split ${n} ways, each son gets ${Math.round(share(n)*100)}% of it.`:'An only son gets all of it.'}</p>${hm?`<p>${hm2===hm?`Your heir also keeps <b>${HOMES[S.gen][hm].toLowerCase()}</b>. Upkeep leaves him ${rank(keep).toLowerCase()}.`:`He cannot afford the upkeep on <b>${HOMES[S.gen][hm].toLowerCase()}</b>, so he will have to move somewhere smaller.`}</p>`:''}</div>`:''}
   ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3><p class="note">Mother: ${k.by}${k.luck?'. Left to chance':''}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}`);
-  document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{S.me=S.kids[+b.dataset.i];S.wealth=each;S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;season()}})}
+  document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{S.me=S.kids[+b.dataset.i];S.wealth=keep;S.home=hm2;S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;season()}})}
 function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s.reduce((a,b)=>a+b),tier=sum<17?0:sum<27?1:2;
   const job=[['Professional mattress tester','Regional sales manager','Firefighter calendar, all twelve months'],['Forwards chain emails','Adjunct professor','Nobel laureate, unbearable'],['Local radio, overnight','Real estate agent on every bench','Beloved movie star'],['Medical curiosity','Owns a standing desk','Runs ultramarathons, mentions it']][hi][tier];
   const bp=sum*PTS.stat;if(!S.paid){S.paid=true;S.day=0;pts(bp);bank()}save();const record=S.score>best&&!S.test;if(S.score>=best&&!S.test){best=S.score;try{localStorage.setItem('sgt-best',best)}catch{}}
-  const txt=`Something gets through\nScore: ${fmt(S.score)}\n12,000 years of evolution produced ${S.me.name}: ${job}.\nTraits: ${S.me.t.join(', ')}.\nSperm rejected along the way: ${S.shot}.`;
+  const txt=`Something gets through\nScore: ${fmt(S.score)}\n12,000 years of evolution produced ${S.me.name}: ${job}.\nLives in: ${HOMES[9][S.home||0].toLowerCase()}.\nTraits: ${S.me.t.join(', ')}.\nSperm rejected along the way: ${S.shot}.`;
   fill('end',`<div><p class="era">12,000 years later</p><h2>${S.me.name}: ${job}</h2></div><div><p class="lab">Final score</p><p id="final">${fmt(S.score)}</p><p>${record?'Your best yet.':`Your best is ${fmt(best)}.`} That includes ${fmt(bp)} for how ${S.me.name} turned out.</p></div><p>It took ${S.line.length-1} generations and ${S.shot} rejected sperm to get here.</p>
+  ${homeBox(9,S.home||0,'Twelve thousand years of saving up.')}
   <div class="tree">${S.line.map((p,i)=>`<div class="pic">${face(p,Math.max(0,i-1))}<b>${p.name}</b>${p.t.slice(0,2).join(', ')}</div>`).join('')}</div>
   <button class="go" id="copy">Copy my result</button><button class="quiet" id="again">Start a new bloodline</button>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch{$('copy').textContent='Copying is blocked here'}};$('again').onclick=()=>start()}
@@ -527,7 +553,7 @@ addEventListener('keydown',e=>{keys[e.key]=1;if(G.mode==='play'&&/^Arrow| /.test
 addEventListener('blur',()=>{keys={};hold=false});
 function frame(n){const d=Math.min(.034,(n-last)/1000||0);last=n;if(!document.hidden&&!window.paused&&!window.valley?.on){step(d);draw(n)}requestAnimationFrame(frame)}
 G=fresh('demo');for(let i=0;i<7;i++){spawn({y:H*(.36+i*.06),x:40+(i*137)%330})}
-window.game={step,play,get G(){return G},get S(){return S},hold:v=>hold=v,TUNE};
+window.game={step,play,houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join('')).join(''),get G(){return G},get S(){return S},hold:v=>hold=v,TUNE};
 
 /* ---------- TRAIT GUIDE: [on foot in the Ice Age, in the sperm rounds, choosing a season result in later eras] ---------- */
 const DOES={fast:['You run faster.','Your gun moves faster.'],slow:['You walk slower.','Your gun moves at half speed.'],rapid:['You throw faster.','You shoot faster.'],scan:['You spot people and animals from farther away.','Hidden traits are always visible.'],blind:['Anything far away is a blur.','You can only read traits in the lower part of the screen.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','The egg survives one hit each round.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
