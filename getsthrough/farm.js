@@ -1,6 +1,6 @@
 /* Something gets through, era 2: First farms, 8000 BC. Same valley, 2,000 years later. Loaded by valley.js as eras[1]. */
 window.valley.eras[1]=H=>{
-const {M:m4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,put,solid,spawn,say,gain,rep,hud,hurt,dist,turn,slide,puff}=H,R=Math.random;
+const {M:m4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,put,solid,spawn,say,gain,rep,hud,hurt,dist,turn,slide,puff,person,thiefHit}=H,R=Math.random;
 const GROW=28,YIELD=3,JAR=6,PEN=[-14,23],HIVE=[45,29],RING=[2,-41],OVEN=[-4.6,6.2],BULL=[-26,40];
 let V,plots=[],pen=0,harvest=0,driven=0,bees=null,raid=16,ring,goats=0;
 const lakeD=()=>Math.hypot(V.x-LAKE[0],V.z-LAKE[1]),near=(p,d)=>Math.hypot(V.x-p[0],V.z-p[1])<d;
@@ -19,11 +19,24 @@ const beast=kind=>{const T3=H.T3,g=new T3.Group(),legs=[];let body;
       ...[1,-1].flatMap(s=>[[taper([[s*.2,1.85,1.45],[s*.7,1.95,1.5],[s*.95,2.15,1.95],[s*.8,2.45,2.3]],.1,.02,10),'#fff3d6'],[ball(.12,1),f,m4(s*.42,1.7,1.38,0,0,-s*.3,1.6,.6,.7)],[ball(.06,1),'#fff',m4(s*.25,1.66,1.8)],[ball(.035,0),'#1c0b08',m4(s*.27,1.66,1.85)]]),[taper([[0,1.95,-1.4],[0,1.4,-1.6],[0,.8,-1.55]],.05,.03,6),d],[ball(.1,0),d,m4(0,.75,-1.55)]]);L([.38,-.38],[.6,-.95],.98,.17,.98,f,'#140b08')}
   g.add(body);return{g,legs,body}};
 const eating=()=>plots.filter(p=>p.s>=2);
+/* ---------- hired men: farmhands work the field and keep a third, the guard chases thieves and boars ---------- */
+const PAY={hand:['grain',4],guard:['bread',2]};
+const boss=c=>c.job==='hand'?'farmhand':'guard';
+function crewStep(c,d){c.sp=0;if(!c.hired){if(dist(c,V)<8)turn(c,Math.atan2(V.x-c.x,V.z-c.z),d*4);return}
+  const walk=(x,z,gap,sp)=>{const q=Math.hypot(x-c.x,z-c.z);if(q<=gap)return true;turn(c,Math.atan2(x-c.x,z-c.z),d*6);c.x+=Math.sin(c.a)*sp*d;c.z+=Math.cos(c.a)*sp*d;c.sp=sp;slide(c,.35);return false};
+  if(c.job==='hand'){const ok=p=>(p.s===3||p.s===1||p.s===0&&V.bag.grain>2);
+    if(!c.p||!ok(c.p)){if(c.p)c.p.by=null;c.p=plots.filter(p=>ok(p)&&!p.by).sort((a,b)=>(b.s===3)-(a.s===3)||(b.s===1)-(a.s===1)||Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0]||null;if(c.p)c.p.by=c;c.t=0}
+    if(!c.p){walk(...c.home,1,2.4);return}
+    if(walk(c.p.x,c.p.z+.7,.6,3.3)){c.t+=d;if(c.t>1.5){const p=c.p;p.by=null;c.p=null;if(p.s===3){p.s=0;p.g=0;V.bag.grain+=YIELD-1;harvest+=YIELD-1;V.pts('harvest')}else if(p.s===1)p.s=2;else{V.bag.grain--;p.s=1}show(p);hud()}}}
+  else{let t=null,bd=17;if(V.th&&V.th.st!=='off'&&dist(V.th,V)<17)t=V.th;else for(const a of V.an)if((a.kind==='boar'||a.kind==='crow'&&(a.up||0)<1)&&a.st!=='gone'&&!a.dead){const q=dist(a,c);if(q<bd){bd=q;t=a}}
+    if(t){if(walk(t.x,t.z,1.5,6.4)){if(t===V.th)thiefHit();else{t.st='gone';t.plot=null;V.pts('drive');say(`${c.name} saw off a ${t.kind}`,'Worth every loaf.',1.5)}}}else walk(V.x,V.z,3,clamp(dist(c,V)*1.2,2,6.2))}}
+window.valley.plots=()=>plots.map(p=>p.s+(p.by?'*':''));
 const stop=()=>{if(bees){H.scene.remove(bees.m);bees=null}};
 const me={
  name:'farm',rivalAt:70,linen:1,water:'#3f9fc4',motes:'#fff0a8',ripen:1,
  start:['Get known before the harvest ends','Your field is on the right. Plant, water, then bake.'],over:['The harvest is over','Time to go home.'],
- items:{grain:'Grain',water:'Water',bread:'Bread',goat:'Goats',honey:'Honey'},bag:{grain:7},
+ items:{grain:'Grain',water:'Water',bread:'Bread',goat:'Goats',honey:'Honey'},bag:{grain:7},worth:{grain:1,bread:3,goat:8,honey:5},loot:['grain','bread','honey'],
+ rich(v){v.bag.grain+=Math.round(v.w/10);if(v.w>=45)v.bag.bread+=1},
  wants:[
   {bar:0,want:'bread',n:1,hello:'I have been chewing raw grain since spring. I heard you can do something to it with fire?',thanks:'It is soft. It is warm. I may cry.',spot:[6,5]},
   {bar:14,want:'goat',n:1,hello:'Everybody promises me the stars. I want a goat.',thanks:'A goat! With legs and everything.',spot:[-12.5,-9.5]},
@@ -42,7 +55,7 @@ const me={
    many(round('#5f9a45','#73ad4e'),46,.5,2.6,.8,1.5,.1);many(round('#7aa94a','#8dba58','#ffd9e2'),30,.5,2.6,.7,1.2,.1);many(pine('#3f7a4c','#4d8a56',0),44,.55,2.6,.8,1.6,.1);many(bake([[ball(1,1),'#a19a90',m4(0,.35,0,.3,.5,0,1.2,.8,1)],[ball(.62,1),'#8b857c',m4(.95,.25,.3)],[ball(.5,1),'#7f9f55',m4(-.2,.95,.1,0,0,0,1.2,.35,1)]]),18,1.2,3,.5,1.3,.15)},
  held:()=>bake([[ball(.055,1),'#9a938c',m4(0,.075,-.03,0,0,0,1.15,.9,1)]]),
  shot:()=>bake([[ball(.1,1),'#9a938c']]),
- build(v){V=v;plots=[];harvest=driven=goats=0;raid=16;bees=null;pen=0;V.raise=0;
+ build(v){V=v;V.crew=(v.o.men||['Ox','Bram','Tuk']).map((name,j)=>{const b=person({skin:R()*6|0,hair:R()*5|0,style:j,nose:1,jaw:1,beard:j!==1},['#6f8f4e','#6f8f4e','#7a2f3a'][j],j===2?1.1:1),h=[[14.5,8.5],[17,9.6],[-8.5,10.5]][j];H.scene.add(b.g);return{...b,name,job:j<2?'hand':'guard',home:h,x:h[0],z:h[1],a:R()*6,ph:R()*6,sp:0}});plots=[];harvest=driven=goats=0;raid=16;bees=null;pen=0;V.raise=0;
   for(const [x,z,ry,s] of[[-8,-3,1.1,1],[7,-7,-.7,1.05],[-2.5,-11,.1,.95],[11,3,-1.7,.9]]){const w='#d9b48a',p=[[box(5,2.7,4.2),w,m4(0,1.25,0)],[box(5.3,.28,4.5),'#b98d63',m4(0,2.7,0)],[box(2.6,1.3,2.4),'#e2c199',m4(-1,3.3,-.6)],[box(2.8,.2,2.6),'#b98d63',m4(-1,4,-.6)],[box(1.05,1.85,.12),'#3d251b',m4(.7,.95,2.1)],[box(1.3,.16,.2),'#8a5a34',m4(.7,1.95,2.12)],[box(.6,.5,.1),'#3d251b',m4(-1.3,1.6,2.1)],[cyl(.32,.24,.6,8),'#b8603c',m4(2,.3,2.6)],[cyl(.25,.2,.45,8),'#c97a4e',m4(2.55,.24,2.3)]];
     for(let i=0;i<6;i++)p.push([cyl(.07,.07,.5,5),'#7a4f30',m4(-2+i*.8,2.45,2.25,Math.PI/2)]);for(const q of[0,.5])p.push([cyl(.04,.04,3.2,5),'#7a4f30',m4(1.6+q,1.5,2.45,-.18)]);for(let i=0;i<6;i++)p.push([cyl(.03,.03,.55,5),'#7a4f30',m4(1.85,.35+i*.48,2.67-i*.088,0,0,Math.PI/2)]);
     put(mesh(p),x,z,ry,s);solid(x,z,3*s)}
@@ -55,11 +68,12 @@ const me={
    for(let i=1;i<7;i++){const a=i/7*6.283,x=RING[0]+Math.sin(a)*5.5,z=RING[1]+Math.cos(a)*5.5;put(mesh(s(i%2?'#b5aea5':'#a29b92')),x,z,a);solid(x,z,.8)}ring=put(mesh(s('#c4bcb0')),RING[0],RING[1]+5.5,0);ring.rotation.x=1.5}
   for(let i=0;i<6;i++)spawn('goat',(i<3?-34:-4)+R()*10,(i<3?6:-56)+R()*9).own=1;spawn('bull',...BULL).own=1;
  },
- marks:()=>[{n:'Home',pl:1,y:5.5,at:()=>[0,0]},{n:'Your field',pl:1,y:2.6,at:()=>[22,-.4]},{n:'Oven',pl:1,y:2.4,at:()=>OVEN},{n:'Goat pen',pl:1,y:2.6,at:()=>PEN},{n:'Wild bull',pl:1,y:3.4,at:()=>{const b=V.an.find(a=>a.kind==='bull');return b&&!b.tame?[b.x,b.z]:null}},{n:'Beehive',pl:1,y:6,at:()=>HIVE},{n:'Stone circle',pl:1,y:5.4,at:()=>RING},{n:'Old painting',pl:1,y:6,at:()=>H.WALL},{n:'Goats',pl:1,y:2.2,at:()=>{let b,bd=70;for(const a of V.an)if(a.kind==='goat'&&!a.tame){const d=dist(a,V);if(d<bd){bd=d;b=a}}return b?[b.x,b.z]:null}}],
+ marks:()=>[...V.crew.map(c=>({pl:1,n:c.name,y:2.5,sub:()=>c.hired?'your '+boss(c):'wants work',at:()=>c.hired&&dist(c,V)>14?null:[c.x,c.z]})),{n:'Home',pl:1,y:5.5,at:()=>[0,0]},{n:'Your field',pl:1,y:2.6,at:()=>[22,-.4]},{n:'Oven',pl:1,y:2.4,at:()=>OVEN},{n:'Goat pen',pl:1,y:2.6,at:()=>PEN},{n:'Wild bull',pl:1,y:3.4,at:()=>{const b=V.an.find(a=>a.kind==='bull');return b&&!b.tame?[b.x,b.z]:null}},{n:'Beehive',pl:1,y:6,at:()=>HIVE},{n:'Stone circle',pl:1,y:5.4,at:()=>RING},{n:'Old painting',pl:1,y:6,at:()=>H.WALL},{n:'Goats',pl:1,y:2.2,at:()=>{let b,bd=70;for(const a of V.an)if(a.kind==='goat'&&!a.tame){const d=dist(a,V);if(d<bd){bd=d;b=a}}return b?[b.x,b.z]:null}}],
  act(){const K=V.kit;
   let g=null,gd=3.4;for(const a of V.an)if(!a.tame&&(a.kind==='goat'||a.kind==='bull'&&a.st==='tired')){const d=dist(a,V)-(a.kind==='bull'?1.2:0);if(d<gd){gd=d;g=a}}
   if(g)return V.bag.grain?{t:g.kind==='bull'?`Feed the bull (${g.fed||0} of 2)`:'Offer grain',go:()=>{V.bag.grain--;K.beep(420,640,.14,'triangle',.08);if(g.kind==='bull'){g.fed=(g.fed||0)+1;if(g.fed<2){g.st='graze';g.tm=1.6;g.wary=V.time+1.6;hud();say('He chews. He glares.','Once more. Get ready to dodge.',2.2)}else{g.tame=1;V.big='bull';V.perks.shield=true;V.pts('bull');hud();gain(32,'You tamed the bull','He is yours now. He has opinions.')}}
      else{g.tame=1;V.bag.goat++;goats++;V.pts('goat');hud();gain(7,'A goat likes you','Lead it to the pen, or give it to a woman who wants one.')}}}:{t:'You need grain to offer',go:()=>say('No grain','Harvest some wheat first.')};
+  for(const c of V.crew)if(!c.hired&&dist(c,V)<3){const [k,n]=PAY[c.job],w=`${n} ${k}`;return{t:`Hire ${c.name}, ${boss(c)} (${w})`,go:()=>{if(V.bag[k]<n){say(`${c.name} wants ${w}`,'He does not work for compliments.',2);return}V.bag[k]-=n;c.hired=1;V.pts('hire');K.beep(420,700,.18,'triangle',.08);hud();gain(c.job==='guard'?6:4,`You hired ${c.name}`,c.job==='guard'?'He follows you and deals with thieves and boars.':'He works your field and keeps a third.')}}}
   let p=null,pd=2.1;for(const q of plots){const d=Math.hypot(q.x-V.x,q.z-V.z);if(d<pd&&(q.s===0&&V.bag.grain||q.s===1&&V.bag.water||q.s===3)){pd=d;p=q}}
   if(p){if(p.s===3)return{t:'Harvest',go:()=>{p.s=0;p.g=0;show(p);V.bag.grain+=YIELD;harvest+=YIELD;V.pts('harvest');K.beep(500,760,.1,'triangle',.08);puff(p.x,ground(p.x,p.z)+.8,p.z,'#f0c455',8);const u=rep(2);hud();say(u?`You are now ${u}`:`Grain ${V.bag.grain}`,'Two make bread. One grows three more.',1.8)}};
    if(p.s===0)return{t:'Plant grain',go:()=>{V.bag.grain--;p.s=1;show(p);hud();K.beep(200,260,.08,'triangle',.08);if(!V.h1){V.h1=1;say('Planted','It needs water. Fill your jar at the lake.',3)}}};
@@ -92,7 +106,7 @@ const me={
    if(a.kind==='crow')a.up=lerp(a.up??7,sp>1.5?(a.st==='gone'?9:3.2):.1,1-Math.exp(-d*2.4))}
   a.ta=to;turn(a,to,ts*d);a.sp=lerp(a.sp,sp,1-Math.exp(-d*5));a.x+=Math.sin(a.a)*a.sp*d;a.z+=Math.cos(a.a)*a.sp*d;if(a.kind!=='crow')slide(a,a.kind==='bull'?.8:.3);a.ph+=a.sp*d*(a.kind==='bull'?1.4:2.4);
   if(a.kind==='crow'){const f=a.up>.6?Math.sin(V.real*22)*.9:0;a.wing=f}},
- step(d){for(const p of plots)if(p.s===2){p.g+=d/GROW;if(p.g>=1){p.s=3;show(p)}else p.up.scale.set(1,.12+p.g*.88,1)}
+ step(d){for(const c of V.crew)crewStep(c,d);for(const p of plots)if(p.s===2){p.g+=d/GROW;if(p.g>=1){p.s=3;show(p)}else p.up.scale.set(1,.12+p.g*.88,1)}
   raid-=d;if(raid<0){raid=15+R()*9;const n=V.an.filter(a=>!a.dead&&(a.kind==='boar'||a.kind==='crow')).length;if(eating().length&&n<3){const k=R()<.55?'boar':'crow',s=R()*1.6-.5,a=spawn(k,22+Math.cos(s)*30,Math.sin(s)*30);a.own=1;a.st='raid';if(Math.hypot(V.x-22,V.z)>14||!V.h4){V.h4=1;say(k==='boar'?'A boar is after your wheat':'Crows are after your wheat','Two good throws will do it.'.replace('Two good throws',k==='boar'&&V.dmg<2?'Two good throws':'One good throw'),2.4)}if(k==='crow'){const b=spawn('crow',a.x+2,a.z+2);b.own=1;b.st='raid'}}}
   V.an=V.an.filter(a=>!a.rm);
   if(V.raise&&!V.perks.scan){if(Math.hypot(V.x-RING[0],V.z-RING[1]-5.5)>5.2)V.raise=0;else{V.raise+=d/4.5;if(V.raise>=1){V.perks.scan=true;V.pts('paint');gain(15,'The circle is finished','Nobody knows what it is for. It is very impressive.');V.kit.beep(90,50,.5,'square',.12)}else if((V.raise*18|0)!==V.rt){V.rt=V.raise*18|0;V.kit.beep(110,90,.08,'square',.05)}}}
@@ -100,7 +114,8 @@ const me={
   if(bees){const b=bees;b.t-=d;b.s-=d;const D=Math.hypot(V.x-b.x,V.z-b.z);if(D>.6){b.x+=(V.x-b.x)/D*5.7*d;b.z+=(V.z-b.z)/D*5.7*d}if(D<1.4&&b.s<0){b.s=1.6;rep(-2);V.hurt=.5;V.kit.beep(900,500,.1,'sawtooth',.07);say('Stung','\u22122 status. Get to the lake.',1.4)}
    const a=b.m.geometry.attributes.position,y=ground(b.x,b.z)+1.5;for(let i=0;i<50;i++)a.setXYZ(i,b.x+Math.sin(V.real*(5+i%5)+i)*.8,y+Math.sin(V.real*(6+i%3)+i*2)*.55,b.z+Math.cos(V.real*(4+i%7)+i*3)*.8);a.needsUpdate=true;
    if(b.t<0||lakeD()<LAKE[2]+4){const w=lakeD()<LAKE[2]+4;stop();say(w?'The bees give up':'The bees lose interest','You still have the honey.',1.8)}}},
- tally:()=>[harvest&&`${harvest} grain harvested`,goats&&`${goats} goat${goats>1?'s':''} tamed`,driven&&`${driven} thieves driven off`].filter(Boolean).join(', ')
+ extra:()=>V.crew.filter(c=>c.hired).length*4,
+ tally:()=>[V.crew.some(c=>c.hired)&&`${V.crew.filter(c=>c.hired).length} hired`,harvest&&`${harvest} grain harvested`,goats&&`${goats} goat${goats>1?'s':''} tamed`,driven&&`${driven} thieves driven off`].filter(Boolean).join(', ')
 };
 function show(p){p.dry.visible=p.s<2;p.wet.visible=p.s>1;p.up.visible=p.s===2;p.gold.visible=p.s===3;if(p.s===2)p.up.scale.set(1,.12,1)}
 return me};

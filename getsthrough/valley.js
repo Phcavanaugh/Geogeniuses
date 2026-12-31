@@ -24,7 +24,7 @@ const JOKES=[
  {q:'What do you call a hunter with no spear?',o:['Lunch.','A gatherer.','Unprepared. Always bring a spear.']},
  {q:'My hut has a leak.',o:['I told him to go outside.','You should patch it with hide.','Mine too. It is wet.']}];
 
-const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,featNote:'Wants: a man who has killed a mammoth or the cave bear.',
+const ERAS=[()=>({items:ITEMS,bag:{},wants:WANTS,snub:SNUB,nope:NOPE,jokes:JOKES,worth:{meat:4,berries:2,stone:8},loot:['meat','berries','stone'],featNote:'Wants: a man who has killed a mammoth or the cave bear.',
   start:['Get known before dark','Hunt, forage, paint, flirt. Left thumb walks, right thumb looks.'],over:['It is getting dark','Time to go home.'],
   tags:{berries:'wants berries',meat:'wants meat',joke:'wants to laugh',stone:'wants a shiny stone',feat:'wants a big hunter'}})];
 let T3,ren,scene,cam,raf=0,V=null;
@@ -130,7 +130,7 @@ function build(o){
   C=ERAS[o.era||0](H);const old=!C.build;
   scene=new T3.Scene();cam=new T3.PerspectiveCamera(80,1,.05,420);cam.rotation.order='YXZ';scene.add(cam);MAT=new T3.MeshLambertMaterial({vertexColors:true});
   const kit=o.kit,me=o.me,st=kit.stats(me),fx=f=>kit.fx(me,f);
-  V={o,kit,me,st,t:0,time:0,x:3,z:19,yaw:.12,pit:.02,vx:0,vz:0,bob:0,cd:0,arm:0,status:clamp(6+(st[0]-5)+(st[2]-5)*1.5,0,20),bag:{...Object.fromEntries(Object.keys(C.items).map(k=>[k,0])),...C.bag},pts:o.pts,solids:[],an:[],folk:[],spears:[],bits:[],bush:[],gems:[],perks:{},log:[],kills:0,big:null,msgT:0,inv:0,
+  V={o,kit,me,st,w:o.wealth||0,soft:1-(o.wealth||0)*.0025,t:0,time:0,x:3,z:19,yaw:.12,pit:.02,vx:0,vz:0,bob:0,cd:0,arm:0,status:clamp(6+(st[0]-5)+(st[2]-5)*1.5,0,20)+(o.wealth||0)*.2,bag:{...Object.fromEntries(Object.keys(C.items).map(k=>[k,0])),...C.bag},pts:o.pts,solids:[],an:[],folk:[],spears:[],bits:[],bush:[],gems:[],perks:{},log:[],kills:0,big:null,msgT:0,inv:0,
     speed:5.3*(fx('fast')?1.3:fx('slow')?.72:1)*(1+(st[3]-5)*.015),reload:fx('rapid')?.65:1.1,dmg:st[0]>=8?2:1,shaky:fx('shaky'),blind:fx('blind'),keen:fx('scan'),tough:fx('shield'),charm:(st[2]-5)*2+(fx('charm')?12:0)-(fx('ugh')?12:0),wits:st[1]};
   /* land */
   const pg=new T3.PlaneGeometry(240,240,124,124).toNonIndexed();pg.rotateX(-Math.PI/2);const p=pg.attributes.position,col=[],c=new T3.Color();
@@ -170,7 +170,10 @@ function build(o){
   if(C.build)C.build(V);else{spawn('mammoth',-24,38);spawn('mammoth',-33,46);spawn('mammoth',-20,50);for(let i=0;i<6;i++)spawn('elk',(i<3?-6:-34)+R()*14,(i<3?-48:8)+R()*12);for(let i=0;i<7;i++){const a=i*.9+.4;spawn('rabbit',Math.cos(a)*(22+R()*22),Math.sin(a)*(22+R()*22))}spawn('bear',DEN[0]-1,DEN[1])}
   /* people */
   o.folk.forEach((m,i)=>{const w=C.wants[i],b=person(m.k,FUR[i%5],.97+R()*.1);scene.add(b.g);V.folk.push({m,w,...b,x:w.spot[0],z:w.spot[1],a:R()*6,bar:Math.round(clamp(w.bar-V.charm,0,75)),met:false,sat:false,won:false,gone:false,wait:0,ph:R()*6,j:i%3})});
-  {const b=person(o.rival.k,'#b8323e',1.17);scene.add(b.g);V.riv={...b,x:-15,z:9,a:0,st:'idle',tm:C.rivalAt||32,ph:0,name:o.rival.name,home:[-15,9]}}
+  {const b=person(o.rival.k,'#b8323e',1.17);scene.add(b.g);V.riv={...b,x:-15,z:9,a:0,st:'idle',tm:(C.rivalAt||32)*(1-(o.wealth||0)*.005),ph:0,name:o.rival.name,home:[-15,9]}}
+  /* a thief, only for rich men's sons */
+  if(V.w>=45){const b=person({...o.rival.k,hair:0,style:0,beard:false},'#3b3a44',.95);b.g.visible=false;scene.add(b.g);V.th={...b,x:0,z:0,a:0,sp:0,y:1.2,r:.8,st:'off',tm:V.w>=70?35:55,ph:0,got:null}}
+  C.rich?.(V);
   /* your hand and spear */
   const spearGeo=bake([[cyl(.022,.028,2.1,6),'#8a5a34',mat4(0,0,0,Math.PI/2,0,0)],[cone(.06,.26,4),'#59616e',mat4(0,0,-1.17,-Math.PI/2,0,0)],[cyl(.036,.036,.13,6),'#e8604c',mat4(0,0,-1,Math.PI/2,0,0)]]);V.sg=C.shot?C.shot():spearGeo;
   V.hand=new T3.Group();V.held=new T3.Mesh(C.held?C.held():spearGeo,MAT);V.held.position.set(0,.03,C.held?0:-.25);const sk=SKIN[me.k.skin];V.hand.add(V.held,mesh([[ball(.07,2),sk,mat4(0,0,0,0,0,0,1,.95,1.2)],[cyl(.045,.065,.42,10),sk,mat4(.03,-.13,.2,1.0,0,0)],[cyl(.1,.12,.2,7),old?'#8a5a34':'#efe3c8',mat4(.05,-.28,.4,1.0,0,0)],...[0,1,2,3].map(i=>[ball(.024,2),sk,mat4(-.05,.028,-.055+i*.036,0,0,0,1.7,1,.85)])],false));cam.add(V.hand);
@@ -181,7 +184,7 @@ function build(o){
   const sp=new Float32Array(900);for(let i=0;i<900;i++)sp[i]=(R()-.5)*(i%3===1?16:34);const sg=new T3.BufferGeometry();sg.setAttribute('position',new T3.BufferAttribute(sp,3));V.snow=new T3.Points(sg,new T3.PointsMaterial({color:C.motes||'#fff',size:.05,transparent:true,opacity:.85}));V.snow.frustumCulled=false;scene.add(V.snow);
   V.birds=Array.from({length:7},(_,i)=>{const m=mesh([[box(.9,.03,.22),'#2c1a1c',mat4(.42,.08,0,0,0,.2)],[box(.9,.03,.22),'#2c1a1c',mat4(-.42,.08,0,0,0,-.2)],[ball(.12,0),'#2c1a1c',mat4(0,0,0,0,0,0,1,1,2.4)]],false);scene.add(m);return{m,p:i*.35}});
   /* tags and compass */
-  V.marks=[...V.folk.map(f=>({f,n:f.m.name,y:2.5,at:()=>[f.x,f.z]})),{riv:1,n:V.riv.name,y:2.9,at:()=>[V.riv.x,V.riv.z]},...(C.marks?C.marks():[{n:'Camp',pl:1,y:5,at:()=>[0,0]},{n:'Painted rock',pl:1,y:6,at:()=>WALL},{n:'Shiny stones',pl:1,y:5,at:()=>DEN},{n:'Mammoths',pl:1,y:5,at:()=>{const a=V.an.find(a=>a.kind==='mammoth'&&!a.dead);return a?[a.x,a.z]:null}},{n:'Elk',pl:1,y:3.2,at:()=>{let b,bd=1e9;for(const a of V.an)if(a.kind==='elk'&&!a.dead){const d=Math.hypot(a.x-V.x,a.z-V.z);if(d<bd){bd=d;b=a}}return b&&bd<(V.keen?90:45)?[b.x,b.z]:null}}])];
+  V.marks=[...(V.th?[{riv:1,th:1,n:'Thief',y:2.5,at:()=>V.th.st==='off'?null:[V.th.x,V.th.z]}]:[]),...V.folk.map(f=>({f,n:f.m.name,y:2.5,at:()=>[f.x,f.z]})),{riv:1,n:V.riv.name,y:2.9,at:()=>[V.riv.x,V.riv.z]},...(C.marks?C.marks():[{n:'Camp',pl:1,y:5,at:()=>[0,0]},{n:'Painted rock',pl:1,y:6,at:()=>WALL},{n:'Shiny stones',pl:1,y:5,at:()=>DEN},{n:'Mammoths',pl:1,y:5,at:()=>{const a=V.an.find(a=>a.kind==='mammoth'&&!a.dead);return a?[a.x,a.z]:null}},{n:'Elk',pl:1,y:3.2,at:()=>{let b,bd=1e9;for(const a of V.an)if(a.kind==='elk'&&!a.dead){const d=Math.hypot(a.x-V.x,a.z-V.z);if(d<bd){bd=d;b=a}}return b&&bd<(V.keen?90:45)?[b.x,b.z]:null}}])];
   $('vtags').innerHTML='';$('vcom').innerHTML='';for(const m of V.marks){m.e=document.createElement('span');m.c=document.createElement('span');m.c.textContent=m.pl?m.n:m.n.slice(0,1);if(m.pl)m.c.className='pl';if(m.riv)m.c.className='bad';$('vtags').append(m.e);$('vcom').append(m.c)}
 }
 function wall(done){const c=V.wc;c.fillStyle='#c9a77f';c.fillRect(0,0,1024,512);for(let i=0;i<260;i++){c.fillStyle=i%2?'#a8855f22':'#e6cba522';c.beginPath();c.ellipse(R()*1024,R()*512,20+R()*70,10+R()*40,R()*3,0,7);c.fill()}
@@ -194,8 +197,9 @@ function wall(done){const c=V.wc;c.fillStyle='#c9a77f';c.fillRect(0,0,1024,512);
 
 /* ---------- messages and status ---------- */
 function say(a,b='',t=2.6){$('vmsg').innerHTML='';$('vmsg').append(a);if(b){const s=document.createElement('small');s.textContent=b;$('vmsg').append(s)}V.msgT=t}
-function rep(n){const a=tierOf(V.status);V.status=clamp(V.status+n,0,100);const b=tierOf(V.status);hud();return a!==b&&n>0?b:null}
-function gain(n,a,b=''){const up=rep(n);const s=(n>0?'+':'\u2212')+Math.abs(n)+' status';if(up==='Legend'&&!V.leg){V.leg=1;V.o.pts('legend')}if(up)say(up==='Legend'?'You are a Legend':`You are now ${up}`,up==='Legend'?'Nobody in this valley will turn you down.':a+'. '+s,4);else say(a,b?b+' '+s:s);}
+const soft=n=>n>0?Math.max(1,Math.round(n*V.soft)):n;
+function rep(n){n=soft(n);const a=tierOf(V.status);V.status=clamp(V.status+n,0,100);const b=tierOf(V.status);hud();return a!==b&&n>0?b:null}
+function gain(n,a,b=''){const up=rep(n);const s=(n>0?'+':'\u2212')+Math.abs(soft(n))+' status';if(up==='Legend'&&!V.leg){V.leg=1;V.o.pts('legend')}if(up)say(up==='Legend'?'You are a Legend':`You are now ${up}`,up==='Legend'?'Nobody in this valley will turn you down.':a+'. '+s,4);else say(a,b?b+' '+s:s);}
 function hud(){$('vtier').textContent=tierOf(V.status);$('vbar').style.width=V.status+'%';const n=V.folk.filter(f=>f.won).length;$('vyes').textContent=n+' said yes';$('vbag').textContent=Object.entries(C.items).filter(([k])=>V.bag[k]).map(([k,v])=>`${v} ${V.bag[k]}`).join('\u2002')}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),need=f=>V.status>=LEGEND?'yes':V.status<f.bar?'low':f.sat||V.status>=f.bar+SKIPGIFT?'yes':'want';
 
@@ -240,11 +244,20 @@ function hurt(a){if(V.inv>V.time)return;V.inv=V.time+3.5;const c=V.tough?5:12;V.
 
 /* ---------- spears ---------- */
 const v3=()=>new T3.Vector3();
-function aim(){const o=V;let best=null,bs=.09;for(const a of V.an){if(a.dead||a.tame)continue;const dx=a.x-o.x,dz=a.z-o.z,d=Math.hypot(dx,dz);if(d>44)continue;const dy=ground(a.x,a.z)+a.y-(ground(o.x,o.z)+1.6);let ya=Math.atan2(-dx,-dz)-o.yaw;ya=Math.atan2(Math.sin(ya),Math.cos(ya));const pa=Math.atan2(dy,d)-o.pit,off=Math.max(0,Math.hypot(ya,pa)-Math.atan2(a.r*.8,d));if(off<bs){bs=off;best=a}}return best}
+function aim(){const o=V;let best=null,bs=.09;for(const a of V.th&&V.th.st!=='off'?[...V.an,V.th]:V.an){if(a.dead||a.tame)continue;const dx=a.x-o.x,dz=a.z-o.z,d=Math.hypot(dx,dz);if(d>44)continue;const dy=ground(a.x,a.z)+a.y-(ground(o.x,o.z)+1.6);let ya=Math.atan2(-dx,-dz)-o.yaw;ya=Math.atan2(Math.sin(ya),Math.cos(ya));const pa=Math.atan2(dy,d)-o.pit,off=Math.max(0,Math.hypot(ya,pa)-Math.atan2(a.r*.8,d));if(off<bs){bs=off;best=a}}return best}
 function toss(){if(V.cd>0||V.busy)return;V.cd=V.reload;V.arm=1;const m=new T3.Mesh(V.sg,MAT);m.castShadow=true;const sp=36,ey=ground(V.x,V.z)+1.6,p=new T3.Vector3(V.x+Math.cos(V.yaw)*.25,ey+.02,V.z-Math.sin(V.yaw)*.25),d=new T3.Vector3(-Math.sin(V.yaw)*Math.cos(V.pit),Math.sin(V.pit)+.035,-Math.cos(V.yaw)*Math.cos(V.pit)),a=aim();
   if(a){const t0=dist(V,a)/sp,tx=a.x+Math.sin(a.a)*a.sp*t0,tz=a.z+Math.cos(a.a)*a.sp*t0,D=Math.hypot(tx-p.x,tz-p.z),t=D/sp;d.set((tx-p.x)/t/sp,(ground(tx,tz)+a.y-p.y+.5*13*t*t)/t/sp,(tz-p.z)/t/sp)}
   if(V.shaky){d.x+=(R()-.5)*.09;d.y+=(R()-.5)*.06;d.z+=(R()-.5)*.09}
   scene.add(m);V.spears.push({m,p,v:d.multiplyScalar(sp),l:0});if(V.spears.length>14)scene.remove(V.spears.shift().m);V.kit.beep(500,160,.16,'triangle',.07)}
+/* the thief: sneaks up, grabs some goods, runs. Hit him to get them back. */
+function thief(d){const t=V.th;t.tm-=d;t.sp=0;const D=Math.hypot(V.x-t.x,V.z-t.z);
+  if(t.st==='off'){if(t.tm<0){if(!C.loot.some(k=>V.bag[k])){t.tm=8;return}const a=V.yaw+(R()<.5?1:-1)*(1.1+R()*.8);t.x=V.x-Math.sin(a)*25;t.z=V.z-Math.cos(a)*25;slide(t,.4);t.got=null;t.st='in';t.tm=22;t.g.visible=true;say('A thief','He heard you come from money. Throw something at him.',2.6);V.kit.beep(500,250,.3,'triangle',.08)}return}
+  let to=Math.atan2(V.x-t.x,V.z-t.z);
+  if(t.st==='in'){t.sp=4.9;if(t.tm<0)t.st='out';if(D<1.5){const ks=C.loot.filter(k=>V.bag[k]);if(ks.length){const k=ks.sort((a,b)=>V.bag[b]*(C.worth[b]||1)-V.bag[a]*(C.worth[a]||1))[0],n=Math.ceil(V.bag[k]*.4);V.bag[k]-=n;t.got=[k,n];hud();say('Robbed',`He took ${n} ${C.items[k].toLowerCase()}. Hit him to get it back.`,2.6);V.kit.beep(300,120,.3,'sawtooth',.08)}t.st='out';t.tm=11}}
+  else{t.sp=5.5;to+=Math.PI;if(t.tm<0||D>42){if(t.got)say('He got away','That is what you get for having things.',2);thiefOff()}}
+  if(t.st!=='off'){turn(t,to,d*5);t.x+=Math.sin(t.a)*t.sp*d;t.z+=Math.cos(t.a)*t.sp*d;slide(t,.4)}}
+function thiefOff(){const t=V.th;t.st='off';t.g.visible=false;t.tm=V.w>=70?32:50}
+function thiefHit(){const t=V.th;puff(t.x,ground(t.x,t.z)+1.2,t.z,'#ffce6b',8);if(t.got){V.bag[t.got[0]]+=t.got[1];hud()}V.pts('drive');V.kit.beep(260,120,.15,'square',.08);gain(3,'Thief driven off',t.got?'You got your things back.':'Your things stay yours.');thiefOff()}
 function puff(x,y,z,col,n,s=3){for(let i=0;i<n&&V.bits.length<70;i++){const m=new T3.Mesh(V.bg??=new T3.TetrahedronGeometry(.11),new T3.MeshBasicMaterial({color:col}));m.position.set(x,y,z);scene.add(m);V.bits.push({m,v:new T3.Vector3((R()-.5)*s,R()*s,(R()-.5)*s),l:.5+R()*.4})}}
 function strike(s,a){if(C.strike)return C.strike(s,a);a.hp-=V.dmg;puff(s.p.x,s.p.y,s.p.z,'#b8323e',7);V.kit.beep(140,60,.18,'square',.08);s.l=9;s.stuck=1;a.g.worldToLocal(s.p);s.m.position.copy(s.p);const q=a.g.quaternion.clone().invert();s.m.quaternion.premultiply(q);s.m.scale.divideScalar(a.g.scale.x);a.g.add(s.m);
   if(a.hp<=0){a.dead=1;a.fall=0;a.sp=0;V.kills++;V.o.pts(a.kind);if(a.kind==='mammoth'||a.kind==='bear'){V.big=a.kind;V.perks.shield=true}if(V.kills>=4)V.perks.rapid=true;gain(GAIN[a.kind],`You got ${a.name}`,'Walk up to take the meat.');if(a.kind==='mammoth')V.kit.beep(300,80,1,'sawtooth',.1)}
@@ -284,8 +297,10 @@ function step(d){
   else if(r.st==='go'){if(r.who.won){r.st='leave';r.tm=30}else if(go(r.who.x+1.2,r.who.z+.6)){r.st='court';r.tm=17;say(`${r.name} is flirting with ${r.who.m.name}`,'Get over there or lose her.',3)}}
   else if(r.st==='court'){turn(r,Math.atan2(r.who.x-r.x,r.who.z-r.z),d*4);if(r.who.won){r.st='leave';r.tm=30}else if(r.tm<0){r.who.gone=true;say(`${r.who.m.name} went for ${r.name}`,V.status>=LEGEND?'You could still change that.':'Only a Legend could win her back.',3);r.st='leave';r.tm=24}}
   else if(r.st==='leave'&&go(...r.home)&&r.tm<0){r.st='idle';r.tm=0}
+  if(V.th)thief(d);
   /* spears */
   for(const s of V.spears){if(s.l>8)continue;const n=3;for(let i=0;i<n&&s.l<8;i++){s.v.y-=13*d/n;s.p.addScaledVector(s.v,d/n);s.l+=d/n;for(const a of V.an){if(a.dead||a.tame)continue;const dx=s.p.x-a.x,dy=s.p.y-ground(a.x,a.z)-a.y,dz=s.p.z-a.z;if(dx*dx+dy*dy*.8+dz*dz<a.r*a.r){s.m.position.copy(s.p);strike(s,a);break}}
+      if(s.l<8&&V.th&&V.th.st!=='off'&&Math.hypot(s.p.x-V.th.x,s.p.z-V.th.z)<.85&&s.p.y<ground(V.th.x,V.th.z)+2.3){s.l=9;s.v.set(0,0,0);scene.remove(s.m);thiefHit()}
       if(s.l<8){for(const f of[...V.folk,V.riv])if(Math.hypot(s.p.x-f.x,s.p.z-f.z)<.5&&s.p.y<ground(f.x,f.z)+2){s.l=9;s.v.set(0,0,0);rep(-6);say(f===V.riv?`You hit ${f.name}`:`You nearly hit ${f.m.name}`,'Not a good look. \u22126 status')}
         if(s.p.y<ground(s.p.x,s.p.z)){s.l=9;puff(s.p.x,s.p.y+.1,s.p.z,'#ffffff',6)}}}
     if(!s.stuck){s.m.position.copy(s.p);if(s.v.lengthSq()>1)s.m.quaternion.setFromUnitVectors(new T3.Vector3(0,0,-1),s.v.clone().normalize())}}
@@ -303,7 +318,7 @@ function draw(){
   if(V.busy){const f=V.busy,dx=f.x-V.x,dz=f.z-V.z,ty=Math.atan2(-dx,-dz),k=.12;V.yaw+=Math.atan2(Math.sin(ty-V.yaw),Math.cos(ty-V.yaw))*k;V.pit=lerp(V.pit,-.34,k)}
   const th=V.arm>0?Math.sin(V.arm*Math.PI):0,dn=V.down?1:0;V.dn=lerp(V.dn||0,dn,.25);V.hand.visible=!V.busy;V.hand.position.set(.27-V.dn*.03,-.27+Math.sin(V.bob)*.014+V.dn*.1,-.5+V.dn*.2-th*.35);V.hand.rotation.set(.05+V.dn*.06-th*.3,.1,0);V.held.visible=V.cd<=.18;
   for(const a of V.an){a.g.position.set(a.x,ground(a.x,a.z)+(a.kind==='rabbit'?Math.abs(Math.sin(a.ph))*Math.min(.35,a.sp*.06):0)+(a.up||0),a.z);a.g.rotation.set(0,a.a,a.dead?a.fall*1.45:0);if(a.dead)a.g.position.y+=a.fall*a.r*.22;const s=clamp(a.sp/3,0,1)*.6;if(a.wing!==undefined)a.legs.forEach((l,i)=>l.rotation.z=a.wing*(i?-1:1));else a.legs.forEach((l,i)=>l.rotation.x=Math.sin(a.ph*2+(i===0||i===3?0:Math.PI))*s);a.body.position.y=Math.abs(Math.sin(a.ph*2))*s*.08}
-  for(const f of[...V.folk,V.riv]){const sp=f.sp||0,s=walkAnimV(f,sp);f.g.position.set(f.x,Math.max(ground(f.x,f.z),-.55),f.z);f.g.rotation.y=f.a;f.head.rotation.x=Math.sin(w*1.4+f.ph)*.05;f.head.position.y=1.76+Math.sin(w*2+f.x)*.008;
+  for(const f of [...V.folk,V.riv,...(V.th?[V.th]:[]),...(V.crew||[])]){const sp=f.sp||0,s=walkAnimV(f,sp);f.g.position.set(f.x,Math.max(ground(f.x,f.z),-.55),f.z);f.g.rotation.y=f.a;f.head.rotation.x=Math.sin(w*1.4+f.ph)*.05;f.head.position.y=1.76+Math.sin(w*2+f.x)*.008;
     if(f.won){f.a_[0]=-2.7+Math.sin(w*6)*.3}else if(f===V.riv&&f.st==='court'){f.a_[0]=-2;f.a_[1]=-2}else if(V.busy===f)f.a_[0]=-.7+Math.sin(w*4)*.25;f.a[0]?.rotation}
   V.fire.forEach((m,i)=>{m.scale.set(1+Math.sin(w*9+i)*.12,1+Math.sin(w*13+i*2)*.2,1);m.rotation.y=w*(1+i)});
   V.birds.forEach((b,i)=>{const q=w*.14+b.p;b.m.position.set(Math.cos(q)*38,22+Math.sin(w+i)*1.5,Math.sin(q)*38);b.m.rotation.set(0,-q,Math.sin(w*7+i)*.25)});
@@ -311,10 +326,10 @@ function draw(){
   V.sky.position.copy(cam.position);paintDay();ren.render(scene,cam);
   /* overlay */
   const W=el.clientWidth,H=el.clientHeight,q=v3(),cw=$('vcom').clientWidth,taken=[],tagged=[];
-  for(const m of V.marks){const at=m.at(),f=m.f;if(!at||V.busy){m.e.style.display=m.c.style.display='none';if(V.busy)continue;continue}const D=Math.hypot(at[0]-V.x,at[1]-V.z);
+  for(const m of V.marks){const at=m.at(),f=m.f;if(m.th)m.c.textContent='!';if(!at||V.busy){m.e.style.display=m.c.style.display='none';if(V.busy)continue;continue}const D=Math.hypot(at[0]-V.x,at[1]-V.z);
     let a=Math.atan2(at[0]-V.x,-(at[1]-V.z))+V.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));m.c.style.display='';m.c.style.transform=`translateX(${clamp(cw/2+a/1.75*cw/2,14,cw-14)}px) translateX(-50%)`;if(m.pl){const wd=m.c.offsetWidth/2+3,cx=cw/2+a/1.75*cw/2;if(Math.abs(a)>1.45||cx<wd||cx>cw-wd||taken.some(t=>Math.abs(t[0]-cx)<t[1]+wd))m.c.style.display='none';else taken.push([cx,wd])}else taken.push([clamp(cw/2+a/1.75*cw/2,14,cw-14),11]);if(f)m.c.className=f.won?'won':f.gone&&V.status<LEGEND?'gone':'';
     q.set(at[0],Math.max(ground(at[0],at[1]),-.55)+m.y,at[1]).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&D<(m.pl?(m.n==='Elk'?90:200):V.keen?200:42)&&(!m.pl||D>9)&&Math.abs(a)<1.4&&!(m.pl&&tagged.some(t=>Math.abs(t[0]-q.x*W/2)<78&&Math.abs(t[1]-q.y*H/2)<38));if(vis)tagged.push([q.x*W/2,q.y*H/2]);m.e.style.display=vis?'':'none';
-    if(vis){const s=f?(f.won?'said yes':f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<f.bar?`needs status ${f.bar}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv?'#ffb070':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
+    if(vis){const s=f?(f.won?'said yes':f.gone&&V.status<LEGEND?`with ${V.riv.name}`:V.status<f.bar?`needs status ${f.bar}`:f.met||f.sat?C.tags[f.w.want]:'talk to me'):m.sub?m.sub():m.th?(V.th.got?'has your things':'throw something'):m.riv?(V.riv.st==='court'?'flirting':'your rival'):Math.round(D)+' m';const tx=m.n+'|'+s;if(m.tx!==tx){m.tx=tx;m.e.innerHTML='';m.e.append(m.n);const z=document.createElement('small');z.textContent=s;m.e.append(z)}m.e.style.color=m.riv?'#ffb070':f?.won?'#a9f2dc':m.pl?'#fff':'#ffe3a3';m.e.style.transform=`translate(${(q.x+1)/2*W}px,${clamp((1-q.y)/2*H,194,H)}px) translate(-50%,-100%)`}}
   $('vday').firstChild.style.left=clamp(V.time/DAY,.04,.96)*100+'%';$('vmsg').style.opacity=V.msgT>0&&!V.busy?1:0;$('vhurt').style.opacity=V.hurt;$('vx').style.display=V.busy?'none':'';$('vx').classList.toggle('on',!V.busy&&!!aim());
   if(!V.busy&&!V.over){const a=findAct();V.act=a;const b=$('vact');b.style.display=a?'block':'none';if(a&&b.textContent!==a.t)b.textContent=a.t}else $('vact').style.display='none';
 }
@@ -340,9 +355,9 @@ addEventListener('resize',fit);
 let last=0,slow=0;
 function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;last=n;if(document.hidden||window.paused)return;const d=Math.min(.045,ms/1000||0);
   if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
-function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,big:V.big,tally:C.tally?.()},done=V.o.done;stop();done(r)}
+function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),status:Math.round(V.status),tier:tierOf(V.status),perks:V.perks,kills:V.kills,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
-const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,hud,hurt,dist,turn,slide,puff,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
+const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,hud,hurt,dist,turn,slide,puff,person,thiefHit,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
   run(o){build(o);V.keys={};el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
   dbg:()=>({V,step,draw,toss,talk,ground,aim,findAct,DAY})};
