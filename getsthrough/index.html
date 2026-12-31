@@ -130,8 +130,8 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=3"></script>
-<script src="farm.js?v=3"></script>
+<script src="valley.js?v=4"></script>
+<script src="farm.js?v=4"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -387,23 +387,33 @@ const mateCount=i=>Math.max(1,[1,3,5][i]+(fx(S.me,'charm')?1:0)-(fx(S.me,'ugh')?
 function mkMate(){const t=[],lv=S.season+1,luck=.35+S.season*.15;add(t,drawT(lv+1,R()<luck).n);while(t.length<2)add(t,drawT(lv+1,R()<luck).n);while(t.length<3)add(t,drawT(3,R()<.5).n);return{name:pick(E[S.gen][3].f),t,k:newWoman()}}
 function mates(){S.at='mates';if(S.queue?.length)S.off=S.queue;if(!S.off){S.off=[mkMate()];if(S.season){let m;do m=mkMate();while(m.name===S.off[0].name);S.off.push(m)}}save();
   fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.queue?.length?(S.queue.length>1?'Who is next?':`Just ${S.queue[0].name} left`):S.season?'Who will it be?':'One woman is available'}</h2></div><p>Her traits turn up more often in the swarm.</p>
-  ${S.off.map((m,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(m,S.gen)}</div><div><h3>${m.name}</h3><ul class="tr">${li(m.t[0],0,0,0)}${li(m.t[1],1,0,0)}<li class="h">Something she would rather not discuss</li></ul></div><span class="pick full">${S.season?'Choose '+m.name:'Fine. '+m.name+'.'}</span></button>`).join('')}`);
+  ${S.off.map((m,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(m,S.gen)}</div><div><h3>${m.name}</h3><ul class="tr">${li(m.t[0],0,0,0)}${li(m.t[1],1,0,0)}<li class="h">Something she would rather not discuss</li></ul></div><span class="pick full">${S.season?'Choose '+m.name:'Fine. '+m.name+'.'}</span></button>`).join('')}${skipBtn()}`);if($('luck'))$('luck').onclick=chance;
   document.querySelectorAll('#mates .card').forEach(b=>b.onclick=()=>{S.mate=S.off[+b.dataset.i];if(S.queue)S.queue=S.queue.filter(m=>m!==S.mate);play()})}
-function birth(sp){
+/* one son from one sperm: its traits, plus maybe one of yours */
+function makeKid(sp){
   const t=[];sp.t.forEach(x=>add(t,x.n));const fam=S.me.t.filter(n=>!t.some(m=>T[m].g===T[n].g));if(fam.length&&R()<.75)t.push(pick(fam));
   const used=S.kids.map(k=>k.name).concat(S.me.name),kid={name:pick(E[S.gen][3].m.filter(n=>!used.includes(n)))||'Junior',t,k:mix(S.me.k,S.mate.k),by:S.mate.name};
+  return kid}
+/* skip the remaining matings: each one ends with whatever happened to get through */
+function chance(){while(S.left>0){
+    if(S.queue?.length){S.mate=S.queue.shift()}else{S.mate=S.off?pick(S.off):mkMate()}S.off=null;
+    const kid=makeKid({t:traits(2+(R()*5|0),true)});kid.luck=1;S.kids.push(kid);S.left--;pts(kidPts(kid.t))}
+  bank();S.queue=null;S.at='heirs';save();G.mode='idle';heirs()}
+const skipBtn=()=>S.kids.length&&S.left?`<button class="quiet" id="luck">Leave the ${S.left>1?`other ${S.left}`:'last one'} to chance</button>`:'';
+function birth(sp){
+  const kid=makeKid(sp),t=kid.t;
   const hid=sp.t.filter(x=>x.hid).map(x=>x.n),fromMe=n=>!sp.t.some(x=>x.n===n);
   const rp=S.day,kp=kidPts(t);pts(kp);bank();S.kids.push(kid);S.left--;S.shot+=G.kills;S.off=null;S.at=S.left?'mates':'heirs';save();
   const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),lost=G.best?`You shot down ${G.kills}, including one with "${G.best.n}."`:`You shot down ${G.kills}.`;
   fill('birth',`<div class="card"><h2>${good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
   <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}<p class="note center">You held out ${Math.round(G.t)} seconds. ${lost}</p>
   <div><p class="pts"><span>Sperm rejected</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
-  <button class="go" id="next">${S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button></div>`);
+  <button class="go" id="next">${S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
   $('next').onclick=()=>S.left?mates():heirs()}
 function heirs(){S.at='heirs';save();const n=S.kids.length,each=Math.round((S.estate||0)*share(n));
   fill('heirs',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${n>1?`${n} sons. One heir.`:'Your only option'}</h2></div><p>${n>1?'You continue as the one you pick. His traits change how you shoot.':'No choices this time. A better season gets you more.'}</p>
   ${S.gen<E.length-1?`<div class="lg"><p class="pts"><span>${n>1?'Each son inherits':'He inherits'}</span><b>${rank(each)}</b></p><p>${n>1?`Your estate was ${rank(S.estate||0).toLowerCase()}. Split ${n} ways, each son gets ${Math.round(share(n)*100)}% of it.`:'An only son gets all of it.'}</p></div>`:''}
-  ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3><p class="note">Mother: ${k.by}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}`);
+  ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3><p class="note">Mother: ${k.by}${k.luck?'. Left to chance':''}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}`);
   document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{S.me=S.kids[+b.dataset.i];S.wealth=each;S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;season()}})}
 function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s.reduce((a,b)=>a+b),tier=sum<17?0:sum<27?1:2;
   const job=[['Professional mattress tester','Regional sales manager','Firefighter calendar, all twelve months'],['Forwards chain emails','Adjunct professor','Nobel laureate, unbearable'],['Local radio, overnight','Real estate agent on every bench','Beloved movie star'],['Medical curiosity','Owns a standing desk','Runs ultramarathons, mentions it']][hi][tier];
@@ -425,8 +435,8 @@ const perk=k=>S.perks?!!S.perks[k]:!!S.season&&S.perk===k;
 function play(){const me=S.me;S.day=0;G=fresh('play');G.shield=perk('shield')||fx(me,'shield');G.scan=perk('scan')||fx(me,'scan');
   G.rate=TUNE.fire/((S.perks?1:1+(S.wealth||0)*.002)*(perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1));G.v=TUNE.ship*(fx(me,'fast')?1.5:fx(me,'slow')?.5:1);G.shaky=fx(me,'shaky');G.blind=fx(me,'blind');
   G.msg='Hold and drag to shoot';G.msgT=3;hold=false;show(null)}
-function traits(w){const out=[],n=w<3?1:w<6?1+(R()<.5):2+(R()<.35),max=Math.min(4,1+(w/2|0));
-  for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&G.mode==='play'&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
+function traits(w,mine){const out=[],n=w<3?1:w<6?1+(R()<.5):2+(R()<.35),max=Math.min(4,1+(w/2|0));
+  for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&(mine||G.mode==='play')&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
   return out.map((t,i)=>({n:t.n,good:t.good,g:t.g,tier:t.tier,hid:w>2&&R()<.26}))}
 function spawn(o={}){const w=G.wave,t=o.t||traits(w),top=Math.max(...t.map(x=>x.tier)),bad=t.filter(x=>!x.good).length,good=t.length-bad;
   const s={t,bad,good,r:o.r||11+top*2.2,x:o.x??30+R()*340,y:o.y??-30,ph:R()*9,hp:o.hp||(top>2?2:1),v:.85+R()*.35,wob:18+R()*22,born:G.t,hit:0};
