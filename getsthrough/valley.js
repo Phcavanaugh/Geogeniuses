@@ -88,7 +88,7 @@ const KIND={rabbit:{hp:1,r:.75,y:.35,walk:1.2,run:7.5,fear:7,meat:1,name:'a rabb
 
 /* ---------- page parts ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style>
-#val{position:fixed;inset:0;z-index:2;display:none;touch-action:none;background:#cfe6ee;overflow:hidden}
+#val{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;position:fixed;inset:0;z-index:2;display:none;touch-action:none;background:#cfe6ee;overflow:hidden}
 #val.on{display:block}#val canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #val>.h{position:absolute;pointer-events:none}
 #vtop{top:10px;left:12px;right:118px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
@@ -335,11 +335,19 @@ function draw(){
 }
 function walkAnimV(f,sp){f.ph+=sp*.032;const s=Math.min(1,sp/3)*.7;f.l[0].rotation.x=Math.sin(f.ph)*s;f.l[1].rotation.x=-Math.sin(f.ph)*s;f.a_=[-Math.sin(f.ph)*s,Math.sin(f.ph)*s];return s}
 
-/* ---------- input ---------- */
-el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch{}
+/* ---------- input ----------
+   Phones sometimes swallow the "finger lifted" event. So: the first finger down clears anything older,
+   a new thumb on the left always takes over the stick, and no fingers on the screen means full stop. */
+const letGo=()=>{if(!V)return;V.joy=V.look=null;V.down=false;$('vjoy').hidden=true;$('vthrow').classList.remove('dn')};
+for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length)letGo()},{capture:true,passive:true});
+for(const n of['pagehide','contextmenu'])addEventListener(n,letGo);document.addEventListener('visibilitychange',letGo);
+el.addEventListener('touchstart',e=>{if(e.cancelable&&!e.target.closest('#vtalk,#vact'))e.preventDefault()},{passive:false});
+el.addEventListener('contextmenu',e=>e.preventDefault());
+el.addEventListener('lostpointercapture',e=>up(e,1));
+el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();if(e.pointerType!=='mouse'&&e.isPrimary)letGo();try{el.setPointerCapture(e.pointerId)}catch{}
   if(e.pointerType==='mouse'&&!thr){if(document.pointerLockElement===el){toss();return}try{const p=el.requestPointerLock();p?.catch?.(()=>{})}catch{}V.look={id:e.pointerId,x:e.clientX,y:e.clientY};return}
   if(thr){V.down=true;$('vthrow').classList.add('dn');V.look={id:e.pointerId,x:e.clientX,y:e.clientY,thr:1};return}
-  if(e.clientX<el.clientWidth*.46&&!V.joy){V.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};const j=$('vjoy');j.hidden=false;j.style.left=e.clientX-54+'px';j.style.top=e.clientY-54+'px';j.firstChild.style.transform=''}
+  if(e.clientX<el.clientWidth*.46){V.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};const j=$('vjoy');j.hidden=false;j.style.left=e.clientX-54+'px';j.style.top=e.clientY-54+'px';j.firstChild.style.transform=''}
   else if(!V.look)V.look={id:e.pointerId,x:e.clientX,y:e.clientY}});
 el.addEventListener('pointermove',e=>{if(!V||V.busy)return;if(document.pointerLockElement===el){turnBy(e.movementX*.45,e.movementY*.45);return}
   if(V.joy?.id===e.pointerId){let x=(e.clientX-V.joy.ox)/50,y=(e.clientY-V.joy.oy)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}V.joy.x=x;V.joy.y=y;$('vjoy').firstChild.style.transform=`translate(${x*36}px,${y*36}px)`}
