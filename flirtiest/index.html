@@ -86,7 +86,7 @@ body:has(#val.on) #info{top:60px;right:8px}
 <ul id="tl"></ul></div></section>
 <section class="screen on" id="title"><div class="in">
 <div><h1>Survival of the Flirtiest</h1><p>12,000 Years of Bad Decisions</p></div>
-<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Keyboard: arrows.</p>
+<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Survive it and the next fork offers the legendary path: hit every ring, or end up cursed. Keyboard: arrows.</p>
 <button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button><button class="quiet" id="jump3">Test: jump to the Copper Age</button><button class="quiet" id="jump2">Test: First farms, born rich and famous</button></div>
 </div></section>
 <style>
@@ -136,10 +136,10 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=11"></script>
-<script src="farm.js?v=11"></script>
-<script src="copper.js?v=11"></script>
-<script src="swarm.js?v=11"></script>
+<script src="valley.js?v=12"></script>
+<script src="farm.js?v=12"></script>
+<script src="copper.js?v=12"></script>
+<script src="swarm.js?v=12"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -192,7 +192,12 @@ const T={};
 ['Part-time goat',4,0,'mind',[0,-6,-1,1],'The goats have doubts.'],
 ['Sworn enemy of soap',4,0,'teeth',[0,0,-5,-2],'Downwind villages have moved.'],
 ['Probably cursed',4,0,'luck',[-2,-2,-2,-2],'Lightning, twice. Indoors.'],
-['Made of glass',4,0,'gut',[-2,0,0,-5],'Sneezed. Broke an arm.']
+['Made of glass',4,0,'gut',[-2,0,0,-5],'Sneezed. Broke an arm.'],
+/* tier 5: only from a perfect run down the legendary path */
+['Basically a god',5,1,'body',[8,0,2,2],'Mountains move over for him.','rapid'],
+['Sees it all coming',5,1,'mind',[1,8,1,1],'Finished this sentence before you did.','scan'],
+['Starts wars by smiling',5,1,'face',[1,1,8,0],'Two kingdoms. One smile. No regrets.','charm'],
+['Refuses to die',5,1,'gut',[2,0,1,8],'Death has stopped calling.','shield']
 ].forEach(([n,tier,good,g,s,d,fx])=>T[n]={n,tier,good:!!good,g,s,d,fx});
 const all=Object.values(T);
 
@@ -265,7 +270,7 @@ const PTS={yes:100,again:40,stay:60,feed:10,rabbit:25,elk:50,bear:150,mammoth:25
   home1:40,home2:80,home3:140,home4:220,  // a better place, by level
   dig:5,smelt:30,trade:20,fish:8,claim:80,wheel:100,well:100,wrestle:50,lion:250,  // Copper Age
   work:[0,60,150],  // a rough, decent or great life in the later eras
-  good:[0,20,80,180,320],bad:[0,10,30,60,100],   // per trait in a kid, by size: minor, solid, major, extreme
+  good:[0,20,80,180,320,800],bad:[0,10,30,60,100],   // per trait in a kid, by size: minor, solid, major, extreme, legend
   stat:50};                                      // per point of the final descendant's four scores
 const fmt=n=>Math.round(n).toLocaleString('en-US'),total=()=>Math.max(0,(S?.score||0)+(S?.day||0));
 const paintScore=()=>{$('score').hidden=!S;$('score').lastChild.textContent=fmt(total());const e=$('vscore');if(e)e.textContent='Score '+fmt(total())};
@@ -283,6 +288,9 @@ const kidPts=t=>t.reduce((a,n)=>a+(T[n].good?PTS.good[T[n].tier]:-PTS.bad[T[n].t
 
 /* ---------- RUN STATE ---------- */
 let S=null;const KEY='sgt-1';
+/* legends ever earned on this phone, across every game */
+const LEGENDS=all.filter(t=>t.tier===5).map(t=>t.n);let found=[];try{found=(JSON.parse(localStorage.getItem('sgt-legends'))||[]).filter(n=>LEGENDS.includes(n))}catch{}
+const earn=n=>{if(!LEGENDS.includes(n)||found.includes(n))return false;found.push(n);try{localStorage.setItem('sgt-legends',JSON.stringify(found))}catch{}return true};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const show=id=>{document.querySelectorAll('.screen:not(#guide)').forEach(e=>e.classList.toggle('on',e.id===id));if(id){$(id).scrollTop=0}paintScore()};
 function fill(id,html){$(id+'In').innerHTML=html;show(id)}
@@ -492,8 +500,10 @@ function birth(sp){
   const hid=sp.t.filter(x=>x.hid).map(x=>x.n),fromMe=n=>!sp.t.some(x=>x.n===n);
   const rp=S.day-day0,kp=kidPts(t);pts(kp);S.kids.push(kid);S.shot+=G.kills;if(!live){bank();S.left--;S.off=null;S.at=S.left?'mates':'heirs';save()}
   const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),how=G.lost?'Your swarm ran out, so a red one got to the egg first. He is still your son.':G.up?`${G.left} swimmers made it. With 60 or more, the best one wins: ${G.up}.`:`${G.left} swimmer${G.left===1?'':'s'} made it. Bring 60 and one trait goes up a step.`;
-  fill('birth',`<div class="card"><h2>${good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
-  <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}<p class="note center">${how}</p>
+  const lg=sp.t.map(x=>x.n).find(n=>T[n].tier===5),isNew=lg&&earn(lg);
+  const extra=`${lg?`<p class="fit ok">${isNew?'New legend':'Legend again'}: ${lg}. You have found ${found.length} of ${LEGENDS.length}.</p>`:G.missed?`<p class="fit no">You made ${G.rings} of 9 rings on the legendary path.${G.rings>6?' So close.':''}</p>`:''}${G.flawless?'<p class="fit ok">Flawless race: nothing touched you. +250</p>':''}`;
+  fill('birth',`<div class="card"><h2>${lg?'A legend is born':good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
+  <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}${extra}<p class="note center">${how}</p>
   <div><p class="pts"><span>The race</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
   <button class="go" id="next">${live?['Back to the valley','Back to the farm','Back to the village'][S.gen]:S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
   $('next').onclick=()=>{if(live){const f=live;live=null;show(null);G.mode='idle';valley.resume();f(kid)}else S.left?mates():heirs()}}
@@ -522,7 +532,7 @@ const perk=k=>S.perks?!!S.perks[k]:!!S.season&&S.perk===k;
 /* status right now: on foot it is the day so far, otherwise what this life earned */
 const standing=()=>live?valley.dbg().V.status:Math.min(100,add4(f4(S.fame)));
 function play(){const me=S.me,ms=stats(S.mate),hi=Math.max(...ms);if(!live)S.day=0;day0=S.day||0;show(null);G={mode:'play'};const soft=S.perks?0:(S.wealth||0)*.002;
-  swarm.run({T,beep,pts,mom:hi>=7?ms.indexOf(hi):-1,kin:[...S.mate.t,...me.t],level:ROUND.level+S.gen*ROUND.perEra,first:!S.shot,
+  swarm.run({T,beep,pts,mom:hi>=7?ms.indexOf(hi):-1,kin:[...S.mate.t,...me.t],level:ROUND.level+S.gen*ROUND.perEra,first:!S.shot,found,
     start:ROUND.start+stats(me)[3]*.5+Math.min(10,standing()/10),shield:perk('shield')||fx(me,'shield'),scan:perk('scan')||fx(me,'scan'),
     rate:(1+soft)*(perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1),turn:fx(me,'fast')?1.5:fx(me,'slow')?.5:1,shaky:fx(me,'shaky'),blind:fx(me,'blind'),soft:soft*.5,
     done:x=>{G={mode:'idle',...x};birth({all:1,t:x.traits.map(n=>({n}))})}})}
@@ -535,11 +545,11 @@ window.game={play,houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join(''))
 
 /* ---------- TRAIT GUIDE: [on foot in the Ice Age, in the sperm rounds, choosing a season result in later eras] ---------- */
 const DOES={fast:['You run faster.','Your swarm steers faster.'],slow:['You walk slower.','Your swarm steers at half speed.'],rapid:['You throw faster.','Your swarm shoots faster.'],scan:['You spot people and animals from farther away.','Hidden gates are always visible.'],blind:['Anything far away is a blur.','You can only read gates up close.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','Your swarm shrugs off one hit each race.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
-const NAMES=['Strength','Wits','Charm','Health'],SIZE=['','Minor','Solid','Major','Extreme'];let flt='all';
+const NAMES=['Strength','Wits','Charm','Health'],SIZE=['','Minor','Solid','Major','Extreme','Legend'];let flt='all';
 function guide(){const mine=S?.me?.t||[];$('flt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===flt));
   const l=all.filter(t=>flt==='all'||(flt==='fx'?t.fx:t.good===(flt==='good'))).sort((a,b)=>mine.includes(b.n)-mine.includes(a.n)||b.good-a.good||a.tier-b.tier);
   $('tl').innerHTML=l.map(t=>{const d=DOES[t.fx],st=t.s.map((v,i)=>v?`${v>0?'+':'\u2212'}${Math.abs(v)} ${NAMES[i]}`:'').filter(Boolean).join(', ');
-    return `<li class="${t.good?'':'b'}${mine.includes(t.n)?' mine':''}"><div class="n"><span>${t.good?'+':'\u2212'} ${t.n}</span><small>${mine.includes(t.n)?'You have this':SIZE[t.tier]}</small></div><div>${d?'':t.d+' '}<span class="s">${st}</span></div>${d?`<div class="e">${[['On foot',d[0]],['The race',d[1]],['Later eras',d[2]]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${x[1]}</div>`).join('')}</div>`:''}</li>`}).join('')}
+    return `<li class="${t.good?'':'b'}${mine.includes(t.n)?' mine':''}"><div class="n"><span>${t.good?'+':'\u2212'} ${t.n}</span><small>${mine.includes(t.n)?'You have this':t.tier===5?(found.includes(t.n)?'Legend, found':'Legend, not found yet'):SIZE[t.tier]}</small></div><div>${d?'':t.d+' '}<span class="s">${st}</span></div>${d?`<div class="e">${[['On foot',d[0]],['The race',d[1]],['Later eras',d[2]]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${x[1]}</div>`).join('')}</div>`:''}</li>`}).join('')}
 $('info').onclick=()=>{dispatchEvent(new Event('blur'));try{document.exitPointerLock?.()}catch{}window.paused=true;flt='all';guide();$('guide').classList.add('on');$('guide').scrollTop=0};
 const shut=()=>{window.paused=false;$('guide').classList.remove('on')};$('shut').onclick=shut;
 $('flt').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;guide();$('guide').scrollTop=0}};
@@ -551,7 +561,7 @@ const tidy=()=>{S.dad=f4(S.dad);if(S.fame)S.fame=f4(S.fame);else if(['mates','he
   S.town=null;for(const m of [...(S.off||[]),...(S.queue||[])]){m.k={...m.k,beard:false,f:1};if(!fem.includes(m.name))m.name=pick(all5(S.gen).f)}};
 const go=()=>(tidy(),({season,mates,heirs,end}[S.at]||season)());
 $('start').onclick=()=>start(0);$('jump').onclick=()=>start(1);$('jump2').onclick=()=>start(1,85);$('jump3').onclick=()=>start(2);
-function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
+function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}if(found.length){const p=document.createElement('p');p.textContent=`Legends found: ${found.length} of ${LEGENDS.length}`;$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>
