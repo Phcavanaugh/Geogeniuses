@@ -71,7 +71,7 @@ function ground(x,z){const r=Math.hypot(x,z);let h=bump(x,z)*clamp((r-9)/18,0,1)
   if(r>70){const k=Math.min(1,(r-70)/44),q=Math.atan2(z,x);h+=k*k*(3-2*k)*27*(1+.42*Math.sin(q*6+1)+.28*Math.sin(q*13+r*.05)+.12*Math.sin(q*31+r*.2))+k*Math.sin(x*.31)*Math.cos(z*.27)*3.2}return h}
 
 /* ---------- people ---------- */
-function person(k,fur,big=1){const ln=C.linen,lc=ln?'#efe3c8':fur,fe=!!k.f;const sk=SKIN[k.skin],hr=HAIR[k.hair],g=new T3.Group();
+function person(k,fur,big=1){const ln=C.linen,lc=ln?(C.garb?C.garb[R()*C.garb.length|0]:'#efe3c8'):fur,fe=!!k.f;const sk=SKIN[k.skin],hr=HAIR[k.hair],g=new T3.Group();
   const spikes=[];if(!ln)for(let i=0;i<11;i++){const a=i/11*6.28;spikes.push([cone(.13,.3,4),i%2?fur:'#4a3022',mat4(Math.cos(a)*.36,.62,Math.sin(a)*.3,Math.PI,0,0)])}
   if(ln)spikes.push([cyl(.41,.47,.42,10),lc,mat4(0,.52,0,0,0,0,1,1,.82)],[cyl(.475,.48,.07,10),fur,mat4(0,.36,0,0,0,0,1,1,.82)],[box(.17,.95,.06),fur,mat4(.02,1.1,.3,-.2,0,.45)],[cyl(.17,.2,.07,9),'#5fb7b0',mat4(0,1.43,0)]);
   else for(let i=0;i<9;i++){const a=i/9*6.28;spikes.push([cone(.12,.24,4),'#e9dcc4',mat4(Math.cos(a)*.25,1.4,Math.sin(a)*.21,Math.PI+.5*Math.sin(a),0,-.5*Math.cos(a))])}
@@ -138,6 +138,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #vtalk .lv{height:9px;border-radius:5px;background:#2c0a1222;overflow:hidden;margin:3px 0 7px}#vtalk .lv i{display:block;height:100%;background:#e8604c;border-radius:5px}
 #val button.v{position:absolute;right:18px;touch-action:none}
 #vthrow{bottom:34px;width:92px;height:92px;border-radius:50%;background:#e8604c;color:#2c0a12;font:400 17px "Bowlby One",Impact,sans-serif;border:4px solid #fbe9cb}
+#vgauge{left:50%;top:60%;width:min(300px,78vw);transform:translateX(-50%);text-align:center}#vgauge b{font:400 17px "Bowlby One",Impact,sans-serif;text-shadow:0 0 6px #260610,0 1px 3px #260610}#vgauge>div{position:relative;height:30px;margin-top:6px;border-radius:15px;background:#260610cc;border:3px solid #fbe9cb;overflow:hidden}#vgauge u{position:absolute;top:0;bottom:0;background:#4fbf7a}#vgauge i{position:absolute;left:0;bottom:0;height:100%;background:#e8604c}#vgauge i.thin{height:7px;background:#ffce6b}#vgauge em{position:absolute;top:-2px;bottom:-2px;width:7px;margin-left:-3px;background:#fff;border-radius:4px;box-shadow:0 0 5px #000}
 #vthrow.dn{background:#ffce6b;transform:scale(.93)}
 #vact{bottom:142px;min-height:52px;max-width:62vw;padding:10px 18px;border-radius:16px;background:#ffce6b;color:#2c0a12;font-weight:700;box-shadow:0 4px 0 #b97a1e;display:none}
 #vtalk{position:absolute;left:0;right:0;bottom:0;z-index:2;max-width:560px;margin:auto;padding:12px;display:none}
@@ -149,7 +150,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 document.body.insertAdjacentHTML('beforeend',`<div id="val"><div class="h" id="vtags"></div><div class="h" id="vx"></div><div class="h" id="vhurt"></div>
 <div class="h" id="vtop"><div id="vday"><i></i></div><div id="vst"><div><b id="vtier"></b><span id="vyes"></span></div><u id="vbar"></u><section id="vleg"></section><div><span id="vscore"></span><span id="vdad"></span></div></div><div id="vbag"></div></div>
 <div class="h" id="vcom"></div><div class="h" id="vmsg"></div><div class="h" id="vjoy" hidden><i></i></div>
-<button class="v" id="vact"></button><button class="v" id="vthrow">Throw</button><div id="vtalk"></div><div class="h" id="vfade"></div></div>`);
+<div class="h" id="vgauge" hidden><b></b><div><u></u><i></i><em></em></div></div><button class="v" id="vact"></button><button class="v" id="vthrow">Throw</button><div id="vtalk"></div><div class="h" id="vfade"></div></div>`);
 const el=$('val');
 
 /* ---------- build the valley ---------- */
@@ -315,8 +316,16 @@ function joke(f){f.q??=f.i%C.jokes.length;const J=C.jokes[f.q];let o=J.o.map((x,
   panel(f,`You say: "${J.q}" Finish it.`,o.map(([x,ok])=>[x,()=>{if(ok){f.laughed=1;const mine=f.w.want==='joke';if(mine)f.sat=true;rep(CH,C.laugh||GAIN.laugh);V.o.pts('laugh');V.kit.beep(500,900,.2,'triangle',.08);const n=need(f);panel(f,mine?f.w.thanks:'Ha! All right. That was good.',null,`+${soft(C.laugh||GAIN.laugh)} Charm.${n==='low'?` She still wants to see status ${barOf(f)}.`:n==='want'&&f.w.want in C.items?` She still wants ${lower(f.w.want)}.`:''}`)}else{f.wait=V.time+18;f.q=(f.q+1)%C.jokes.length;const m=fail(CH,3);panel(f,'That was information, not a joke.',null,m)}},1]))}
 function close(){V.busy=null;$('vtalk').style.display='none';$('vthrow').style.display='';V.act=null}
 
+/* a plain conversation with anyone or anything that is not one of the five women: {name, sub, pic, line, note, ch:[[label,fn,quiet]]} */
+function ask(who,o){V.busy=who;letGo();$('vthrow').style.display='none';if(who.a!==undefined)who.a=Math.atan2(V.x-who.x,V.z-who.z);
+  $('vtalk').innerHTML=`<div class="card">${o.pic?`<div class="pic">${V.kit.face(o.pic,V.o.era||0)}</div>`:''}<div class="${o.pic?'':'full'}"><h3>${o.name}</h3>${o.sub?`<p class="note">${o.sub}</p>`:''}</div><q class="full">${o.line}</q>${o.note?`<p class="note full"><b>${o.note}</b></p>`:''}<div class="ch full">${o.ch.map(c=>`<button class="${c[2]?'lo':''}">${c[0]}</button>`).join('')}</div></div>`;
+  $('vtalk').style.display='block';$('vtalk').querySelectorAll('.ch button').forEach((b,j)=>b.onclick=o.ch[j][1])}
+/* the meter used by the small games: v 0-1, optional green zone lo-hi, done 0-1 */
+function gauge(o){const g=$('vgauge');g.hidden=!o;if(!o)return;g.children[0].textContent=o.label;const b=g.children[1];b.children[0].style.cssText=o.hi?`left:${o.lo*100}%;width:${(o.hi-o.lo)*100}%`:'width:0';b.children[1].style.width=clamp(o.hi?o.done:o.v,0,1)*100+'%';b.children[1].className=o.hi?'thin':'';b.children[2].style.cssText=o.hi?`left:${clamp(o.v,0,1)*100}%`:'display:none'}
+
 /* ---------- actions ---------- */
 function findAct(){
+  {const q=C.busy?.();if(q)return q}
   {const h=feedAct();if(h&&/^Feed/.test(h.t))return h}
   let b=null,bd=3.4;for(const f of V.folk){const d=dist(V,f);if(d<bd){bd=d;b={t:`Talk to ${f.m.name}`,go:()=>talk(f)}}}
   const r=V.riv;if(r.st==='court'&&dist(V,r)<5)b={t:`Tell ${r.name} to get lost`,go:shoo};
@@ -330,7 +339,7 @@ function findAct(){
   if(Math.hypot(V.x,V.z)<4){if(V.bag.meat)return{t:'Share meat with everyone',go:()=>{V.bag.meat--;V.o.pts('feast');gain(HE,GAIN.feast[Math.min(6,V.feasts++)],'You fed the camp','They chant your name, roughly.');V.kit.beep(400,600,.2,'triangle',.08)}};if(V.time>45)return{t:'End the day early',go:()=>V.time=DAY}}
   return null}
 function shoo(){const r=V.riv,rs=18+V.time*.13;if(V.status>=rs){r.st='leave';r.tm=40;r.who=null;V.o.pts('rival');gain(ST,GAIN.rival,`${r.name} backs down`,'Everybody saw.');V.kit.beep(200,90,.3,'sawtooth',.06)}else{V.act=null;r.laugh=V.time+6;const m=fail(ST,4);say(`${r.name} laughs at you`,`You need status ${Math.ceil(rs)}. ${m}`)}}
-function hurt(a){if(V.inv>V.time)return;V.inv=V.time+3.5;const c=V.tough?5:12;V.time+=c;V.hurt=1;const q=Math.atan2(V.x-a.x,V.z-a.z);V.kx=Math.sin(q)*16;V.kz=Math.cos(q)*16;V.safe=0;const m=fail(HE,GAIN.hurt);say(a.kind==='bear'?'Mauled by the bear':'Trampled',`You lose some daylight and some dignity. ${m}`,3);V.kit.beep(160,40,.5,'sawtooth',.12);a.st='calm';a.tm=5}
+function hurt(a){if(V.inv>V.time)return;V.inv=V.time+3.5;const c=V.tough?5:12;V.time+=c;V.hurt=1;const q=Math.atan2(V.x-a.x,V.z-a.z);V.kx=Math.sin(q)*16;V.kz=Math.cos(q)*16;V.safe=0;const m=fail(HE,GAIN.hurt);say(a.ouch||(a.kind==='bear'?'Mauled by the bear':'Trampled'),`You lose some daylight and some dignity. ${m}`,3);V.kit.beep(160,40,.5,'sawtooth',.12);a.st='calm';a.tm=5}
 
 /* ---------- spears ---------- */
 const v3=()=>new T3.Vector3();
@@ -458,9 +467,9 @@ function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;la
   if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
 function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),lost:V.lost,status:Math.round(Math.min(100,sum(V.own))),fame:V.own.map(Math.round),tier:tierOf(Math.min(100,sum(V.own))),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
-const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
+const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,ask,close,gauge,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
-  run(o){build(o);V.keys={};el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
+  run(o){build(o);V.keys={};gauge(null);el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
   hold(){letGo();V.hold=true;el.classList.remove('on');this.on=false},
   resume(){el.classList.add('on');this.on=true;V.hold=false;last=performance.now();$('vthrow').style.display='';fit()},
   dbg:()=>({V,need,smitten,famed,standing,barOf,rep,fail,known,C,born,family,step,draw,toss,talk,ground,aim,findAct,DAY})};
