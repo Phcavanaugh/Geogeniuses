@@ -64,7 +64,7 @@ function pack(side,n,z,s,big){const few=mom===0,m=mass();n=Math.max(2,Math.round
   for(let i=0;i<n;i++){const a=i*2.4,q=Math.sqrt(i+1)*8;G.items.push({k:'red',x:side*clamp(50+Math.cos(a)*q,12,90),z:z+Math.sin(a)*q*2.1,hp:TUNE.redHp*(few?1.35:1)*tough,r:6,ph:R()*9,home:13+R()*10})}
   if(big){const st=R()*4|0,hp=big*(few?1.1:1)*m;G.items.push({k:'red',big:1,st,...at(st,s?0:1,-1),x:side*50,z:z+70,hp,hp0:hp,r:14,ph:R()*9,home:20})}}
 /* a fork: a few reds and a small prize on one side, a mob and a big prize on the other */
-function fork(s){if(s&&G.open)return legend();const v=G.v,len=FORK.len*v,rs=R()<.5?-1:1,base=[13,24][s],small=plus(s?2:1);
+function fork(s){if(s&&G.open||o.open)return legend();const v=G.v,len=FORK.len*v,rs=R()<.5?-1:1,base=[13,24][s],small=plus(s?2:1);
   const st=mom>=0&&R()<.5?mom:R()*4|0,big=R()<FORK.triple?{k:'mul',v:3,hp:0}:{k:'trait',st,...at(st,FORK.prize[s]),hp:0,extra:FORK.extra[s]};
   G.items.push({k:'wall',z:FAR,len:len+12,fork:1},{k:'sign',z:FAR,side:-rs,safe:1,prize:small},{k:'sign',z:FAR,side:rs,prize:big});
   pack(-rs,base*FORK.safe,FAR+len*.45,s);FORK.risky.forEach((q,i)=>pack(rs,base*q,FAR+len*(.34+i*.3),s,i&&FORK.carrier[s]));

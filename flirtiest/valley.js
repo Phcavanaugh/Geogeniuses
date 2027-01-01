@@ -87,7 +87,7 @@ function person(k,fur,big=1){const ln=C.linen,lc=ln?(C.garb?C.garb[R()*C.garb.le
   const limb=(x,y,parts)=>{const m=mesh(parts);m.position.set(x,y,0);g.add(m);return m};
   const arm=s=>limb(s*(fe?.29:.32),1.36,[[cyl(fe?.065:.085,fe?.055:.07,.56,6),sk,mat4(0,-.28,0)],[ball(.085,1),sk,mat4(0,-.58,0)],[cyl(.12,.13,.2,6),lc,mat4(0,-.06,0)]]);
   const leg=s=>limb(s*.15,.62,[[cyl(.1,.08,.56,6),sk,mat4(0,-.28,0)],...(ln?[]:[[cyl(.12,.13,.24,6),'#4a3022',mat4(0,-.48,0)]]),[box(.18,.1,.32),'#4a3022',mat4(0,-.57,.05)]]);
-  const o={g,head,a:[arm(1),arm(-1)],l:[leg(1),leg(-1)]};g.add(body,head);g.scale.setScalar(big);return o}
+  const o={g,head,a:[arm(1),arm(-1)],l:[leg(1),leg(-1)]};g.add(body,head);g.scale.setScalar(big);o.hs=o.a;return o}   // hs: the arms, since .a becomes the facing angle once he is placed
 /* ---------- animals: all face +z ---------- */
 function beast(kind){const g=new T3.Group();let legs=[],body,ln;
   const L=(xs,zs,y,r,h,col,foot)=>{for(const z of zs)for(const x of xs){const m=mesh([[cyl(r,r*.8,h,7),col,mat4(0,-h/2,0)],[cyl(r*.95,r,h*.14,7),foot,mat4(0,-h*.93,0)]]);m.position.set(x,y,z);legs.push(m);g.add(m)}};
@@ -139,7 +139,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #val button.v{position:absolute;right:18px;touch-action:none}
 #vthrow{bottom:34px;width:92px;height:92px;border-radius:50%;background:#e8604c;color:#2c0a12;font:400 17px "Bowlby One",Impact,sans-serif;border:4px solid #fbe9cb}
 #vgauge{left:50%;top:60%;width:min(300px,78vw);transform:translateX(-50%);text-align:center}#vgauge b{font:400 17px "Bowlby One",Impact,sans-serif;text-shadow:0 0 6px #260610,0 1px 3px #260610}#vgauge>div{position:relative;height:30px;margin-top:6px;border-radius:15px;background:#260610cc;border:3px solid #fbe9cb;overflow:hidden}#vgauge u{position:absolute;top:0;bottom:0;background:#4fbf7a}#vgauge i{position:absolute;left:0;bottom:0;height:100%;background:#e8604c}#vgauge i.thin{height:7px;background:#ffce6b}#vgauge em{position:absolute;top:-2px;bottom:-2px;width:7px;margin-left:-3px;background:#fff;border-radius:4px;box-shadow:0 0 5px #000}
-#vthrow.dn{background:#ffce6b;transform:scale(.93)}
+#vpad{position:absolute;left:10px;right:10px;bottom:20px;max-width:520px;margin:auto;text-align:center}#vpad[hidden]{display:none}#val:has(#vpad:not([hidden])) :is(#vtags,#vx){visibility:hidden}#vpad p{min-height:1.5em;margin:0 0 6px;font:400 17px "Bowlby One",Impact,sans-serif;text-shadow:0 0 6px #260610,0 1px 3px #260610}#vpad>div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}#vpad button{min-height:86px;border-radius:16px;background:#fbe9cb;color:#2c0a12;font-weight:700;font-size:17px;line-height:1.15;border:4px solid #2c0a12;touch-action:none}#vpad button:active,#vpad .on{background:#ffce6b;border-color:#fff}#vthrow.dn{background:#ffce6b;transform:scale(.93)}
 #vact{bottom:142px;min-height:52px;max-width:62vw;padding:10px 18px;border-radius:16px;background:#ffce6b;color:#2c0a12;font-weight:700;box-shadow:0 4px 0 #b97a1e;display:none}
 #vtalk{position:absolute;left:0;right:0;bottom:0;z-index:2;max-width:560px;margin:auto;padding:12px;display:none}
 #vtalk .card{gap:8px 12px;grid-template-columns:92px minmax(0,1fr)}#vtalk q{quotes:none;font-weight:500;font-size:17px;line-height:1.35}
@@ -150,7 +150,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 document.body.insertAdjacentHTML('beforeend',`<div id="val"><div class="h" id="vtags"></div><div class="h" id="vx"></div><div class="h" id="vhurt"></div>
 <div class="h" id="vtop"><div id="vday"><i></i></div><div id="vst"><div><b id="vtier"></b><span id="vyes"></span></div><u id="vbar"></u><section id="vleg"></section><div><span id="vscore"></span><span id="vdad"></span></div></div><div id="vbag"></div></div>
 <div class="h" id="vcom"></div><div class="h" id="vmsg"></div><div class="h" id="vjoy" hidden><i></i></div>
-<div class="h" id="vgauge" hidden><b></b><div><u></u><i></i><em></em></div></div><button class="v" id="vact"></button><button class="v" id="vthrow">Throw</button><div id="vtalk"></div><div class="h" id="vfade"></div></div>`);
+<div class="h" id="vgauge" hidden><b></b><div><u></u><i></i><em></em></div></div><div id="vpad" hidden><p></p><div></div></div><button class="v" id="vact"></button><button class="v" id="vthrow">Throw</button><div id="vtalk"></div><div class="h" id="vfade"></div></div>`);
 const el=$('val');
 
 /* ---------- build the valley ---------- */
@@ -314,7 +314,7 @@ function panel(f,line,extra,memo){const n=need(f),free=!f.won&&f.wait<=V.time,ch
   $('vtalk').style.display='block';$('vtalk').querySelectorAll('.ch button').forEach((b,i)=>b.onclick=ch[i][1])}
 function joke(f){f.q??=f.i%C.jokes.length;const J=C.jokes[f.q];let o=J.o.map((x,i)=>[x,i===0]);if(V.wits>=8)o=o.filter((x,i)=>i!==1);o.sort(()=>R()-.5);
   panel(f,`You say: "${J.q}" Finish it.`,o.map(([x,ok])=>[x,()=>{if(ok){f.laughed=1;const mine=f.w.want==='joke';if(mine)f.sat=true;rep(CH,C.laugh||GAIN.laugh);V.o.pts('laugh');V.kit.beep(500,900,.2,'triangle',.08);const n=need(f);panel(f,mine?f.w.thanks:'Ha! All right. That was good.',null,`+${soft(C.laugh||GAIN.laugh)} Charm.${n==='low'?` She still wants to see status ${barOf(f)}.`:n==='want'&&f.w.want in C.items?` She still wants ${lower(f.w.want)}.`:''}`)}else{f.wait=V.time+18;f.q=(f.q+1)%C.jokes.length;const m=fail(CH,3);panel(f,'That was information, not a joke.',null,m)}},1]))}
-function close(){V.busy=null;$('vtalk').style.display='none';$('vthrow').style.display='';V.act=null}
+function close(){if(!V)return;V.busy=null;$('vtalk').style.display='none';$('vthrow').style.display='';V.act=null}
 
 /* a plain conversation with anyone or anything that is not one of the five women: {name, sub, pic, line, note, ch:[[label,fn,quiet]]} */
 function ask(who,o){V.busy=who;letGo();$('vthrow').style.display='none';if(who.a!==undefined)who.a=Math.atan2(V.x-who.x,V.z-who.z);
@@ -323,6 +323,10 @@ function ask(who,o){V.busy=who;letGo();$('vthrow').style.display='none';if(who.a
 /* the meter used by the small games: v 0-1, optional green zone lo-hi, done 0-1 */
 function gauge(o){const g=$('vgauge');g.hidden=!o;if(!o)return;g.children[0].textContent=o.label;const b=g.children[1];b.children[0].style.cssText=o.hi?`left:${o.lo*100}%;width:${(o.hi-o.lo)*100}%`:'width:0';b.children[1].style.width=clamp(o.hi?o.done:o.v,0,1)*100+'%';b.children[1].className=o.hi?'thin':'';b.children[2].style.cssText=o.hi?`left:${clamp(o.v,0,1)*100}%`:'display:none'}
 
+/* three big buttons for fights and writing: {b:[left,middle,right], go(i)}; pad(null) hides it. cue() sets the line above, lit() flashes a button */
+function pad(o){const p=$('vpad');p.hidden=!o;$('vthrow').style.display=o||V.busy?'none':'';if(!o)return;letGo();p.lastChild.innerHTML='';o.b.forEach((t,j)=>{const b=document.createElement('button');b.textContent=t;b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();pad.go(j)};p.lastChild.append(b)});pad.go=o.go;pad.cue('')}
+pad.cue=t=>{$('vpad').firstChild.textContent=t};pad.lit=j=>{const b=$('vpad').lastChild.children[j];if(!b)return;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),260)};
+
 /* ---------- actions ---------- */
 function findAct(){
   {const q=C.busy?.();if(q)return q}
@@ -330,21 +334,21 @@ function findAct(){
   let b=null,bd=3.4;for(const f of V.folk){const d=dist(V,f);if(d<bd){bd=d;b={t:`Talk to ${f.m.name}`,go:()=>talk(f)}}}
   const r=V.riv;if(r.st==='court'&&dist(V,r)<5)b={t:`Tell ${r.name} to get lost`,go:shoo};
   if(b)return b;
-  {const h=feedAct();if(h)return h}
+  const hungry=feedAct();   // 'needs food' only shows when there is nothing else to do here
   {const h=homeAct();if(h)return h}
-  if(C.act)return C.act();
+  if(C.act)return C.act()||hungry;
   for(const u of V.bush)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.6)return{t:'Pick berries',go:()=>{u.m.visible=false;u.re=V.time+50;V.bag.berries++;hud();V.kit.beep(300,500,.1,'triangle',.08);say('Berries','For her, or for a hungry boy.',1.6)}};
   for(const u of V.gems)if(u.m.visible&&Math.hypot(u.x-V.x,u.z-V.z)<2.4)return{t:'Grab shiny stone',go:()=>{u.m.visible=false;V.bag.stone++;V.kit.beep(900,1500,.2,'triangle',.07);gain(WI,GAIN.stone,'Shiny stone','Right past the bear.')}};
   if(!V.perks.scan&&Math.hypot(V.wallP[0]-V.x,V.wallP[1]-V.z)<5)return{t:V.paint?'Painting...':'Paint yourself on the wall',go:()=>{V.paint??=0.01}};
   if(Math.hypot(V.x,V.z)<4){if(V.bag.meat)return{t:'Share meat with everyone',go:()=>{V.bag.meat--;V.o.pts('feast');gain(HE,GAIN.feast[Math.min(6,V.feasts++)],'You fed the camp','They chant your name, roughly.');V.kit.beep(400,600,.2,'triangle',.08)}};if(V.time>45)return{t:'End the day early',go:()=>V.time=DAY}}
-  return null}
+  return hungry}
 function shoo(){const r=V.riv,rs=18+V.time*.13;if(V.status>=rs){r.st='leave';r.tm=40;r.who=null;V.o.pts('rival');gain(ST,GAIN.rival,`${r.name} backs down`,'Everybody saw.');V.kit.beep(200,90,.3,'sawtooth',.06)}else{V.act=null;r.laugh=V.time+6;const m=fail(ST,4);say(`${r.name} laughs at you`,`You need status ${Math.ceil(rs)}. ${m}`)}}
 function hurt(a){if(V.inv>V.time)return;V.inv=V.time+3.5;const c=V.tough?5:12;V.time+=c;V.hurt=1;const q=Math.atan2(V.x-a.x,V.z-a.z);V.kx=Math.sin(q)*16;V.kz=Math.cos(q)*16;V.safe=0;const m=fail(HE,GAIN.hurt);say(a.ouch||(a.kind==='bear'?'Mauled by the bear':'Trampled'),`You lose some daylight and some dignity. ${m}`,3);V.kit.beep(160,40,.5,'sawtooth',.12);a.st='calm';a.tm=5}
 
 /* ---------- spears ---------- */
 const v3=()=>new T3.Vector3();
 function aim(){const o=V;let best=null,bs=.09;for(const a of V.th&&V.th.st!=='off'?[...V.an,V.th]:V.an){if(a.dead||a.tame)continue;const dx=a.x-o.x,dz=a.z-o.z,d=Math.hypot(dx,dz);if(d>44)continue;const dy=ground(a.x,a.z)+a.y-(ground(o.x,o.z)+1.6);let ya=Math.atan2(-dx,-dz)-o.yaw;ya=Math.atan2(Math.sin(ya),Math.cos(ya));const pa=Math.atan2(dy,d)-o.pit,off=Math.max(0,Math.hypot(ya,pa)-Math.atan2(a.r*.8,d));if(off<bs){bs=off;best=a}}return best}
-function toss(){if(V.cd>0||V.busy)return;V.cd=V.reload;V.arm=1;const m=new T3.Mesh(V.sg,MAT);m.castShadow=true;const sp=36,ey=ground(V.x,V.z)+1.6,p=new T3.Vector3(V.x+Math.cos(V.yaw)*.25,ey+.02,V.z-Math.sin(V.yaw)*.25),d=new T3.Vector3(-Math.sin(V.yaw)*Math.cos(V.pit),Math.sin(V.pit)+.035,-Math.cos(V.yaw)*Math.cos(V.pit)),a=aim();
+function toss(){if(V.cd>0||V.busy||!$('vpad').hidden)return;V.cd=V.reload;V.arm=1;const m=new T3.Mesh(V.sg,MAT);m.castShadow=true;const sp=36,ey=ground(V.x,V.z)+1.6,p=new T3.Vector3(V.x+Math.cos(V.yaw)*.25,ey+.02,V.z-Math.sin(V.yaw)*.25),d=new T3.Vector3(-Math.sin(V.yaw)*Math.cos(V.pit),Math.sin(V.pit)+.035,-Math.cos(V.yaw)*Math.cos(V.pit)),a=aim();
   if(a){const t0=dist(V,a)/sp,tx=a.x+Math.sin(a.a)*a.sp*t0,tz=a.z+Math.cos(a.a)*a.sp*t0,D=Math.hypot(tx-p.x,tz-p.z),t=D/sp;d.set((tx-p.x)/t/sp,(ground(tx,tz)+a.y-p.y+.5*13*t*t)/t/sp,(tz-p.z)/t/sp)}
   if(V.shaky){d.x+=(R()-.5)*.09;d.y+=(R()-.5)*.06;d.z+=(R()-.5)*.09}
   scene.add(m);V.spears.push({m,p,v:d.multiplyScalar(sp),l:0});if(V.spears.length>14)scene.remove(V.spears.shift().m);V.kit.beep(500,160,.16,'triangle',.07)}
@@ -418,10 +422,10 @@ function draw(){
   const y=ground(V.x,V.z)+1.65,w=V.real,sw=V.shaky?.012:.003;V.ey=V.ey===undefined?y:lerp(V.ey,Math.max(y,-.55+1.65),.35);
   cam.position.set(V.x,V.ey+Math.sin(V.bob*2)*.035,V.z);cam.rotation.set(V.pit+Math.sin(w*1.7)*sw,V.yaw+Math.sin(w*1.1)*sw,V.hurt*Math.sin(w*30)*.05);
   if(V.busy){const f=V.busy,dx=f.x-V.x,dz=f.z-V.z,ty=Math.atan2(-dx,-dz),k=.12;V.yaw+=Math.atan2(Math.sin(ty-V.yaw),Math.cos(ty-V.yaw))*k;V.pit=lerp(V.pit,-.34,k)}
-  const th=V.arm>0?Math.sin(V.arm*Math.PI):0,dn=V.down?1:0;V.dn=lerp(V.dn||0,dn,.25);V.hand.visible=!V.busy;V.hand.position.set(.27-V.dn*.03,-.27+Math.sin(V.bob)*.014+V.dn*.1,-.5+V.dn*.2-th*.35);V.hand.rotation.set(.05+V.dn*.06-th*.3,.1,0);V.held.visible=V.cd<=.18;
+  const th=V.arm>0?Math.sin(V.arm*Math.PI):0,dn=V.down?1:0;V.dn=lerp(V.dn||0,dn,.25);V.hand.visible=!V.busy&&$('vpad').hidden;V.hand.position.set(.27-V.dn*.03,-.27+Math.sin(V.bob)*.014+V.dn*.1,-.5+V.dn*.2-th*.35);V.hand.rotation.set(.05+V.dn*.06-th*.3,.1,0);V.held.visible=V.cd<=.18;
   for(const a of V.an){a.g.position.set(a.x,ground(a.x,a.z)+(a.kind==='rabbit'?Math.abs(Math.sin(a.ph))*Math.min(.35,a.sp*.06):0)+(a.up||0),a.z);a.g.rotation.set(0,a.a,a.dead?a.fall*1.45:0);if(a.dead)a.g.position.y+=a.fall*a.r*.22;const s=clamp(a.sp/3,0,1)*.6;if(a.wing!==undefined)a.legs.forEach((l,i)=>l.rotation.z=a.wing*(i?-1:1));else a.legs.forEach((l,i)=>l.rotation.x=Math.sin(a.ph*2+(i===0||i===3?0:Math.PI))*s);a.body.position.y=Math.abs(Math.sin(a.ph*2))*s*.08}
   for(const f of [...V.folk,V.riv,...(V.th?[V.th]:[]),...(V.crew||[]),...V.kids.filter(k=>!k.dead)]){const sp=f.sp||0,s=walkAnimV(f,sp);f.g.position.set(f.x,Math.max(ground(f.x,f.z),-.55),f.z);f.g.rotation.y=f.a;f.head.rotation.x=Math.sin(w*1.4+f.ph)*.05;f.head.position.y=1.76+Math.sin(w*2+f.x)*.008;
-    if(f.won&&f.love>=26&&dist(f,V)<14){f.a_[0]=-2.7+Math.sin(w*6)*.3}else if(f===V.riv&&f.st==='court'){f.a_[0]=-2;f.a_[1]=-2}else if(V.busy===f)f.a_[0]=-.7+Math.sin(w*4)*.25;f.a[0]?.rotation}
+    if(f.won&&f.love>=26&&dist(f,V)<14){f.a_[0]=-2.7+Math.sin(w*6)*.3}else if(f===V.riv&&f.st==='court'){f.a_[0]=-2;f.a_[1]=-2}else if(V.busy===f)f.a_[0]=-.7+Math.sin(w*4)*.25;if(f.hs)for(const j of[0,1]){const q=f.pose?.[j];if(q)f.hs[j].rotation.set(q[0],q[1],q[2]);else f.hs[j].rotation.set(f.a_[j],0,0)}}
   V.fire.forEach((m,i)=>{m.scale.set(1+Math.sin(w*9+i)*.12,1+Math.sin(w*13+i*2)*.2,1);m.rotation.y=w*(1+i)});
   V.birds.forEach((b,i)=>{const q=w*.14+b.p;b.m.position.set(Math.cos(q)*38,22+Math.sin(w+i)*1.5,Math.sin(q)*38);b.m.rotation.set(0,-q,Math.sin(w*7+i)*.25)});
   {const a=V.snow.geometry.attributes.position,p=a.array;for(let i=0;i<p.length;i+=3){p[i+1]-=.02+(i%5)*.004;p[i]+=Math.sin(w+i)*.006;if(p[i+1]<-8)p[i+1]=8}a.needsUpdate=true;V.snow.position.copy(cam.position)}
@@ -443,10 +447,10 @@ function walkAnimV(f,sp){f.ph+=sp*.032;const s=Math.min(1,sp/3)*.7;f.l[0].rotati
 const letGo=()=>{if(!V)return;V.joy=V.look=null;V.down=false;$('vjoy').hidden=true;$('vthrow').classList.remove('dn')};
 for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length)letGo()},{capture:true,passive:true});
 for(const n of['pagehide','contextmenu'])addEventListener(n,letGo);document.addEventListener('visibilitychange',letGo);
-el.addEventListener('touchstart',e=>{if(e.cancelable&&!e.target.closest('#vtalk,#vact'))e.preventDefault()},{passive:false});
+el.addEventListener('touchstart',e=>{if(e.cancelable&&!e.target.closest('#vtalk,#vact,#vpad'))e.preventDefault()},{passive:false});
 el.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('lostpointercapture',e=>up(e,1));
-el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();if(e.pointerType!=='mouse'&&e.isPrimary)letGo();try{el.setPointerCapture(e.pointerId)}catch{}
+el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact,#vpad'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();if(e.pointerType!=='mouse'&&e.isPrimary)letGo();try{el.setPointerCapture(e.pointerId)}catch{}
   if(e.pointerType==='mouse'&&!thr){if(document.pointerLockElement===el){toss();return}try{const p=el.requestPointerLock();p?.catch?.(()=>{})}catch{}V.look={id:e.pointerId,x:e.clientX,y:e.clientY};return}
   if(thr){V.down=true;$('vthrow').classList.add('dn');V.look={id:e.pointerId,x:e.clientX,y:e.clientY,thr:1};return}
   if(e.clientX<el.clientWidth*.46){V.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};const j=$('vjoy');j.hidden=false;j.style.left=e.clientX-54+'px';j.style.top=e.clientY-54+'px';j.firstChild.style.transform=''}
@@ -458,7 +462,7 @@ const turnBy=(x,y)=>{V.yaw-=x*.0062;V.pit=clamp(V.pit-y*.0052,-1.1,1.1)};
 const up=(e,cancel)=>{if(!V)return;if(V.joy?.id===e.pointerId){V.joy=null;$('vjoy').hidden=true}if(V.look?.id===e.pointerId){if(V.look.thr&&!cancel)toss();V.look=null}if(!V.look?.thr){V.down=false;$('vthrow').classList.remove('dn')}};
 el.addEventListener('pointerup',e=>up(e));el.addEventListener('pointercancel',e=>up(e,1));
 $('vact').onclick=()=>{if(V&&!V.busy&&V.act){const a=V.act;V.act=null;try{document.exitPointerLock?.()}catch{}a.go()}};
-addEventListener('keydown',e=>{if(!V||e.repeat)return;const k=e.key.toLowerCase();V.keys[k]=1;if(k==='e'||k==='enter'&&!V.busy)$('vact').click();if(k===' '){e.preventDefault();if(!V.busy)toss()}if(k==='escape'&&V.busy)close()});
+addEventListener('keydown',e=>{if(!V||e.repeat)return;const k=e.key.toLowerCase();V.keys[k]=1;if(k==='e'||k==='enter'&&!V.busy)$('vact').click();if(!$('vpad').hidden){const j={arrowleft:0,a:0,'1':0,arrowup:1,w:1,' ':1,'2':1,arrowright:2,d:2,'3':2}[k];if(j!==undefined){e.preventDefault();pad.go(j);return}}if(k===' '){e.preventDefault();if(!V.busy)toss()}if(k==='escape'&&V.busy)close()});
 addEventListener('keyup',e=>{if(V)V.keys[e.key.toLowerCase()]=0});addEventListener('blur',()=>{if(V){V.keys={};V.joy=V.look=null;V.down=false;$('vjoy').hidden=true}});
 function fit(){if(!ren||!cam)return;const w=innerWidth,h=innerHeight;ren.setPixelRatio(Math.min(devicePixelRatio||1,V?.low?1:1.75));ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=clamp(2*Math.atan(Math.tan(.48)/cam.aspect)*57.3,62,84);cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
@@ -467,9 +471,9 @@ function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;la
   if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
 function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),lost:V.lost,status:Math.round(Math.min(100,sum(V.own))),fame:V.own.map(Math.round),tier:tierOf(Math.min(100,sum(V.own))),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
-const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,ask,close,gauge,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
+const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,ask,close,gauge,pad,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
-  run(o){build(o);V.keys={};gauge(null);el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
+  run(o){build(o);V.keys={};gauge(null);pad(null);el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
   hold(){letGo();V.hold=true;el.classList.remove('on');this.on=false},
   resume(){el.classList.add('on');this.on=true;V.hold=false;last=performance.now();$('vthrow').style.display='';fit()},
   dbg:()=>({V,need,smitten,famed,standing,barOf,rep,fail,known,C,born,family,step,draw,toss,talk,ground,aim,findAct,DAY})};
