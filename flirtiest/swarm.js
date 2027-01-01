@@ -174,15 +174,15 @@ function swimmer(img,x,y,r,ph,tail,col){ // tail: +1 trails toward you, -1 away
   c.strokeStyle=col;c.lineCap='round';let lx=x,ly=y+tail*r*.7;for(let i=1;i<=6;i++){const X=x+Math.sin(ph*14-i*1)*r*.1*i,Y=y+tail*r*(.7+i*.36);c.lineWidth=Math.max(1,r*.5*(1-i/8));c.beginPath();c.moveTo(lx,ly);c.lineTo(X,Y);c.stroke();lx=X;ly=Y}const s=r*2.7;c.drawImage(img,x-s/2,y-s/2,s,s)}
 function txt(s,x,y,px,fill,stroke,max,font='"Bowlby One",Impact,sans-serif'){c.font=`400 ${px}px ${font}`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';if(max){const w=c.measureText(s).width;if(w>max)c.font=`400 ${px*max/w}px ${font}`}if(stroke){c.lineWidth=Math.max(3,px*.24);c.strokeStyle=stroke;c.strokeText(s,x,y)}c.fillStyle=fill;c.fillText(s,x,y)}
 /* the wall between lanes, seen from above and behind */
-function wall(w){const a=Math.max(w.z,-85),b=Math.min(w.z+w.len,1500);if(b<=a)return;const up=z=>SY(z)-30*K(z),wd=5;
-  c.fillStyle='#8a1f30';c.beginPath();c.moveTo(SX(-wd,a),SY(a));c.lineTo(SX(-wd,a),up(a));c.lineTo(SX(-wd,b),up(b));c.lineTo(SX(wd,b),up(b));c.lineTo(SX(wd,a),up(a));c.lineTo(SX(wd,a),SY(a));c.fill();
-  c.fillStyle='#ffd9a8';c.beginPath();c.moveTo(SX(-wd*.7,a),up(a));c.lineTo(SX(-wd*.7,b),up(b));c.lineTo(SX(wd*.7,b),up(b));c.lineTo(SX(wd*.7,a),up(a));c.fill();
-  if(w.z>-60){const k=K(a),x=SX(0,a);c.fillStyle='#8a1f30';c.beginPath();c.roundRect(x-11*k,SY(a)-40*k,22*k,42*k,8*k);c.fill();c.fillStyle='#ffd9a8';c.beginPath();c.arc(x,SY(a)-36*k,13*k,0,7);c.fill()}}
+function wall(w){const a=Math.max(w.z,-85),b=Math.min(w.z+w.len,1500);if(b<=a)return;const wd=6,pts=[];for(let z=a;z<b;z+=z<350?24:90)pts.push(z);pts.push(b);const up=z=>SY(z)-(33+5*Math.sin((z+G.dist)*.07))*K(z),e=(z,s,q)=>[SX(s*wd*q*(1+.18*Math.sin((z+G.dist)*.07)),z)];
+  const ribbon=(q,top,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(z=>c.lineTo(e(z,-1,q)[0],top(z)));[...pts].reverse().forEach(z=>c.lineTo(e(z,1,q)[0],top(z)));c.fill()};
+  c.fillStyle='#a8324c';c.beginPath();c.moveTo(SX(-wd*1.5,a),SY(a)+3*K(a));pts.forEach(z=>c.lineTo(e(z,-1,1)[0],up(z)));[...pts].reverse().forEach(z=>c.lineTo(e(z,1,1)[0],up(z)));c.lineTo(SX(wd*1.5,a),SY(a)+3*K(a));c.fill();ribbon(1,up,'#f08a92');ribbon(.45,z=>up(z)-2*K(z),'#ffd2ca');
+  if(w.z>-60){const k=K(a),x=SX(0,a),y=SY(a);c.fillStyle='#a8324c';c.beginPath();c.moveTo(x-19*k,y+5*k);c.quadraticCurveTo(x-13*k,y-30*k,x-13*k,y-38*k);c.arc(x,y-38*k,13*k,Math.PI,0);c.quadraticCurveTo(x+13*k,y-30*k,x+19*k,y+5*k);c.fill();c.fillStyle='#f08a92';c.beginPath();c.arc(x,y-38*k,11*k,0,7);c.fill();c.fillStyle='#ffe2dc';c.beginPath();c.ellipse(x-3*k,y-43*k,5*k,3.4*k,-.4,0,7);c.fill()}}
 /* the board over each lane of a fork */
 function hoop(g){if(G.missed||g.done)return;const k=K(g.z),x=SX(g.x,g.z),y=SY(g.z)-22*k,next=g.i===G.rings,a=(LEGEND.aim+5)*1.72*k;
   c.lineWidth=(next?9:6)*k+1;c.strokeStyle='#7a3d00';c.beginPath();c.ellipse(x,y,a+2*k,26*k,0,0,7);c.stroke();c.lineWidth=(next?6:3.5)*k;c.strokeStyle=next?'#fff3c8':'#ffb52e';c.beginPath();c.ellipse(x,y,a,25*k,0,0,7);c.stroke()}
 function sign(g){const k=K(g.z),x0=SX(g.side<0?-98:5,g.z),x1=SX(g.side<0?-5:98,g.z),w=x1-x0,m=(x0+x1)/2,y1=SY(g.z),h=190*k,y0=y1-h,p=g.prize,me=(G.side||(G.x<0?-1:1))===g.side;
-  c.fillStyle='#5b3b29';for(const x of[x0+5*k,x1-11*k])c.fillRect(x,y0+40*k,6*k,h-40*k);
+  for(const x of[x0+10*k,x1-10*k]){c.strokeStyle='#b03a54';c.lineWidth=13*k;c.lineCap='round';c.beginPath();c.moveTo(x,y0+60*k);c.lineTo(x,y1);c.stroke();c.strokeStyle='#f29a9e';c.lineWidth=6*k;c.beginPath();c.moveTo(x-1.5*k,y0+60*k);c.lineTo(x-1.5*k,y1-2*k);c.stroke()}
   c.fillStyle=g.safe?'#1f7bf2':g.legend?'#5a2a86':'#b3121f';c.beginPath();c.roundRect(x0,y0,w,(p.extra?136:112)*k,10*k);c.fill();c.strokeStyle=me&&g.z<700?'#ffce6b':'#fff';c.lineWidth=(me&&g.z<700?8:4)*k;c.stroke();
   txt(g.safe?'SAFE':g.legend?'LEGENDARY':'RISKY',m,y0+24*k,31*k,'#fff','#0004',w*.9);
   if(g.legend)txt(`${G.ringN} rings. Miss none.`,m,y0+55*k,19*k,'#fff',null,w*.9,'Rubik,sans-serif');const n=g.legend?0:g.safe?2:5,q=16*k;for(let i=0;i<n;i++)c.drawImage(SP.r,m+(i-(n-1)/2)*q*1.15-q*.65,y0+42*k,q*1.3,q*1.3);
@@ -201,17 +201,58 @@ function gate(g){const k=K(g.z),x0=SX(g.side<0?-97:3,g.z),x1=SX(g.side<0?-3:97,g
   else txt(big,m,y0+55*k,(g.hid?40:54)*k,'#fff','#0004',w*.9);
   const bw=w*.8,bx=m-bw/2,by=y1-24*k;if(!top){c.fillStyle='#0006';c.beginPath();c.roundRect(bx,by,bw,12*k,6*k);c.fill();c.fillStyle='#ffce6b';c.beginPath();c.roundRect(bx,by,Math.max(12*k,bw*clamp(g.hp/cost(g),0,1)),12*k,6*k);c.fill()}
   else txt(g.fixed?'Cursed':g.l>TOP?'Legendary':'Best it gets',m,by+4*k,15*k,'#ffe9b8',null,bw,'Rubik,sans-serif')}
+/* ---------- THE TUNNEL: birth canal, cervix, uterus, fallopian tube ----------
+   Cross-sections from near to far, each filled inside the last. Every stop: when you reach it (0-1 of a leg), half width of the walls,
+   height of the roof, light and dark wall color, and how ridged, veined and hairy it is. The lane you steer in is always 104 either side. */
+const STOPS=[[0,178,720,[238,128,142],[186,58,86],1,.5,0],[.2,170,700,[240,132,142],[190,62,88],1,.5,0],[.262,128,500,[255,188,176],[226,118,128],.5,.15,0],[.296,128,500,[255,188,176],[226,118,128],.5,.15,0],[.35,320,1060,[214,62,84],[138,24,54],.25,1,0],[.66,335,1100,[214,62,84],[138,24,54],.25,1,0],[.74,160,640,[246,154,130],[196,84,96],.55,.35,1],[1.3,152,610,[250,166,134],[204,92,98],.55,.35,1]];
+const PLACE=[[.25,'Birth canal'],[.31,'Cervix'],[.7,'Uterus'],[9,'Fallopian tube']],RING=64;
+/* after the first egg you turn around in the uterus and try the other tube */
+const along=t=>{const p=Math.max(0,t/40);return G.leg>1?.36+p*.64:p};
+function stop_(p){let i=0;while(i<STOPS.length-2&&p>STOPS[i+1][0])i++;const a=STOPS[i],b=STOPS[i+1],u=clamp((p-a[0])/(b[0]-a[0]),0,1),k=u*u*(3-2*u),m=(x,y)=>x+(y-x)*k;return{hw:m(a[1],b[1]),up:m(a[2],b[2]),A:a[3].map((v,j)=>m(v,b[3][j])),B:a[4].map((v,j)=>m(v,b[4][j])),rug:m(a[5],b[5]),vein:m(a[6],b[6]),hair:m(a[7],b[7])}}
+const hash=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)},NP=22;
+/* one point on a cross-section: q from 0 to 1 goes round clockwise from the right. The bottom is flattened so the lane stays clear. */
+function rim_(r,q){const a=q*Math.PI*2,C=Math.cos(a),S=Math.sin(a),lump=1+(S<.3?r.rug*.055*Math.sin(q*50+r.id*2.1)+.05*Math.sin(q*19+r.id*.7):0),low=S>0;
+  return[200+r.bend+Math.sign(C)*Math.pow(Math.abs(C),low?.62:.9)*r.w*lump,low?r.mid+Math.pow(S,1.15)*(r.fl-r.mid):r.mid+S*(r.mid-r.tp)*lump]}
+/* the walls are drawn small and stretched: they are soft anyway, and it keeps phones fast */
+const vc=document.createElement('canvas'),v_=vc.getContext('2d'),VS=.9;
+function trace(r){for(let i=0;i<=NP;i++){const a=rim_(r,i/NP),b=rim_(r,(i+1)/NP),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];i?v_.quadraticCurveTo(a[0],a[1],m[0],m[1]):v_.moveTo(m[0],m[1])}v_.closePath()}
+function tunnel(now,er,ey){const vw=Math.ceil((W+40)*VS),vh=Math.ceil((H+40)*VS);if(vc.width!==vw||vc.height!==vh){vc.width=vw;vc.height=vh}v_.setTransform(VS,0,0,VS,20*VS,20*VS);const t=calm?0:now*.001,d0=G.dist%RING,id0=Math.floor(G.dist/RING),rs=[],rgb=(a,f,g)=>`rgb(${a.map((v,j)=>Math.round(clamp(v*f+g[j],0,255))).join()})`;
+  for(let i=-1;i<24;i++){const z=i*RING-d0;if(z<-88)continue;const k=K(z),s=stop_(along(G.mode==='demo'?4:G.lt+z/Math.max(60,G.v||200))),id=id0+i,sq=1+(calm?0:.028*Math.sin(t*2.6-z*.011)),fl=SY(z)+9*k;
+    rs.push({...s,z,k,id,w:s.hw*1.72*k*sq*(1+(id%2?.02:-.02)*s.rug*2),fl,tp:fl-s.up*k*sq,mid:fl-s.up*k*.48,bend:Math.sin(id*.16)*14*(1-k)})}
+  /* bands: lit near you, dim in the middle distance, warm again where the egg glows */
+  const warm=f=>[95*f,52*f,10*f];rs.forEach((r,i)=>{const far=clamp(r.z/1400,0,1),f=1.02-far*.62,g=warm(Math.pow(far,1.6)*.9);v_.fillStyle=rgb(r.id%2?r.A:r.A.map((v,j)=>v*.55+r.B[j]*.45),f,g);if(!i){v_.fillRect(-20,-20,W+40,H+40);}v_.beginPath();trace(r);v_.fill();
+    if(r.k>.14){/* the fold itself: a dark crease behind, a wet edge in front */
+     v_.strokeStyle=rgb(r.B,f*.8,g);v_.lineWidth=(3+r.rug*9)*r.k;v_.stroke();v_.save();v_.translate(0,(2+r.rug*3)*r.k);v_.strokeStyle=`rgba(255,214,206,${(.16+r.rug*.3)*(1-far*.6)})`;v_.lineWidth=(1.5+r.rug*3)*r.k;v_.stroke();v_.restore()}});
+  v_.lineCap='round';
+  /* blood vessels wander along the walls */
+  for(let j=0;j<7;j++){const base=[.56,.64,.71,.79,.86,.95,.53][j];for(let i=0;i<rs.length-1;i++){const a=rs[i],b=rs[i+1];if(b.k<.17||a.vein<.1)continue;const q=r=>base+Math.sin(r.id*.55+j*2)*.022,p=rim_(a,q(a)),n=rim_(b,q(b));v_.strokeStyle=`rgba(${j%3?'150,18,48':'104,40,110'},${.5*a.vein})`;v_.lineWidth=(j%3?5:7)*b.k;v_.beginPath();v_.moveTo(p[0],p[1]);v_.lineTo(n[0],n[1]);v_.stroke();
+     if(hash(a.id*3+j)<.4){const e=rim_(b,q(b)+(hash(a.id+j*9)-.5)*.13);v_.lineWidth=2.4*b.k;v_.beginPath();v_.moveTo(p[0],p[1]);v_.quadraticCurveTo(n[0],p[1],e[0],e[1]);v_.stroke()}}}
+  for(const r of rs){if(r.k<.16)continue;const h0=hash(r.id);
+    /* uterus: soft lining with gland openings */
+    if(r.hw>200)for(let j=0;j<5;j++){const q=.5+hash(r.id*7+j)*.5,p=rim_(r,q),x=p[0]+(200-p[0])*.06,y=p[1]+(r.mid-p[1])*.06,a=(9+hash(r.id+j*5)*13)*r.k;v_.fillStyle='rgba(255,150,150,.34)';v_.beginPath();v_.ellipse(x,y,a*1.5,a*1.1,0,0,7);v_.fill();v_.fillStyle='rgba(96,10,36,.62)';v_.beginPath();v_.ellipse(x,y+a*.12,a*.7,a*.5,0,0,7);v_.fill()}
+    /* tube: cilia, all waving you along */
+    if(r.hair>.4&&r.k>.2)for(let j=0;j<20;j++){const q=.505+j/20*.49,p=rim_(r,q),w=Math.sin(t*5-r.z*.02+j*.5)*.4,dx=200-p[0],dy=r.mid-p[1],l=Math.hypot(dx,dy)||1,n=30*r.k*r.hair;v_.strokeStyle=`rgba(255,226,206,${.5+.25*hash(j+r.id)})`;v_.lineWidth=Math.max(1,4.2*r.k);v_.beginPath();v_.moveTo(p[0],p[1]);v_.quadraticCurveTo(p[0]+dx/l*n*.6,p[1]+dy/l*n*.6,p[0]+dx/l*n-dy/l*n*w,p[1]+dy/l*n+dx/l*n*w);v_.stroke()}
+    /* wet shine, and the odd drip from the roof */
+    {const a=rim_(r,.6),b=rim_(r,.655),e=rim_(r,.7);v_.strokeStyle='rgba(255,246,240,.2)';v_.lineWidth=8*r.k;v_.beginPath();v_.moveTo(a[0]+12*r.k,a[1]+10*r.k);v_.quadraticCurveTo(b[0]+12*r.k,b[1]+12*r.k,e[0],e[1]+13*r.k);v_.stroke()}
+    if(h0<.3&&r.hw<200){const p=rim_(r,.62+h0*.85),l=(34+hash(r.id*3)*52+(calm?0:Math.sin(t*1.7+r.id)*8))*r.k;v_.fillStyle='rgba(255,232,224,.5)';v_.beginPath();v_.moveTo(p[0]-9*r.k,p[1]);v_.quadraticCurveTo(p[0]-2*r.k,p[1]+l*.5,p[0]-4.5*r.k,p[1]+l);v_.arc(p[0],p[1]+l,4.8*r.k,Math.PI,0,true);v_.quadraticCurveTo(p[0]+2*r.k,p[1]+l*.5,p[0]+9*r.k,p[1]);v_.fill()}}
+  /* glow from the egg */
+  const g=v_.createRadialGradient(200,ey,er*.5,200,ey,er+150);g.addColorStop(0,'rgba(255,214,120,.75)');g.addColorStop(.45,'rgba(255,170,90,.24)');g.addColorStop(1,'rgba(255,150,90,0)');v_.fillStyle=g;v_.fillRect(-20,-20,W+40,H+40);c.drawImage(vc,-20,-20,vw/VS,vh/VS)}
+/* the egg, in its jelly coat with a crown of small cells */
+function egg(now,er,ey){const t=calm?0:now*.0004,n=18;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+t,x=200+Math.cos(a)*er*1.2,y=ey+Math.sin(a)*er*1.2,q=er*(.17+.035*Math.sin(i*2.3+t*9));c.fillStyle='#e8875a';c.beginPath();c.arc(x,y,q,0,7);c.fill();c.fillStyle='#ffb98a';c.beginPath();c.arc(x-q*.2,y-q*.25,q*.66,0,7);c.fill();c.fillStyle='#c25a4a';c.beginPath();c.arc(x,y,q*.24,0,7);c.fill()}
+  c.fillStyle='rgba(255,240,206,.72)';c.beginPath();c.arc(200,ey,er*1.11+(calm?0:Math.sin(now*.003)*er*.015),0,7);c.fill();const g=c.createRadialGradient(200-er*.3,ey-er*.4,er*.05,200,ey,er);g.addColorStop(0,'#fff6d4');g.addColorStop(.5,'#ffce6b');g.addColorStop(1,'#e88f3c');c.fillStyle=g;c.beginPath();c.arc(200,ey,er,0,7);c.fill();
+  c.fillStyle='rgba(214,110,44,.42)';c.beginPath();c.arc(200+er*.16,ey+er*.14,er*.34,0,7);c.fill();c.fillStyle='rgba(160,62,30,.55)';c.beginPath();c.arc(200+er*.2,ey+er*.17,er*.12,0,7);c.fill()}
+/* the lane: a slick of mucus down the middle, pale so you can read what is on it */
+function lane(dv){const zf=1500,zn=-85,wob=(z,s)=>s*(104+5*Math.sin((z+G.dist)*.031+s));c.globalAlpha=Math.max(0,1-dv*1.6);const path=w=>{c.beginPath();for(let z=zn;z<=zf;z+=z<300?28:110)c.lineTo(SX(wob(z,-1)-w,z),SY(z));for(let z=zf;z>=zn;z-=z<=300?28:110)c.lineTo(SX(wob(z,1)+w,z),SY(z));c.closePath()};
+  c.fillStyle='rgba(255,206,196,.34)';path(9);c.fill();c.fillStyle='rgba(255,214,204,.74)';path(0);c.fill();
+  for(let i=0;i<22;i++){const z=i*RING-(G.dist%RING),k=K(z),id=Math.floor(G.dist/RING)+i;if(z<zn)continue;c.strokeStyle=id%2?'rgba(226,112,122,.34)':'rgba(255,246,240,.6)';c.lineWidth=(id%2?7:3.5)*k;c.beginPath();c.moveTo(SX(-98,z),SY(z));c.quadraticCurveTo(200,SY(z)+15*k,SX(98,z),SY(z));c.stroke();
+   if(hash(id*5)<.55){const x=(hash(id*11)-.5)*150;c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(SX(x,z+20),SY(z+20),13*k,4.5*k,0,0,7);c.fill()}}c.globalAlpha=1}
+/* bits adrift in the fluid */
+function drift(){for(let i=0;i<20;i++){const z=900-((G.dist*1.25+i*173)%990),k=K(z),x=(hash(i*3.3+1)-.5)*330,y=SY(z)-(40+hash(i*7.7)*230)*k,q=(3+hash(i*1.9)*6)*k;c.strokeStyle=`rgba(255,240,232,${.5*clamp((900-z)/300,0,1)})`;c.lineWidth=1.6*k+.3;c.beginPath();c.arc(SX(x,z),y,q,0,7);c.stroke();c.fillStyle='rgba(255,240,232,.14)';c.fill()}}
 function draw(now){
   c.setTransform(sc,0,0,sc,0,0);const hz=HZ(),sh=G.shake>0&&!calm?G.shake*14:0;if(sh)c.translate((R()-.5)*sh,(R()-.5)*sh);
-  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5d1022');g.addColorStop(.3,'#a42a3c');g.addColorStop(1,'#7a1a2c');c.fillStyle=g;c.fillRect(-20,-20,W+40,H+40);
-  /* egg on the horizon grows as you get closer */
-  const pr=G.mode==='demo'?.35:clamp(G.lt/40,0,1),dv=G.mode==='dive'||G.mode==='done'&&G.n>0?clamp((G.dt||0)/1.7,0,1):0,er=46+pr*44+dv*dv*520,ey=hz-er*.35+dv*dv*H*.35;
-  c.fillStyle='#ffce6b30';c.beginPath();c.arc(200,ey,er*1.18+Math.sin(now*.003)*3,0,7);c.fill();
-  g=c.createRadialGradient(200-er*.3,ey-er*.4,er*.05,200,ey,er);g.addColorStop(0,'#fff3c8');g.addColorStop(.5,'#ffce6b');g.addColorStop(1,'#e88f3c');c.fillStyle=g;c.beginPath();c.arc(200,ey,er,0,7);c.fill();
-  /* track */
-  const zf=1500,zn=-85;if(dv<.6){c.globalAlpha=1-dv*1.6;c.fillStyle='#ffc4b4';c.beginPath();c.moveTo(SX(-104,zf),SY(zf));c.lineTo(SX(104,zf),SY(zf));c.lineTo(SX(104,zn),SY(zn));c.lineTo(SX(-104,zn),SY(zn));c.fill();
-  const q=150,dd=G.dist%(q*2);c.fillStyle='#ffb3a2';for(let z=zn-(q*2)+ (q*2-dd)-q*2;z<zf;z+=q*2){const a=Math.max(zn,z),b=Math.min(zf,z+q);if(b<=a)continue;c.beginPath();c.moveTo(SX(-104,a),SY(a));c.lineTo(SX(104,a),SY(a));c.lineTo(SX(104,b),SY(b));c.lineTo(SX(-104,b),SY(b));c.fill()}
-  for(const s of[-1,1]){c.fillStyle='#e8604c';for(let z=zf;z>zn;z-=75){const zz=z-(G.dist%75),k=K(zz);if(zz<zn)continue;c.beginPath();c.ellipse(SX(s*110,zz),SY(zz)-7*k,17*k,21*k,0,0,7);c.fill();c.fillStyle=c.fillStyle==='#e8604c'?'#d24a3c':'#e8604c'}}}c.globalAlpha=1;
+  /* the egg at the end of the tunnel grows as you get closer */
+  const pr=G.mode==='demo'?.35:clamp(G.lt/40,0,1),dv=G.mode==='dive'||G.mode==='done'&&G.n>0?clamp((G.dt||0)/1.7,0,1):0,er=24+Math.pow(pr,1.5)*58+dv*dv*560,ey=hz-er*.3+dv*dv*H*.35;
+  tunnel(now,er,ey);egg(now,er,ey);if(dv<.6)lane(dv);if(!dv)drift();
   for(const b of G.b){const k=K(b.z);c.fillStyle='#0f4fb0';c.beginPath();c.ellipse(SX(b.x,b.z),SY(b.z)-14*k,3.4*k+1,11*k+1,0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.ellipse(SX(b.x,b.z),SY(b.z)-15*k,1.6*k+.5,7*k,0,0,7);c.fill()}
   const L=G.items.filter(x=>!x.dead||x===G.killer).sort((a,b)=>b.z-a.z);let drawn=false;
   for(const e of L)if(e.k==='wall')wall(e);
@@ -235,6 +276,7 @@ function hud(){c.textBaseline='middle';const w=92,y=H-46;
   AREA.forEach((a,i)=>{const l=G.lv[i]?G.lv[i].l:null,x=8+i*97;c.fillStyle=l===null?'#260610b0':l>=OK?'#0e9a76':'#b3121f';c.beginPath();c.roundRect(x,y,w,40,10);c.fill();
     txt(a,x+w/2,y+12,12,'#ffffffd8',null,w-8,'Rubik,sans-serif');txt(l===null?'nothing yet':G.lv[i].n,x+w/2,y+28,l===null?12:14,'#fff',null,w-10,l===null?'Rubik,sans-serif':'700 Rubik,sans-serif'.slice(4))});
   const pr=clamp(G.lt/40,0,1),ty=top();c.fillStyle='#260610cc';c.beginPath();c.roundRect(14,ty,84,10,5);c.fill();c.fillStyle='#3d95ff';c.beginPath();c.roundRect(14,ty,Math.max(10,84*pr),10,5);c.fill();c.fillStyle='#ffce6b';c.beginPath();c.arc(100,ty+5,9,0,7);c.fill();
+  {const p=along(G.lt),s=PLACE.find(x=>p<x[0])[1],y=ty+(G.leg>1?46:18);c.fillStyle='#260610cc';c.beginPath();c.roundRect(14,y,112,24,8);c.fill();txt(G.leg>1&&s==='Fallopian tube'?'The other tube':s,70,y+13,14,'#fbe9cb',null,102,'Rubik,sans-serif')}
   if(G.leg>1){c.fillStyle='#260610cc';c.beginPath();c.roundRect(14,ty+18,150,24,8);c.fill();txt(`Leg ${G.leg}   Pot ${G.pot.toLocaleString('en-US')}`,89,ty+31,15,'#ffce6b',null,140,'Rubik,sans-serif')}
   if(G.msgT>0){c.globalAlpha=clamp(G.msgT*3,0,1);txt(G.msg,200,H*(G.low?.57:.36),27,'#fff','#2c0a12',370);c.globalAlpha=1}}
 /* ---------- INPUT ---------- */
