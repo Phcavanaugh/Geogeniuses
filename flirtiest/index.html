@@ -86,7 +86,7 @@ body:has(#val.on) #info{top:60px;right:8px}
 <ul id="tl"></ul></div></section>
 <section class="screen on" id="title"><div class="in">
 <div><h1>Survival of the Flirtiest</h1><p>12,000 Years of Bad Decisions</p></div>
-<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better, then swim through the one you want. Keyboard: arrows.</p>
+<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Keyboard: arrows.</p>
 <button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button><button class="quiet" id="jump3">Test: jump to the Copper Age</button><button class="quiet" id="jump2">Test: First farms, born rich and famous</button></div>
 </div></section>
 <style>
@@ -136,10 +136,10 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=10"></script>
-<script src="farm.js?v=9"></script>
-<script src="copper.js?v=9"></script>
-<script src="swarm.js?v=1"></script>
+<script src="valley.js?v=11"></script>
+<script src="farm.js?v=11"></script>
+<script src="copper.js?v=11"></script>
+<script src="swarm.js?v=11"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
