@@ -136,8 +136,8 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=7"></script>
-<script src="farm.js?v=7"></script>
+<script src="valley.js?v=8"></script>
+<script src="farm.js?v=8"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -317,7 +317,7 @@ const FEEL={fast:'You run faster.',slow:'You walk slower.',rapid:'You throw fast
 const SEASON=[
  {h:'Make a name before dark',p:['You have one day, about four minutes. Five women live in this valley. When one says yes, you guard the egg right then and your son is born.','Status gets you a conversation. Hunting shows Strength, painting and stealing stones from the bear show Wits, jokes and gifts show Charm, and feeding the camp and staying in one piece show Health.','Each name tag says what she admires. Get famous for that and she says yes on the spot. If you are famous for something else, bring her what she wants.','Boys starve if you do not feed them. Women leave if you neglect them, sleep around, or let your rival get close. The sons stay yours either way.'],
   perk:{shield:'for taking down something huge. Blocks one hit each round.',scan:'for your painting. Shows hidden traits.',rapid:'for four kills. You shoot quicker.'}},
- {h:'Same valley, 2,000 years later',p:['The ice is gone and somebody invented farming. You have one growing season, about four minutes, and five new women to win over.','Plant grain, water it from the lake, and throw stones at whatever tries to eat it. Bake bread. Walk up slowly to a goat and offer it grain. Men by the field and the oven will work for you if you can pay them. If you are feeling brave, there is a bull.','The bull and the thieves are for Strength. Harvests, hired men, honey and the stone circle are for Wits. Goats, jokes and gifts are for Charm. Sharing bread, filling the pen and not getting hurt are for Health.','Feed your boys. Look after the women, or they will leave. The sons stay yours either way.'],
+ {h:'Same valley, 2,000 years later',p:['The ice is gone and somebody invented farming. You have one growing season, about four minutes, and five new women to win over.','Plant grain, water it from the lake, and throw stones at whatever tries to eat it. If you run out, a little wild grain grows around the valley. Bake bread. Walk up slowly to a goat and offer it grain. Men by the field and the oven will work for you if you can pay them. If you are feeling brave, there is a bull.','The bull and the thieves are for Strength. Harvests, hired men, honey and the stone circle are for Wits. Goats, jokes and gifts are for Charm. Sharing bread, filling the pen and not getting hurt are for Health.','Feed your boys. Look after the women, or they will leave. The sons stay yours either way.'],
   perk:{shield:'for taming the bull. Blocks one hit each round.',scan:'for finishing the stone circle. Shows hidden traits.',rapid:'for driving off five thieves. You shoot quicker.'}}];
 /* five women who do not all admire the same thing */
 function mkFolk(){let best,bs=-9;for(let k=0;k<25;k++){const t=mkFolk1(),a=t.folk.map(admire),n=new Set(a.flat()).size-Math.max(0,a.filter(x=>!x.length).length-1)*2;if(n>bs){bs=n;best=t}}return best}
