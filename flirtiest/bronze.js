@@ -8,8 +8,6 @@ const ST=0,WI=1,CH=2,HE=3;
 const FORGE=[13.5,3],ANVIL=[17,7],MINE=[28,-4],QUAY=[19.5,-16.5],MARKET=[-7.5,18],BRICKS=[4,31],ESTATE=[25,24],CANAL=[24,11.5],YARD=[-23,4],CAMP=[-28,42],ZIG=[-24,-34],GATE=[-13.6,-19.3],SCRIBE=[-8,-26.5],RING=[2,-41],CARGO=[[19,-13],[7,-20],[-5,-19],[-10.5,-15.5]];
 const TUNE={work:2.6,pay:{serf:1,other:2},dig:1.4,free:6,estate:12,guard:3,wage:2,shift:14,guards:{lord:4,other:2},
  mix:{speed:.95,up:.22,zone:.17,smith:.26},                     // pouring tin: needle speed, how much faster each pour, size of the green zone
- spar:[{t:1,hits:2,slips:2},{t:.88,hits:3,slips:2},{t:.78,hits:3,slips:2}],   // t: seconds to answer each move
- champ:{t:.8,end:.55,hits:6,slips:0,feint:.28},                  // the king's champion: one mistake and it is over
  tablet:[3,4,5],raids:[46,86,126,166,202],stock:8};
 const NAME={serf:'Serf',free:'Free man',soldier:'Soldier',smith:'Bronze smith',trader:'Merchant',lord:'Lord'};
 let V,stn,mode,estate,court,wins,champ,canal,lines,poured,sold,drove,raidN,deals,worked,guards,workers,traders,fighters,foreman,keeper,scribeP,esc,shipM,waterM,gateM,chiefA,mirrors,hauls;
@@ -28,8 +26,8 @@ const house=(w,trim,tall)=>[...brick(5,2.8,4.4,w,0,1.2,0),[box(5.04,.28,4.44),tr
 const stall=(c,w=3.6)=>[...[-w/2+.2,w/2-.2].flatMap(x=>[-.9,.9].map(z=>[cyl(.06,.07,2.3,5),'#6b4630',m4(x,1.1,z)])),[box(w,.08,2.5),c,m4(0,2.3,0,.12)],[box(w,.3,.05),'#fbe9cb',m4(0,2.05,1.25)],[box(w-.7,.12,.9),'#94653d',m4(0,.85,.5)],[box(w-.7,.75,.06),'#7a4f30',m4(0,.45,.92)]];
 
 /* ---------- small games ---------- */
-const stop=()=>{if(mode?.k==='duel')rest(mode.o);mode=null;gauge(null);pad(null)};
-function busy(){const m=mode;if(!m)return null;if(m.k==='mix')return{t:'Pour',go:tip};if(m.k==='duel')return{t:'Give up',go:()=>lost(true)};if(m.k==='tablet')return{t:'Walk away',go:stop};return{t:{work:'Hauling bricks',dig:'Digging',canal:'Clearing the canal'}[m.k],go(){}}}
+const stop=()=>{mode=null;gauge(null);pad(null)};
+function busy(){const m=mode;if(!m)return null;if(m.k==='mix')return{t:'Pour',go:tip};if(m.k==='tablet')return{t:'Walk away',go:stop};return{t:{work:'Hauling bricks',dig:'Digging',canal:'Clearing the canal'}[m.k],go(){}}}
 /* bronze: stop the needle in the green, three times */
 function mixStart(){if(V.bag.copper<2||V.bag.tin<1)return;V.bag.copper-=2;V.bag.tin--;hud();mode={k:'mix',at:FORGE,v:0,d:1,n:0,ok:0,t:0};zone();say('Pour tin in the green','Three pours. Each good one makes a bronze.',2.2)}
 function zone(){const w=(stn==='smith'||V.st[WI]>=7)?TUNE.mix.smith:TUNE.mix.zone;mode.lo=.12+R()*(.76-w);mode.hi=mode.lo+w}
@@ -37,32 +35,26 @@ function tip(){const m=mode;if(V.real<(m.nt||0))return;m.nt=V.real+.3;const hit=
   const k=m.ok;stop();if(!k){say('That is just hot copper',fail(WI,2),2.2);return}poured+=k;V.bag.bronze+=k;V.pts('cast');hud();gain(WI,Math.max(2,(k===3?12:k===2?8:4)-(hauls++>>1)),k===3?'A perfect cast':`${k} bronze`,k===3?'3 bronze. The smith pretends not to look.':'')}
 /* work for silver. A serf keeps one in three. */
 function workDone(){stop();const n=stn==='serf'?TUNE.pay.serf:TUNE.pay.other;worked++;V.bag.silver+=n;if(worked%2)V.bag.bread++;V.pts('dig');hud();K(700,500,.1,'triangle',.08);say(`${n} silver${worked%2?' and a loaf':''}`,stn==='serf'?'The lord keeps the other two.':'Honest pay. It was heavy.',1.5)}
-/* a fight: watch which sword lights up and block that side, or strike when he drops his guard */
-const moves=['left','open','right'];
-function duel(o,c,name){const a=Math.atan2(V.x-o.x,V.z-o.z);mode={k:'duel',o,c,name,at:[o.x,o.z],px:o.x+Math.sin(a)*(c.slips?3.3:4),pz:o.z+Math.cos(a)*(c.slips?3.3:4),ph:'wait',t:1.5,hits:0,slips:0,n:0,since:0};o.a=a;
-  pad({b:['Block left','Strike','Block right'],go:answer});say(name,c.slips?'Block the sword that lights up. Strike when he drops both.':'One mistake and it is over. No hints.',2.2);K(160,120,.4,'sawtooth',.06)}
-const rest=o=>{o.pose=null;o.s.forEach(s=>s.lit.visible=false)};
-function show(o,m){o.pose=m===1?[[0,0,1.3],[0,0,-1.3]]:m===0?[[-.5,0,0],[-2.7,0,-.25]]:[[-2.7,0,.25],[-.5,0,0]];o.s[0].lit.visible=m===2;o.s[1].lit.visible=m===0}
-function next(){const m=mode,c=m.c;m.n++;m.mv=m.since>=3||R()<.34&&m.since>0?1:R()<.5?0:2;m.since=m.mv===1?0:m.since+1;const t=c.end?lerp(c.t,c.end,m.hits/(c.hits-1)):c.t;m.T=t;
-  m.fake=c.feint&&m.n>2&&R()<c.feint?(m.mv+1+(R()<.5?1:0))%3:null;m.ph=m.fake===null?'tell':'fake';m.t=m.fake===null?t:.2;show(m.o,m.fake??m.mv);if(c.slips)pad.cue(['He swings left','He is open','He swings right'][m.mv]);K([300,500,300][m.fake??m.mv],[260,700,260][m.fake??m.mv],.08,'square',.04)}
-function answer(i){const m=mode;if(!m)return;if(m.k==='tablet')return press(i);if(m.k!=='duel'||m.ph==='wait')return;if(m.ph==='fake'||i!==m.mv)return slip();
-  rest(m.o);if(i===1){m.hits++;K(220,90,.2,'sawtooth',.09);puff(m.o.x,ground(m.o.x,m.o.z)+1.3,m.o.z,'#ffce6b',8);m.o.pose=[[.5,0,.3],[.5,0,-.3]];if(m.hits>=m.c.hits)return beat()}else{K(1200,700,.12,'square',.06);puff((V.x+m.o.x)/2,ground(V.x,V.z)+1.5,(V.z+m.o.z)/2,'#fff6c0',5)}
-  m.ph='wait';m.t=m.c.slips?.5+R()*.35:.3+R()*.45;pad.cue(`${m.hits} of ${m.c.hits}`)}
-function slip(){const m=mode;m.slips++;V.hurt=.8;K(140,50,.3,'sawtooth',.1);if(m.slips>m.c.slips)return lost();rest(m.o);m.ph='wait';m.t=.9;pad.cue(`Hit. ${m.c.slips-m.slips+1} more and you lose`)}
-function beat(){const m=mode;stop();if(m.c===TUNE.champ){champ=true;V.champ=true;V.perks.legend=true;V.pts('champion');V.bag.silver+=8;hud();K(300,1200,.9,'triangle',.12);gain(ST,32,'You beat the king\'s champion','8 silver. Today the legendary path is open from the first fork.')}
-  else{wins++;V.pts('wrestle');K(300,800,.3,'triangle',.1);let x=wins>2?'The king\'s champion heard about it.':'The next one is better.';if(wins===3&&stn==='serf'){stn='soldier';x='The army buys your freedom. You are a soldier.'}gain(ST,[8,10,12][wins-1],`You beat ${m.o.name}`,x)}}
-function lost(quit){const m=mode,big=m.c===TUNE.champ;stop();V.lick=V.time+(big?8:10);const t=fail(ST,quit?2:big?5:3);say(quit?'You lay down your sword':big?'The champion wins':`${m.o.name} wins`,big&&!quit?`You landed ${m.hits} of ${m.c.hits}. Nobody has ever landed ${m.c.hits}. ${t}`:t,2.8)}
+/* fights are in fight.js. This is the card before one, and what winning or losing does. */
+const answer=i=>{if(mode?.k==='tablet')press(i)};
+const armed=(p,hand)=>{const b=blade(1,V.sword||p.foe?'#e0a94f':'#9a6b42');p.hs[hand].add(b.g);p.glow=b.lit};
+function duel(n){const o=fighters[n],big=n===3,hp=Math.round(100+(V.st[HE]-5)*6+(V.guardS?25:0)),dmg=1+(V.st[ST]-5)*.05+(V.sword?.2:0);
+  const go=()=>{close();window.valley.fight(H,{at:YARD,foe:o,name:big?`${o.name}, the champion`:o.name,title:big?'The champion':`Fight ${n+1} of 3`,lv:n,coach:n<2,fur:big?'#ffce3d':'#d9c19a',wear:['#2c4a86','#2f6b4f','#5a3a78','#1d1a22'][n],big:[1,1.05,1.1,1.25][n],arm:armed,me:{hp,dmg,pow:1+(V.st[WI]-5)*.06},crowd:[...fighters,...V.pool,...traders,foreman,keeper,scribeP,...workers,...V.folk,V.riv,...V.kids.filter(k=>!k.dead)],done:(win,clean,quit,left)=>win?beat(n,clean):lost(n,quit,left)})};
+  ask(o,{name:big?`${o.name}, the king's champion`:o.name,sub:big?'Nobody has beaten him':`Fight ${n+1} of 3`,pic:o.m,line:big?'I have a boat waiting. This will not take long.':['First time? Hold the pointed end away from you.','I watched you fight him. I have some notes.','I am told you are good. I am told a lot of things.'][n],
+    note:'<b>Hit</b> beats Heavy, because it is faster.<br><b>Block</b> beats Hit, and leaves him open.<br><b>Heavy</b> beats Block.<br>After three hits he swings back, so be ready to block.<br>Hits and blocks fill the blue bar. When it is full, press <b>Special</b>.',ch:[['Fight',go],['Not today',close,1]]})}
+function beat(n,clean){K(300,800,.3,'triangle',.1);if(n===3){champ=true;V.champ=true;V.perks.legend=true;V.pts('champion');V.bag.silver+=8;hud();K(300,1200,.9,'triangle',.12);gain(ST,32,'You beat the king\'s champion','8 silver. Today the legendary path is open from the first fork.');return}
+  wins=n+1;V.pts('wrestle');let x=wins>2?'The king\'s champion heard about it.':'The next one is better.';if(wins===3&&stn==='serf'){stn='soldier';x='The army buys your freedom. You are a soldier.'}gain(ST,[8,10,12][n]+(clean?4:0),clean?`Flawless. You beat ${fighters[n].name}`:`You beat ${fighters[n].name}`,x)}
+function lost(n,quit,left){V.lick=V.time+(n===3?8:10);const t=fail(ST,quit?2:n===3?5:3);say(quit?'You walk away':`${fighters[n].name} wins`,n===3&&!quit?`He had ${Math.max(1,Math.round(left*100))}% left. ${t}`:t,2.8)}
 /* writing: repeat what the scribe presses */
 function tablet(){mode={k:'tablet',at:SCRIBE,px:V.x,pz:V.z,r:0,q:[],i:0,ph:'wait',t:1};pad({b:['Reed','Bird','Sun'],go:answer});row();say('Copy the signs','Watch, then repeat them in order.',1.8)}
 const row=()=>{const m=mode;m.q=Array.from({length:TUNE.tablet[m.r]},()=>R()*3|0);m.i=0;m.ph='show';m.t=.9;pad.cue('Watch')};
 function press(i){const m=mode;if(m.ph!=='read')return;pad.lit(i);K([300,420,560][i],[300,420,560][i],.14,'triangle',.08);if(i!==m.q[m.i]){stop();V.lick2=V.time+5;say('The scribe sighs',`That says "goat soup". ${fail(WI,2)}`,2.4);return}
   if(++m.i<m.q.length)return;m.r++;if(m.r<TUNE.tablet.length){pad.cue('Good. A longer one.');const r=row;m.ph='gap';m.t=.9;m.nx=r;return}
   stop();lines=true;V.perks.scan=true;V.pts('wheel');gain(WI,16,'You can write','You sign your name on a wall. It is the first graffiti.')}
-function play(d){const m=mode;if(!m)return;m.t+=m.k==='duel'||m.k==='tablet'?-d:d;
-  if(m.k==='duel'||m.k==='tablet'){V.x=lerp(V.x,m.px,.2);V.z=lerp(V.z,m.pz,.2);V.vx=V.vz=0;V.inv=V.time+1;const o=m.k==='duel'?m.o:scribeP,ty=Math.atan2(-(o.x-V.x),-(o.z-V.z));V.yaw+=Math.atan2(Math.sin(ty-V.yaw),Math.cos(ty-V.yaw))*.2;V.pit=lerp(V.pit,m.k==='duel'?.16:0,.2)}
+function play(d){const m=mode;if(!m)return;m.t+=m.k==='tablet'?-d:d;
+  if(m.k==='tablet'){V.x=lerp(V.x,m.px,.2);V.z=lerp(V.z,m.pz,.2);V.vx=V.vz=0;V.inv=V.time+1;const o=scribeP,ty=Math.atan2(-(o.x-V.x),-(o.z-V.z));V.yaw+=Math.atan2(Math.sin(ty-V.yaw),Math.cos(ty-V.yaw))*.2;V.pit=lerp(V.pit,0,.2)}
   else if(!near(m.at,4.6)){stop();say('You walked off','',1);return}
-  if(m.k==='duel'){if(m.t>0)return;if(m.ph==='wait')next();else if(m.ph==='fake'){m.ph='tell';m.t=m.T;show(m.o,m.mv);K(600,300,.06,'square',.04)}else slip()}
-  else if(m.k==='tablet'){if(m.t>0)return;if(m.ph==='gap'){m.nx()}else if(m.ph==='show'){if(m.i<m.q.length){pad.lit(m.q[m.i]);K([300,420,560][m.q[m.i]],[300,420,560][m.q[m.i]],.2,'triangle',.08);m.i++;m.t=.52}else{m.ph='read';m.i=0;pad.cue('Your turn')}}}
+  if(m.k==='tablet'){if(m.t>0)return;if(m.ph==='gap'){m.nx()}else if(m.ph==='show'){if(m.i<m.q.length){pad.lit(m.q[m.i]);K([300,420,560][m.q[m.i]],[300,420,560][m.q[m.i]],.2,'triangle',.08);m.i++;m.t=.52}else{m.ph='read';m.i=0;pad.cue('Your turn')}}}
   else if(m.k==='mix'){const s=TUNE.mix.speed+m.n*TUNE.mix.up;m.v+=m.d*s*d;if(m.v>1){m.v=1;m.d=-1}if(m.v<0){m.v=0;m.d=1}gauge({v:m.v,lo:m.lo,hi:m.hi,done:m.n/3,label:`Pour ${m.n+1} of 3`})}
   else{if((m.t*3|0)!==m.b){m.b=m.t*3|0;K(200+R()*80,110,.06,'square',.05);puff(V.x-Math.sin(V.yaw)*1.6,ground(V.x,V.z)+1,V.z-Math.cos(V.yaw)*1.6,m.k==='dig'?'#57cdb0':'#b98a5e',3)}
     if(m.k==='canal')gauge({v:m.t/7,done:m.t/7,label:'Clearing the canal'});
@@ -135,7 +127,7 @@ const me={
  build(v){V=v;stn=v.o.stn||'serf';estate=stn==='lord';mode=null;court=champ=canal=lines=false;wins=poured=sold=drove=raidN=deals=worked=mirrors=hauls=0;esc=null;guards=[];gauge(null);pad(null);
   const nm=[...(v.o.men||[])],name=()=>nm.pop()||['Belu','Lykos','Ramun','Doros','Anshar','Kuri'][R()*6|0],look=(b=R()<.6)=>({skin:R()*6|0,hair:R()*5|0,style:R()*4|0,nose:R()*3|0,jaw:R()*3|0,beard:b,bg:R()*4|0});
   const man=(x,z,fur,big=1.02,k=look())=>{const n=name(),b=person(k,fur,big);H.scene.add(b.g);return{...b,name:n,m:{name:n,t:[],k},x,z,a:Math.atan2(-x,-z),ph:R()*6,sp:0,cd:0}};
-  const arm=p=>{p.s=p.hs.map(l=>{const b=blade(1.05);l.add(b.g);return b});return p};
+  const arm=p=>{const b=blade(1,'#e0a94f',false);p.hs[0].add(b.g);return p};
   for(const[x,z,ry,w,t,h]of[[-8,-3,1.1,'#d99e6e','#2a6fb0',1],[7,-7,-.7,'#e9c79a','#c9485b',0],[-2.5,-11,.1,'#c98a5c','#e0a13a',1],[-15,-1.5,1.4,'#e9c79a','#2f8f8a',0]]){put(mesh(house(w,t,h)),x,z,ry);solid(x,z,3.1)}
   /* ziggurat and palace gate */
   {const p=[],W=[22,16.5,11.5,7],c=['#c98a5c','#d99e6e','#e3b184','#2a6fb0'];let y=-2;W.forEach((w,i)=>{const h=i?3.4:5.4;p.push([box(w,h,w),c[i],m4(0,y+h/2,0)],[box(w+.3,.35,w+.3),'#a5563a',m4(0,y+h,0)]);for(let k=0;k<w/2.4-1;k++)for(const s of[1,-1]){p.push([box(.5,h-.6,.3),'#b87a4e',m4((k-(w/2.4-2)/2)*2.4,y+h/2,s*w/2)],[box(.3,h-.6,.5),'#b87a4e',m4(s*w/2,y+h/2,(k-(w/2.4-2)/2)*2.4)])}y+=h});
@@ -188,14 +180,14 @@ const me={
   if(near(MINE,5))return{t:'Dig copper',go:()=>{mode={k:'dig',at:MINE,t:0}}};
   if(near(CANAL,4)&&!canal)return{t:'Clear the canal',go:()=>{mode={k:'canal',at:[V.x,V.z],t:0}}};
   if(near(ESTATE,5)&&!estate)return stn==='serf'?{t:'Serfs cannot own land',go(){say('You are on the list of things this land comes with','Buy your freedom at the brickworks.',2.6)}}:{t:`Buy the estate (${TUNE.estate} silver)`,go:()=>{if(V.bag.silver<TUNE.estate){say('Not yet',`It costs ${TUNE.estate} silver.`,2);return}V.bag.silver-=TUNE.estate;estate=true;stn='lord';V.pts('claim');hud();gain(WI,8,'You are a lord','Men will work your fields, and you can keep up to four guards.');K(300,900,.5,'triangle',.1)}};
-  if(near(YARD,6.2)&&!champ){const o=fighters[wins];if((V.lick||0)>V.time)return{t:'Catch your breath',go(){}};return wins<3?{t:`Fight ${o.name} (${wins+1} of 3)`,go:()=>duel(o,TUNE.spar[wins],o.name)}:{t:"Challenge the king's champion",go:()=>duel(fighters[3],TUNE.champ,`${fighters[3].name}, the king's champion`)}}
+  if(near(YARD,6.2)&&!champ){const o=fighters[wins];if((V.lick||0)>V.time)return{t:'Catch your breath',go(){}};return wins<3?{t:`Fight ${o.name} (${wins+1} of 3)`,go:()=>duel(wins)}:{t:"Challenge the king's champion",go:()=>duel(3)}}
   if(dist(scribeP,V)<3.2&&!lines)return(V.lick2||0)>V.time?{t:'He is fixing what you wrote',go(){}}:{t:'Learn to write',go:tablet};
   if(near(V.wallP,4.5))return{t:'Look at the old painting',go:()=>say(V.o.painted?'Your ancestor is a tourist attraction':'Very old. Very full of himself.',V.o.painted?'A boy is charging people to look. You do not get a discount.':'Not one of yours. You can tell by the good technique.',3.2)};
   if(near(RING,5))return{t:'Look at the stones',go:()=>say('One has fallen over','A priest is explaining what it means. He is guessing.',3)};
   if(near([0,0],4)){if(V.bag.bread>=3)return{t:'Share 3 bread with everyone',go:()=>{V.bag.bread-=3;V.pts('feast');gain(HE,step_([9,8,7,6,5,5,4],V.feasts++),'You fed the street','They will remember this until lunch tomorrow.');K(400,600,.2,'triangle',.08)}};if(V.time>60)return{t:'End the day early',go:()=>V.time=H.DAY}}
   return null},
  strike(s,a){s.l=9;H.scene.remove(s.m);hit(a,V.dmg)},
- think(a,d){const D=dist(V,a),away=Math.atan2(a.x-V.x,a.z-V.z);let sp=0,ts=2,to=a.ta;a.tm-=d;const on=mode&&(mode.k==='duel'||mode.k==='tablet');
+ think(a,d){const D=dist(V,a),away=Math.atan2(a.x-V.x,a.z-V.z);let sp=0,ts=2,to=a.ta;a.tm-=d;const on=mode?.k==='tablet';
   if(a.cargo){if(!esc)return;const t=CARGO[esc.i];to=Math.atan2(t[0]-a.x,t[1]-a.z);if(Math.hypot(t[0]-a.x,t[1]-a.z)<1.2){if(++esc.i>=CARGO.length){escDone();return}}const thr=V.an.some(b=>b.car&&!b.dead&&b.st==='in'&&dist(b,a)<9);sp=D>17||thr?0:2.5;esc.s+=a.sp*d;if(D>17&&!esc.far){esc.far=1;say('The donkey is waiting for you','',1.4)}if(D<14)esc.far=0;if(esc.amb.length&&esc.s/esc.len>esc.amb[0]){esc.amb.shift();const q=R()*6.28;for(let i=0;i<(estate?3:2);i++)bandit(a.x+Math.sin(q+i*.4)*21,a.z+Math.cos(q+i*.4)*21,{car:1});say('Ambush','They want the crates.',1.6);K(500,250,.3,'triangle',.08)}}
   else if(a.kind==='chief'){if(a.st==='charge'){sp=a.run;to=away+PI;ts=1.8;if(D<a.r+.9&&V.inv<V.time){a.ouch='The chief got you';hurt(a)}if(a.st==='charge'&&(a.tm<0||Math.hypot(a.x-a.hx,a.z-a.hz)>32)){a.st='calm';a.tm=5}}else if(a.st==='calm'){sp=2.4;to=Math.atan2(a.hx-a.x,a.hz-a.z);if(a.tm<0)a.st='graze'}else if(D<10&&V.inv<V.time){a.st='charge';a.tm=7;say('The bandit chief','Throw, sidestep, repeat.',2);K(110,60,.8,'sawtooth',.12)}else{if(a.tm<0){a.tm=3+R()*3;a.go=R()<.5;to=Math.hypot(a.x-a.hx,a.z-a.hz)>3?Math.atan2(a.hx-a.x,a.hz-a.z):R()*6.28}sp=a.go?a.walk:0}}
   else if(a.kind==='raider'){ts=5;if(a.st==='gone'){sp=a.run;to=away;if(a.tm<0||D>46){H.scene.remove(a.g);a.dead=a.got=a.rm=1;a.fall=1}}
@@ -206,15 +198,14 @@ const me={
   a.ta=to;turn(a,to,ts*d);a.sp=lerp(a.sp,sp,1-Math.exp(-d*5));a.x+=Math.sin(a.a)*a.sp*d;a.z+=Math.cos(a.a)*a.sp*d;slide(a,.35);a.ph+=a.sp*d*(a.kind==='donkey'?2.2:1.05)},
  step(d){play(d);
   for(const c of workers)if(c.hired){c.tm-=d;if(c.tm<0){c.tm=TUNE.shift;V.bag.silver++;hud()}}
-  for(const t of[...traders,...workers,foreman,keeper,scribeP,...fighters,...V.pool.filter(c=>!c.hired)])if(dist(t,V)<7&&t!==mode?.o)turn(t,Math.atan2(V.x-t.x,V.z-t.z),d*4);
-  if(mode?.k==='duel')turn(mode.o,Math.atan2(V.x-mode.o.x,V.z-mode.o.z),d*6);
+  for(const t of[...traders,...workers,foreman,keeper,scribeP,...fighters,...V.pool.filter(c=>!c.hired)])if(dist(t,V)<7  )turn(t,Math.atan2(V.x-t.x,V.z-t.z),d*4);
   for(const t of traders){t.re=(t.re||0)+d;if(t.re>12&&t.stock<TUNE.stock){t.re=0;t.stock++}}
-  guards.forEach((g,i)=>{const f=mode?.k==='duel'?null:foe(g.x,g.z,17),q=V.yaw+PI+(i-(guards.length-1)/2)*.8,tx=f?f.x:V.x+Math.sin(q+PI)*2.8,tz=f?f.z:V.z+Math.cos(q+PI)*2.8,D=Math.hypot(tx-g.x,tz-g.z);g.cd-=d;g.sp=D>(f?1.5:1)?Math.min(f?5.8:V.speed*1.15,D*2.2):0;if(D>.3)turn(g,Math.atan2(tx-g.x,tz-g.z),d*7);g.x+=Math.sin(g.a)*g.sp*d;g.z+=Math.cos(g.a)*g.sp*d;slide(g,.4);if(f&&D<1.9&&g.cd<0){g.cd=1.5;hit(f,1,g.name)}});
+  guards.forEach((g,i)=>{const f=foe(g.x,g.z,17),q=V.yaw+PI+(i-(guards.length-1)/2)*.8,tx=f?f.x:V.x+Math.sin(q+PI)*2.8,tz=f?f.z:V.z+Math.cos(q+PI)*2.8,D=Math.hypot(tx-g.x,tz-g.z);g.cd-=d;g.sp=D>(f?1.5:1)?Math.min(f?5.8:V.speed*1.15,D*2.2):0;if(D>.3)turn(g,Math.atan2(tx-g.x,tz-g.z),d*7);g.x+=Math.sin(g.a)*g.sp*d;g.z+=Math.cos(g.a)*g.sp*d;slide(g,.4);if(f&&D<1.9&&g.cd<0){g.cd=1.5;hit(f,1,g.name)}});
   if(shipM)shipM.rotation.z=Math.sin(V.real*.9)*.03;
-  while(raidN<TUNE.raids.length&&V.time>TUNE.raids[raidN]&&!(mode&&(mode.k==='duel'||mode.k==='tablet'))){const n=(raidN>1?2:1)+(estate?1:0);raidN++;const q=Math.atan2(V.x,V.z)+(R()-.5)*2.4;for(let i=0;i<n;i++)bandit(V.x+Math.sin(q+i*.25)*30,V.z+Math.cos(q+i*.25)*30);say(n>1?`${n} bandits`:'A bandit',estate?'They heard you own land.':'He wants what you have. Two good throws.',2.2);K(500,250,.3,'triangle',.08)}
+  while(raidN<TUNE.raids.length&&V.time>TUNE.raids[raidN]&&!(mode?.k==='tablet')){const n=(raidN>1?2:1)+(estate?1:0);raidN++;const q=Math.atan2(V.x,V.z)+(R()-.5)*2.4;for(let i=0;i<n;i++)bandit(V.x+Math.sin(q+i*.25)*30,V.z+Math.cos(q+i*.25)*30);say(n>1?`${n} bandits`:'A bandit',estate?'They heard you own land.':'He wants what you have. Two good throws.',2.2);K(500,250,.3,'triangle',.08)}
   V.an=V.an.filter(a=>!a.rm)},
  extra:()=>(estate?10:0)+workers.filter(c=>c.hired).length*2+guards.length*2,
  tally:()=>[champ&&"beat the king's champion",estate?'ended the day a lord':stn==='serf'?'ended the day a serf':stn==='free'?'ended the day a free man':`worked as a ${NAME[stn].toLowerCase()}`,poured&&`cast ${poured} bronze`,deals&&`made ${deals} deal${deals>1?'s':''}`,lines&&'learned to write',court&&'got into the palace',drove&&`drove off ${drove} bandit${drove>1?'s':''}`].filter(Boolean).join(', ')
 };
-window.valley.bronze={nochamp(){champ=false},TUNE,answer,next,get s(){return{mode,stn,estate,court,wins,champ,canal,lines,esc,guards,workers,traders,fighters,foreman,keeper,scribeP,poured,drove}},set stn(x){stn=x},set wins(x){wins=x},places:{FORGE,ANVIL,MINE,QUAY,MARKET,BRICKS,ESTATE,CANAL,YARD,CAMP,GATE,SCRIBE}};
+window.valley.bronze={nochamp(){champ=false},TUNE,answer,duel,get s(){return{mode,stn,estate,court,wins,champ,canal,lines,esc,guards,workers,traders,fighters,foreman,keeper,scribeP,poured,drove}},set stn(x){stn=x},set wins(x){wins=x},places:{FORGE,ANVIL,MINE,QUAY,MARKET,BRICKS,ESTATE,CANAL,YARD,CAMP,GATE,SCRIBE}};
 return me};

@@ -71,7 +71,7 @@ function ground(x,z){const r=Math.hypot(x,z);let h=bump(x,z)*clamp((r-9)/18,0,1)
   if(r>70){const k=Math.min(1,(r-70)/44),q=Math.atan2(z,x);h+=k*k*(3-2*k)*27*(1+.42*Math.sin(q*6+1)+.28*Math.sin(q*13+r*.05)+.12*Math.sin(q*31+r*.2))+k*Math.sin(x*.31)*Math.cos(z*.27)*3.2}return h}
 
 /* ---------- people ---------- */
-function person(k,fur,big=1){const ln=C.linen,lc=ln?(C.garb?C.garb[R()*C.garb.length|0]:'#efe3c8'):fur,fe=!!k.f;const sk=SKIN[k.skin],hr=HAIR[k.hair],g=new T3.Group();
+function person(k,fur,big=1,wear){const ln=C.linen,lc=wear?wear:ln?(C.garb?C.garb[R()*C.garb.length|0]:'#efe3c8'):fur,fe=!!k.f;const sk=SKIN[k.skin],hr=HAIR[k.hair],g=new T3.Group();
   const spikes=[];if(!ln)for(let i=0;i<11;i++){const a=i/11*6.28;spikes.push([cone(.13,.3,4),i%2?fur:'#4a3022',mat4(Math.cos(a)*.36,.62,Math.sin(a)*.3,Math.PI,0,0)])}
   if(ln)spikes.push([cyl(.41,.47,.42,10),lc,mat4(0,.52,0,0,0,0,1,1,.82)],[cyl(.475,.48,.07,10),fur,mat4(0,.36,0,0,0,0,1,1,.82)],[box(.17,.95,.06),fur,mat4(.02,1.1,.3,-.2,0,.45)],[cyl(.17,.2,.07,9),'#5fb7b0',mat4(0,1.43,0)]);
   else for(let i=0;i<9;i++){const a=i/9*6.28;spikes.push([cone(.12,.24,4),'#e9dcc4',mat4(Math.cos(a)*.25,1.4,Math.sin(a)*.21,Math.PI+.5*Math.sin(a),0,-.5*Math.cos(a))])}
@@ -447,10 +447,10 @@ function walkAnimV(f,sp){f.ph+=sp*.032;const s=Math.min(1,sp/3)*.7;f.l[0].rotati
 const letGo=()=>{if(!V)return;V.joy=V.look=null;V.down=false;$('vjoy').hidden=true;$('vthrow').classList.remove('dn')};
 for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length)letGo()},{capture:true,passive:true});
 for(const n of['pagehide','contextmenu'])addEventListener(n,letGo);document.addEventListener('visibilitychange',letGo);
-el.addEventListener('touchstart',e=>{if(e.cancelable&&!e.target.closest('#vtalk,#vact,#vpad'))e.preventDefault()},{passive:false});
+el.addEventListener('touchstart',e=>{if(e.cancelable&&!e.target.closest('#vtalk,#vact,#vpad,#vf'))e.preventDefault()},{passive:false});
 el.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('lostpointercapture',e=>up(e,1));
-el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact,#vpad'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();if(e.pointerType!=='mouse'&&e.isPrimary)letGo();try{el.setPointerCapture(e.pointerId)}catch{}
+el.addEventListener('pointerdown',e=>{if(!V||V.busy||V.over||e.target.closest('#vtalk,#vact,#vpad,#vf'))return;const thr=e.target.id==='vthrow';if(e.cancelable)e.preventDefault();if(e.pointerType!=='mouse'&&e.isPrimary)letGo();try{el.setPointerCapture(e.pointerId)}catch{}
   if(e.pointerType==='mouse'&&!thr){if(document.pointerLockElement===el){toss();return}try{const p=el.requestPointerLock();p?.catch?.(()=>{})}catch{}V.look={id:e.pointerId,x:e.clientX,y:e.clientY};return}
   if(thr){V.down=true;$('vthrow').classList.add('dn');V.look={id:e.pointerId,x:e.clientX,y:e.clientY,thr:1};return}
   if(e.clientX<el.clientWidth*.46){V.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};const j=$('vjoy');j.hidden=false;j.style.left=e.clientX-54+'px';j.style.top=e.clientY-54+'px';j.firstChild.style.transform=''}
@@ -468,10 +468,12 @@ function fit(){if(!ren||!cam)return;const w=innerWidth,h=innerHeight;ren.setPixe
 addEventListener('resize',fit);
 let last=0,slow=0;
 function loop(n){if(!V)return;raf=requestAnimationFrame(loop);const ms=n-last;last=n;if(document.hidden||window.paused||V.hold)return;const d=Math.min(.045,ms/1000||0);
-  if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}step(d);if(V)draw()}
+  if(V.real>2&&!V.low&&ms<400){slow=slow*.97+ms*.03;if(slow>30){V.low=true;V.sun.castShadow=false;V.sun.shadow.map?.dispose();fit()}}if(V.cine){V.cine.step(d);if(V&&V.cine)V.cine.draw(d);return}step(d);if(V)draw()}
 function finish(){if(!V)return;const r={won:V.folk.filter(f=>f.won).map(f=>f.m),lost:V.lost,status:Math.round(Math.min(100,sum(V.own))),fame:V.own.map(Math.round),tier:tierOf(Math.min(100,sum(V.own))),perks:V.perks,kills:V.kills,home:V.home,big:V.big,tally:C.tally?.(),goods:Object.entries(C.worth||{}).reduce((a,[k,n])=>a+n*(V.bag[k]||0),0)+(V.big==='bull'?15:0)+(C.extra?.()||0)},done=V.o.done;stop();done(r)}
 function stop(){cancelAnimationFrame(raf);el.classList.remove('on');window.valley.on=false;try{document.exitPointerLock?.()}catch{}scene?.traverse(o=>{o.geometry?.dispose?.();const m=o.material;m&&(m.map?.dispose(),m.dispose())});V?.sun.shadow.map?.dispose();V=null;scene=null}
-const H={M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,ask,close,gauge,pad,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
+/* lets a fight take over the camera and stop the clock: cine({step,draw}), cine(null) to hand it back */
+const cine=o=>{V.cine=o;letGo();V.keys={};el.classList.toggle('cine',!!o);document.body.classList.toggle('cine',!!o);$('vthrow').style.display='';if(!o){V.ey=undefined;V.act=null}},paint=()=>{V.hand.visible=false;V.sky.position.copy(cam.position);V.snow.position.copy(cam.position);$('vhurt').style.opacity=V.hurt;ren.render(scene,cam)};
+const H={cine,paint,cam:()=>cam,V:()=>V,el,M:mat4,mesh,bake,ball,cyl,cone,box,taper,tube,clamp,lerp,ground,LAKE,WALL,DAY,say,gain,rep,fail,soft,hud,hurt,dist,turn,slide,puff,person,thiefHit,leanTo,ask,close,gauge,pad,put:(...a)=>H._.put(...a),solid:(...a)=>H._.solid(...a),spawn:(...a)=>H._.spawn(...a),_:{},get T3(){return T3},get scene(){return scene}};
 window.valley={on:false,eras:ERAS,ready:()=>{if(!window.THREE)return false;if(ren)return true;try{T3=THREE;ren=new T3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T3.PCFSoftShadowMap;el.prepend(ren.domElement);return true}catch{return false}},
   run(o){build(o);V.keys={};gauge(null);pad(null);el.classList.add('on');this.on=true;$('vfade').style.opacity=0;$('vtalk').style.display='none';$('vthrow').style.display='';slow=16;fit();hud();say(...C.start,6);last=performance.now();raf=requestAnimationFrame(loop)},
   hold(){letGo();V.hold=true;el.classList.remove('on');this.on=false},

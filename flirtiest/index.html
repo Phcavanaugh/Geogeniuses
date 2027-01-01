@@ -138,11 +138,12 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=14"></script>
-<script src="farm.js?v=14"></script>
-<script src="copper.js?v=14"></script>
-<script src="bronze.js?v=14"></script>
-<script src="swarm.js?v=14"></script>
+<script src="valley.js?v=15"></script>
+<script src="fight.js?v=15"></script>
+<script src="farm.js?v=15"></script>
+<script src="copper.js?v=15"></script>
+<script src="bronze.js?v=15"></script>
+<script src="swarm.js?v=15"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -325,7 +326,7 @@ const SEASON=[
   perk:{shield:'for taming the bull. Blocks one hit each round.',scan:'for finishing the stone circle. Shows hidden gates.',rapid:'for driving off five thieves. You shoot quicker.'}},
  {h:'The same valley. Now there is money.',p:['Somebody noticed that green rock turns into copper if you cook it. You have one day, about four minutes, and five new women to win over.','<b>All you really need is copper.</b> Dig ore, smelt it at the furnace, and trade for what people want. In the chief\'s mine he keeps two of every three pieces. Buy your own and you keep it all, and men will dig for you.','<b>Everything else is up to you:</b> fish, make things at the anvil, wrestle, finish the well, or deal with the lion.','Wrestling, raiders and the lion are for Strength. Smelting, making things and owning a mine are for Wits. Haggling, jokes and gifts are for Charm. The well, sharing food and staying unhurt are for Health.'],
   perk:{shield:'for killing the lion. Blocks one hit each round.',scan:'for inventing the wheel. Shows hidden gates.',rapid:'for driving off four raiders. You shoot quicker.'}},
- {h:'Someone built a city on your valley.',p:['There is a king now, and taxes, and a line for everything. You have one day, about four minutes, and five new women to win over.','<b>All you really need is silver.</b> Haul bricks for it, or buy tin from the ship, dig copper, and pour them together at the forge. Bronze sells for more than either.','<b>Everything else is up to you:</b> fight in the yard, guard a caravan, learn to write, clear the canal, talk your way into the palace, break the bandit camp, or buy an estate and hire men and guards.','Fights, bandits and caravans are for Strength. Bronze, writing and owning land are for Wits. Haggling, jokes, gifts and the palace are for Charm. The canal, sharing bread and staying unhurt are for Health.','<b>If you think you are good:</b> beat three men in the yard and the king\'s champion will fight you. One mistake and it is over. Win, and every race that day opens with the legendary path.'],
+ {h:'Someone built a city on your valley.',p:['There is a king now, and taxes, and a line for everything. You have one day, about four minutes, and five new women to win over.','<b>All you really need is silver.</b> Haul bricks for it, or buy tin from the ship, dig copper, and pour them together at the forge. Bronze sells for more than either.','<b>Everything else is up to you:</b> fight in the yard, guard a caravan, learn to write, clear the canal, talk your way into the palace, break the bandit camp, or buy an estate and hire men and guards.','Fights, bandits and caravans are for Strength. Bronze, writing and owning land are for Wits. Haggling, jokes, gifts and the palace are for Charm. The canal, sharing bread and staying unhurt are for Health.','<b>If you think you are good:</b> beat three men in the yard and the king\'s champion will fight you. He hits very hard and almost never leaves an opening. Win, and every race that day opens with the legendary path.'],
   perk:{shield:'for breaking the bandit camp. Blocks one hit each round.',scan:'for learning to write. Shows hidden gates.',rapid:'for driving off five bandits. You shoot quicker.',legend:'for beating the king\'s champion. The legendary path is open from the first fork.'}}];
 /* Bronze Age stations. Money or a skill of 7 opens one; with neither he is a serf. */
 const STNS={lord:['Lord','Wealthy. You own an estate, with two workers and two guards. Bandits come in bigger groups.',(w,v)=>w>=45],soldier:['Soldier','Strength 7. You start with a sword, and the army pays you for bandits and caravans.',(w,v)=>v[0]>=7],smith:['Bronze smith','Wits 7. You start with copper and tin, and pouring is easier.',(w,v)=>v[1]>=7],trader:['Merchant','Charm 7. You start with silver, tin is half price, and traders give in more often.',(w,v)=>v[2]>=7],free:['Free man','You keep what you earn. Nothing special, but nobody owns you.',(w,v)=>w>=20||v.some(x=>x>=7)],serf:['Serf','No money and no particular skill. The lord keeps two of every three silver you earn. Buy your freedom for 6 silver, or win it in the yard.',()=>true]};
