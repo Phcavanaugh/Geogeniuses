@@ -86,7 +86,7 @@ body:has(#val.on) #info{top:60px;right:8px}
 <ul id="tl"></ul></div></section>
 <section class="screen on" id="title"><div class="in">
 <div><h1>Survival of the Flirtiest</h1><p>12,000 Years of Bad Decisions</p></div>
-<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Survive it and the next fork offers the legendary path: hit every ring, or end up cursed. Keyboard: arrows.</p>
+<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Survive it and the next fork offers the legendary path: hit every ring, or end up cursed. When you reach the egg, fertilize it or keep going for more. Keyboard: arrows.</p>
 <button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button><button class="quiet" id="jump3">Test: jump to the Copper Age</button><button class="quiet" id="jump2">Test: First farms, born rich and famous</button></div>
 </div></section>
 <style>
@@ -133,13 +133,15 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="mates"><div class="in" id="matesIn"></div></section>
 <section class="screen" id="birth"><div class="in" id="birthIn"></div></section>
 <section class="screen solid" id="heirs"><div class="in" id="heirsIn"></div></section>
+<style>#fork{position:fixed;inset:auto 0 0;z-index:4;padding:12px;max-height:calc(100% - 70px);overflow:auto}#fork[hidden]{display:none}#fork .card{max-width:440px;margin:auto;display:flex;flex-direction:column;gap:10px}#fork .tr li{opacity:1;animation:none}#fork .tr small{display:none}#fork #deeper{background:#b3121f;color:#fff;box-shadow:0 5px 0 #6d0b14}#fork button:disabled{opacity:.5}</style>
+<div id="fork" role="dialog" aria-label="Checkpoint" hidden></div>
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=12"></script>
-<script src="farm.js?v=12"></script>
-<script src="copper.js?v=12"></script>
-<script src="swarm.js?v=12"></script>
+<script src="valley.js?v=13"></script>
+<script src="farm.js?v=13"></script>
+<script src="copper.js?v=13"></script>
+<script src="swarm.js?v=13"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -500,8 +502,8 @@ function birth(sp){
   const hid=sp.t.filter(x=>x.hid).map(x=>x.n),fromMe=n=>!sp.t.some(x=>x.n===n);
   const rp=S.day-day0,kp=kidPts(t);pts(kp);S.kids.push(kid);S.shot+=G.kills;if(!live){bank();S.left--;S.off=null;S.at=S.left?'mates':'heirs';save()}
   const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),how=G.lost?'Your swarm ran out, so a red one got to the egg first. He is still your son.':G.up?`${G.left} swimmers made it. With 60 or more, the best one wins: ${G.up}.`:`${G.left} swimmer${G.left===1?'':'s'} made it. Bring 60 and one trait goes up a step.`;
-  const lg=sp.t.map(x=>x.n).find(n=>T[n].tier===5),isNew=lg&&earn(lg);
-  const extra=`${lg?`<p class="fit ok">${isNew?'New legend':'Legend again'}: ${lg}. You have found ${found.length} of ${LEGENDS.length}.</p>`:G.missed?`<p class="fit no">You made ${G.rings} of 9 rings on the legendary path.${G.rings>6?' So close.':''}</p>`:''}${G.flawless?'<p class="fit ok">Flawless race: nothing touched you. +250</p>':''}`;
+  const lgs=sp.t.map(x=>x.n).filter(n=>T[n].tier===5),isNew=lgs.filter(earn).length,lg=lgs.join(' and '),dp=G.deep||0,rec=dp>deep;if(rec){deep=dp;try{localStorage.setItem('sgt-deep',deep)}catch{}}
+  const extra=`${lg?`<p class="fit ok">${isNew?'New legend':'Legend again'}: ${lg}. You have found ${found.length} of ${LEGENDS.length}.</p>`:G.missed?`<p class="fit no">You made ${G.rings} of ${G.ringN} rings on the legendary path.${G.rings>G.ringN-3?' So close.':''}</p>`:''}${dp?`<p class="fit ${G.lost?'no':'ok'}">${dp} checkpoint${dp>1?'s':''} deep${rec&&dp>1?', your deepest yet':''}. ${G.lost?`You lost the ${fmt(G.pot)} bonus.`:`Bonus: +${fmt(G.pot)}.`}</p>`:''}${G.flaws&&!G.lost?`<p class="fit ok">${G.flaws>1?G.flaws+' flawless legs':'Flawless leg'}: nothing touched you.</p>`:''}`;
   fill('birth',`<div class="card"><h2>${lg?'A legend is born':good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
   <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}${extra}<p class="note center">${how}</p>
   <div><p class="pts"><span>The race</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
@@ -527,12 +529,20 @@ function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s
 
 /* ---------- THE SPERM ROUND. The race itself is in swarm.js; this sets it up from the life you lived. ---------- */
 let G={mode:'demo'};
+let deep=0;try{deep=+localStorage.getItem('sgt-deep')||0}catch{}
+/* the checkpoint card: fertilize now, or go again */
+function checkpoint(x,choose){const p=$('fork'),go=x.traits.some(n=>T[n].good);
+  p.innerHTML=`<div class="card"><h3>${x.leg>1?`Checkpoint ${x.leg}`:'You reached the egg'}</h3><p class="note">${x.left} swimmers left. ${x.clean?'Nothing touched you. ':''}Your son so far:</p><ul class="tr">${x.traits.map((n,i)=>li(n,i,0,0)).join('')||'<li>Nothing in particular</li>'}</ul>
+  <p class="pts"><span>Bonus if you fertilize now</span><b>+${fmt(x.pot)}</b></p><button class="go" id="fert">Fertilize the egg</button><button class="go" id="deeper">Keep going to checkpoint ${x.leg+1}</button>
+  <p class="note">Next: reds ${Math.round(x.hard*100-100)}% tougher, ${Math.round(x.fast*100-100)}% faster${x.leg<3?', better gates':''}. If you run out of swimmers, the bonus is gone${go?', every good trait drops a step,':''} and a red gets there first.</p></div>`;
+  p.hidden=false;const b=[$('fert'),$('deeper')];b.forEach(q=>q.disabled=true);setTimeout(()=>b.forEach(q=>q.disabled=false),500);
+  b.forEach((q,j)=>q.onclick=()=>{p.hidden=true;choose(!!j)})}
 const ROUND={level:1,perEra:.15,start:12};   // difficulty in the Ice Age, added per era, swimmers for a nobody
 const perk=k=>S.perks?!!S.perks[k]:!!S.season&&S.perk===k;
 /* status right now: on foot it is the day so far, otherwise what this life earned */
 const standing=()=>live?valley.dbg().V.status:Math.min(100,add4(f4(S.fame)));
 function play(){const me=S.me,ms=stats(S.mate),hi=Math.max(...ms);if(!live)S.day=0;day0=S.day||0;show(null);G={mode:'play'};const soft=S.perks?0:(S.wealth||0)*.002;
-  swarm.run({T,beep,pts,mom:hi>=7?ms.indexOf(hi):-1,kin:[...S.mate.t,...me.t],level:ROUND.level+S.gen*ROUND.perEra,first:!S.shot,found,
+  swarm.run({T,beep,pts,mom:hi>=7?ms.indexOf(hi):-1,kin:[...S.mate.t,...me.t],level:ROUND.level+S.gen*ROUND.perEra,first:!S.shot,found,choice:checkpoint,
     start:ROUND.start+stats(me)[3]*.5+Math.min(10,standing()/10),shield:perk('shield')||fx(me,'shield'),scan:perk('scan')||fx(me,'scan'),
     rate:(1+soft)*(perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1),turn:fx(me,'fast')?1.5:fx(me,'slow')?.5:1,shaky:fx(me,'shaky'),blind:fx(me,'blind'),soft:soft*.5,
     done:x=>{G={mode:'idle',...x};birth({all:1,t:x.traits.map(n=>({n}))})}})}
@@ -561,7 +571,7 @@ const tidy=()=>{S.dad=f4(S.dad);if(S.fame)S.fame=f4(S.fame);else if(['mates','he
   S.town=null;for(const m of [...(S.off||[]),...(S.queue||[])]){m.k={...m.k,beard:false,f:1};if(!fem.includes(m.name))m.name=pick(all5(S.gen).f)}};
 const go=()=>(tidy(),({season,mates,heirs,end}[S.at]||season)());
 $('start').onclick=()=>start(0);$('jump').onclick=()=>start(1);$('jump2').onclick=()=>start(1,85);$('jump3').onclick=()=>start(2);
-function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}if(found.length){const p=document.createElement('p');p.textContent=`Legends found: ${found.length} of ${LEGENDS.length}`;$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
+function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}if(deep){const p=document.createElement('p');p.textContent=`Deepest race: checkpoint ${deep}`;$('start').before(p)}if(found.length){const p=document.createElement('p');p.textContent=`Legends found: ${found.length} of ${LEGENDS.length}`;$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>
