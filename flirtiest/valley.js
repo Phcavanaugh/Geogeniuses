@@ -267,7 +267,7 @@ function born(f,k){f.last=V.time;const first=!f.won;f.won=true;f.gone=false;f.lo
   mark({n:k.name,kid:c,y:1.4,sub:()=>c.age>=FAM.grown?'grown':c.food<FAM.warn?'hungry':'your son',at:()=>c.dead?null:c.food<FAM.warn||dist(c,V)<16?[c.x,c.z]:null});
   if(first){V.pts('yes');gain(CH,GAIN.yes,`${k.name} is born`,`${f.m.name} is with you now. Feed the boy, and do not neglect her.`)}else{V.pts('again');gain(CH,2,`${k.name} is born`,'Another mouth to feed.')}hud()}
 function mateWith(f,luck){close();letGo();V.o.mate(f.m,luck,V.perks,k=>born(f,k))}
-function askHow(f){if(!V.kids.length&&!V.lost){mateWith(f,false);return}panel(f,'Well, come on then.',[['Guard the egg',()=>mateWith(f,false)],['Leave it to chance',()=>mateWith(f,true),1]])}
+function askHow(f){if(!V.kids.length&&!V.lost){mateWith(f,false);return}panel(f,'Well, come on then.',[['Race to the egg',()=>mateWith(f,false)],['Leave it to chance',()=>mateWith(f,true),1]])}
 function family(f){const L=f.love,ks=V.kids.filter(k=>k.mum===f&&!k.dead),hungry=ks.find(k=>k.food<FAM.warn),ch=[],wait=FAM.rest+ks.length*6-(V.time-f.last);
   let line=hungry?`${hungry.k.name} is hungry. I am telling you first and everybody else second.`:L>75?'There you are. I saved you the warm spot.':L>=FAM.again?'You are not the worst decision I have made.':L>30?(f.why?f.why+' I would like to discuss that.':'I see you remembered where I live.'):'Give me one reason to stay. A shiny one, if possible.';
   if(L>=FAM.again&&wait<=0&&V.kids.length<FAM.max)ch.push([ks.length?'Try for another':'Try for a son',()=>askHow(f)]);

@@ -39,12 +39,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .in{max-width:560px;min-height:100%;margin:auto;padding:60px 16px 28px;display:flex;flex-direction:column;gap:16px}
 .solid{background:var(--bg)}
 #title .in{justify-content:space-between;padding-top:12vh}
-#title h1{font-size:clamp(42px,12.4vw,66px);text-shadow:0 5px 0 var(--deep)}
+#title{background:linear-gradient(#3b0c18f0 12%,#3b0c1800 52%)}#title h1{font-size:clamp(42px,12.4vw,66px);text-shadow:0 5px 0 var(--deep)}
 #title p{font-size:18px;max-width:30ch;margin-top:14px;font-weight:500}
 #title .foot{background:var(--deep);border-radius:22px;padding:18px;display:grid;gap:10px}
 #title .foot p{margin:0;font-size:15px;max-width:none;font-weight:400}
 </style>
-<canvas id="game" aria-label="Egg defence game"></canvas>
+<canvas id="game" aria-label="Race to the egg. Drag left and right, or use the arrow keys."></canvas>
 <button id="mute">Sound on</button><button id="info">Traits</button><div id="score" hidden><small>Score</small><b>0</b></div>
 <style>
 #info{position:fixed;top:8px;right:108px;z-index:5;min-height:44px;padding:0 14px;font-size:14px;font-weight:700;background:var(--egg);color:var(--ink);border-radius:12px}
@@ -82,11 +82,11 @@ body:has(#val.on) #info{top:60px;right:8px}
 <section class="screen solid" id="guide" role="dialog" aria-label="Trait guide"><div class="in">
 <div class="top"><div class="hd"><h2>Traits</h2><button id="shut">Close</button></div>
 <div id="flt"><button data-f="all">All</button><button data-f="good">Good</button><button data-f="bad">Bad</button><button data-f="fx">Changes play</button></div></div>
-<div id="facts"><p><b>Strength:</b> at 8 or more, your throws hit twice as hard.</p><p><b>Wits:</b> at 8 or more, one bad joke is ruled out for you.</p><p><b>Charm:</b> women will talk to you at a lower status, and asking without a gift works more often.</p><p><b>Health:</b> you walk a little faster.</p><p class="note">Everyone starts at 5 in each. Your last descendant's scores also decide their job in 2026. Bigger traits show up in later waves.</p><p><b>Status has four parts,</b> shown as four colors on one bar. The total sets your rank, from Nobody to Legend.</p><ul class="tr"><li>Strength: kills, the bull, wrestling, driving off thieves and raiders, facing down your rival, soldiering</li><li>Wits: painting, the stone circle, stones and honey stolen from things that bite, harvests, smelting, making things, owning a mine, hiring men, a craft</li><li>Charm: jokes, gifts, haggling, tame goats, sons, a nice place, trading</li><li>Health: feeding people, a full goat pen, the well, getting through the day unhurt, working your own land</li></ul><p><b>What she admires</b> is on her name tag. It is her own best trait, or either of her two best. Reach 42 there, with at least 30 of it your own, and she says yes at once. A woman with no standout trait goes by overall status, so she says yes to a Legend. For everyone else, rank only gets you a conversation, and you still have to bring her what she wants. The same rules win back a woman who left.</p><p><b>Your father's status:</b> an heir starts with a quarter of it, in the same four parts, shown paler. It fades over the day unless he earns more of the same, which makes it his. It never wins a yes by itself, and failing at what the family is known for costs extra. Some women do not count it at all.</p><p><b>Family:</b> feed your boys or they die. Women leave if they are neglected, jealous, or courted by a rival long enough. Gifts win them round, and a happy woman will have you again. Every son who lives is yours, whoever his mother is with now.</p><p><b>Inheritance:</b> your status and leftover goods become an estate, split between your sons. A rich heir starts ahead, but he earns status more slowly and attracts thieves.</p><p><b>Your place:</b> spend goods or money on somewhere better to live. Women ask for less status, and good lives get likelier. Your heir gets it whole, but he pays the upkeep or moves down a level.</p><p><b>Work:</b> in the Copper Age you dig for the chief until you can buy a mine, and a 7 in Strength, Wits or Charm gives you an edge. From the Bronze Age on, a soldier needs Strength 7, a craftsman Wits 7 and a trader Charm 7. Owning things takes money. If you have neither, you are a serf.</p><p><b>Score:</b> each rejected sperm is worth the wave number. Good traits in your sons add points and bad ones cost some. On foot, every yes, big feat and shared meal counts.</p></div>
+<div id="facts"><p><b>Strength:</b> at 8 or more, your throws hit twice as hard.</p><p><b>Wits:</b> at 8 or more, one bad joke is ruled out for you.</p><p><b>Charm:</b> women will talk to you at a lower status, and asking without a gift works more often.</p><p><b>Health:</b> you walk a little faster.</p><p class="note">Everyone starts at 5 in each. Your last descendant's scores also decide their job in 2026. Bigger traits show up near the end of each race.</p><p><b>Status has four parts,</b> shown as four colors on one bar. The total sets your rank, from Nobody to Legend.</p><ul class="tr"><li>Strength: kills, the bull, wrestling, driving off thieves and raiders, facing down your rival, soldiering</li><li>Wits: painting, the stone circle, stones and honey stolen from things that bite, harvests, smelting, making things, owning a mine, hiring men, a craft</li><li>Charm: jokes, gifts, haggling, tame goats, sons, a nice place, trading</li><li>Health: feeding people, a full goat pen, the well, getting through the day unhurt, working your own land</li></ul><p><b>What she admires</b> is on her name tag. It is her own best trait, or either of her two best. Reach 42 there, with at least 30 of it your own, and she says yes at once. A woman with no standout trait goes by overall status, so she says yes to a Legend. For everyone else, rank only gets you a conversation, and you still have to bring her what she wants. The same rules win back a woman who left.</p><p><b>Your father's status:</b> an heir starts with a quarter of it, in the same four parts, shown paler. It fades over the day unless he earns more of the same, which makes it his. It never wins a yes by itself, and failing at what the family is known for costs extra. Some women do not count it at all.</p><p><b>Family:</b> feed your boys or they die. Women leave if they are neglected, jealous, or courted by a rival long enough. Gifts win them round, and a happy woman will have you again. Every son who lives is yours, whoever his mother is with now.</p><p><b>Inheritance:</b> your status and leftover goods become an estate, split between your sons. A rich heir starts ahead, but he earns status more slowly and attracts thieves.</p><p><b>Your place:</b> spend goods or money on somewhere better to live. Women ask for less status, and good lives get likelier. Your heir gets it whole, but he pays the upkeep or moves down a level.</p><p><b>Work:</b> in the Copper Age you dig for the chief until you can buy a mine, and a 7 in Strength, Wits or Charm gives you an edge. From the Bronze Age on, a soldier needs Strength 7, a craftsman Wits 7 and a trader Charm 7. Owning things takes money. If you have neither, you are a serf.</p><p><b>Score:</b> red sperm you shoot and swimmers who reach the egg are worth a point each. Named reds and bosses are worth more. Good traits in your sons add points and bad ones cost some. On foot, every yes, big feat and shared meal counts.</p></div>
 <ul id="tl"></ul></div></section>
 <section class="screen on" id="title"><div class="in">
 <div><h1>Survival of the Flirtiest</h1><p>12,000 Years of Bad Decisions</p></div>
-<div class="foot"><p>Hold and drag to move and shoot. Let go to stop shooting and let a good one in. Keyboard: arrows and space.</p>
+<div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better, then swim through the one you want. Keyboard: arrows.</p>
 <button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button><button class="quiet" id="jump3">Test: jump to the Copper Age</button><button class="quiet" id="jump2">Test: First farms, born rich and famous</button></div>
 </div></section>
 <style>
@@ -136,24 +136,14 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=9"></script>
+<script src="valley.js?v=10"></script>
 <script src="farm.js?v=9"></script>
 <script src="copper.js?v=9"></script>
+<script src="swarm.js?v=1"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-
-/* ---------- TUNING: change these to change how the shooter feels ---------- */
-const TUNE={
-  waveLen:10,        // seconds per wave
-  gap:1.45,          // seconds between arrivals at the start
-  gapRamp:36,        // smaller = crowds arrive sooner
-  speed:.105,        // share of the screen fallen per second at the start
-  speedRamp:58,      // smaller = they speed up sooner
-  fire:.15,          // seconds between shots
-  ship:560           // top speed of the gun
-};
 
 /* ---------- TRAITS: name, tier 1-4, good?, group, [strength,wits,charm,health], description, effect ---------- */
 const T={};
@@ -164,9 +154,9 @@ const T={};
 ['Firm handshake',1,1,'hands',[1,0,0,0],'Nobody knows what it means yet.'],
 ['Can whistle',1,1,'voice',[0,0,1,0],'One song.'],
 ['Counts to nine',1,1,'mind',[0,1,0,0],'Suspects there is more.'],
-['Long legs',2,1,'legs',[1,0,0,1],'Your gun moves faster.','fast'],
-['Steady hands',2,1,'hands',[1,1,0,0],'You shoot faster.','rapid'],
-['Eagle eyes',2,1,'eyes',[0,1,0,1],'You see hidden traits.','scan'],
+['Long legs',2,1,'legs',[1,0,0,1],'Your swarm steers faster.','fast'],
+['Steady hands',2,1,'hands',[1,1,0,0],'Your swarm shoots faster.','rapid'],
+['Eagle eyes',2,1,'eyes',[0,1,0,1],'You see hidden gates.','scan'],
 ['Strong back',2,1,'body',[2,0,0,0],'Everyone asks for help moving.'],
 ['Quick study',2,1,'mind',[0,2,0,0],'Touched the fire only once.'],
 ['Dimples',2,1,'face',[0,0,2,0],'Has gotten away with things.'],
@@ -176,7 +166,7 @@ const T={};
 ['Irresistible',3,1,'face',[0,0,4,0],'One extra mating each generation.','charm'],
 ['Never gets sick',3,1,'gut',[0,0,0,4],'Has never once covered a cough.'],
 ['Silver tongue',3,1,'voice',[0,1,3,0],'Sold a cave to its owner.'],
-['Thick skull',3,1,'skull',[2,-1,0,3],'The egg survives one hit each round.','shield'],
+['Thick skull',3,1,'skull',[2,-1,0,3],'Your swarm shrugs off one hit each race.','shield'],
 ['Living legend',4,1,'body',[5,0,2,1],'There are songs. Several are accurate.'],
 ['Mind of the age',4,1,'mind',[0,6,1,0],'Invents things, then warns about them.'],
 ['Dangerously charming',4,1,'face',[0,1,6,0],'One extra mating. Two extra feuds.','charm'],
@@ -187,9 +177,9 @@ const T={};
 ['Talks in sleep',1,0,'sleep',[0,0,-1,0],'Names names.'],
 ['Picky eater',1,0,'teeth',[-1,0,0,0],'Mammoth, but only plain.'],
 ['Hums constantly',1,0,'voice',[0,0,-1,0],'No tune. Never a tune.'],
-['Nearsighted',2,0,'eyes',[-1,0,0,0],'You read traits only up close.','blind'],
+['Nearsighted',2,0,'eyes',[-1,0,0,0],'You read gates only up close.','blind'],
 ['Shaky hands',2,0,'hands',[-1,0,0,0],'Your shots stray.','shaky'],
-['Bad knees',2,0,'legs',[-2,0,0,0],'Your gun moves slower.','slow'],
+['Bad knees',2,0,'legs',[-2,0,0,0],'Your swarm steers slower.','slow'],
 ['Gullible',2,0,'mind',[0,-2,0,0],'Owns several bridges.'],
 ['Foul breath',2,0,'teeth',[0,0,-2,0],'Precedes a person.'],
 ['Allergic to grass',2,0,'gut',[0,0,0,-2],'There is a lot of grass.'],
@@ -287,7 +277,7 @@ const estate=(status,goods)=>Math.min(100,Math.round(status*.55+goods+(S.wealth|
 const share=n=>1/(1+.2*(Math.max(1,n)-1));                                               // split between sons: 1 son 100%, 2 83%, 3 71%, 5 56%
 function legacy(){const w=S.wealth||0;if(!S.gen)return '';const live=S.gen<SEASON.length,up=[],dn=[];
   if(w>=20){if(live){if(S.gen===1)up.push(`You start with ${Math.round(w/14)} extra grain`);else if(Math.round(w/40))up.push(`You start with ${Math.round(w/40)} copper${w>=45?' and a mine of your own':''}`);dn.push(`Everything you do earns ${Math.round(w*.3)}% less status. You were born with it.`,'Your rival makes his move sooner.');if(w>=45)dn.push('Women know what you can afford. Each one wants one more of whatever she asks for.');if(w>=45)dn.push(w>=70?'Thieves come after your things, often.':'A thief will come after your things.')}
-    else{up.push(`A better gun: you shoot ${Math.round(w*.2)}% faster.`);dn.push(`Soft living: the sperm fall ${Math.round(w*.2)}% faster.`)}}
+    else{up.push(`Better swimmers: they shoot ${Math.round(w*.2)}% faster.`);dn.push(`Soft living: the race runs ${Math.round(w*.1)}% faster.`)}}
   return `<div class="lg"><p class="pts"><span>Your inheritance</span><b>${rank(w)}</b></p>${w<20?'<p>Your father left you his name and a stick. Nobody expects much of you.</p>':`<ul class="tr">${up.map(x=>`<li>${x}</li>`).join('')}${dn.map(x=>`<li class="b">${x}</li>`).join('')}</ul>`}</div>`}
 const kidPts=t=>t.reduce((a,n)=>a+(T[n].good?PTS.good[T[n].tier]:-PTS.bad[T[n].tier]),0),sign=n=>(n<0?'\u2212':'+')+fmt(Math.abs(n));
 
@@ -317,12 +307,12 @@ const natural=()=>stats(S.me).map(x=>clamp((x-5)*.8+1.5,0,5));
 /* ---------- ICE AGE, FIRST PERSON (valley.js). Other eras still use the quick pick below. ---------- */
 const FEEL={fast:'You run faster.',slow:'You walk slower.',rapid:'You throw faster.',scan:'You spot people and animals from far away.',blind:'Anything far away is a blur.',shaky:'Your throws stray.',charm:'Women are easier to win over.',ugh:'Women are harder to win over.',shield:'Getting trampled costs you less.'};
 const SEASON=[
- {h:'Make a name before dark',p:['You have one day, about four minutes. Five women live in this valley. When one says yes, you guard the egg right then and your son is born.','Status gets you a conversation. Hunting shows Strength, painting and stealing stones from the bear show Wits, jokes and gifts show Charm, and feeding the camp and staying in one piece show Health.','Each name tag says what she admires. Get famous for that and she says yes on the spot. If you are famous for something else, bring her what she wants.','Boys starve if you do not feed them. Women leave if you neglect them, sleep around, or let your rival get close. The sons stay yours either way.'],
-  perk:{shield:'for taking down something huge. Blocks one hit each round.',scan:'for your painting. Shows hidden traits.',rapid:'for four kills. You shoot quicker.'}},
+ {h:'Make a name before dark',p:['You have one day, about four minutes. Five women live in this valley. When one says yes, you race for the egg right then and your son is born.','Status gets you a conversation. Hunting shows Strength, painting and stealing stones from the bear show Wits, jokes and gifts show Charm, and feeding the camp and staying in one piece show Health.','Each name tag says what she admires. Get famous for that and she says yes on the spot. If you are famous for something else, bring her what she wants.','Boys starve if you do not feed them. Women leave if you neglect them, sleep around, or let your rival get close. The sons stay yours either way.'],
+  perk:{shield:'for taking down something huge. Blocks one hit each round.',scan:'for your painting. Shows hidden gates.',rapid:'for four kills. You shoot quicker.'}},
  {h:'Same valley, 2,000 years later',p:['The ice is gone and somebody invented farming. You have one growing season, about four minutes, and five new women to win over.','Plant grain, water it from the lake, and throw stones at whatever tries to eat it. If you run out, a little wild grain grows around the valley. Bake bread. Walk up slowly to a goat and offer it grain. Men by the field and the oven will work for you if you can pay them. If you are feeling brave, there is a bull.','The bull and the thieves are for Strength. Harvests, hired men, honey and the stone circle are for Wits. Goats, jokes and gifts are for Charm. Sharing bread, filling the pen and not getting hurt are for Health.','Feed your boys. Look after the women, or they will leave. The sons stay yours either way.'],
-  perk:{shield:'for taming the bull. Blocks one hit each round.',scan:'for finishing the stone circle. Shows hidden traits.',rapid:'for driving off five thieves. You shoot quicker.'}},
+  perk:{shield:'for taming the bull. Blocks one hit each round.',scan:'for finishing the stone circle. Shows hidden gates.',rapid:'for driving off five thieves. You shoot quicker.'}},
  {h:'The same valley. Now there is money.',p:['Somebody noticed that green rock turns into copper if you cook it. You have one day, about four minutes, and five new women to win over.','<b>All you really need is copper.</b> Dig ore, smelt it at the furnace, and trade for what people want. In the chief\'s mine he keeps two of every three pieces. Buy your own and you keep it all, and men will dig for you.','<b>Everything else is up to you:</b> fish, make things at the anvil, wrestle, finish the well, or deal with the lion.','Wrestling, raiders and the lion are for Strength. Smelting, making things and owning a mine are for Wits. Haggling, jokes and gifts are for Charm. The well, sharing food and staying unhurt are for Health.'],
-  perk:{shield:'for killing the lion. Blocks one hit each round.',scan:'for inventing the wheel. Shows hidden traits.',rapid:'for driving off four raiders. You shoot quicker.'}}];
+  perk:{shield:'for killing the lion. Blocks one hit each round.',scan:'for inventing the wheel. Shows hidden gates.',rapid:'for driving off four raiders. You shoot quicker.'}}];
 /* where a man starts in the Copper Age. Money makes an owner; a skill of 7 gives an edge; otherwise he digs for someone else. */
 function station(){if(S.gen!==2)return '';const w=S.wealth||0,v=stats(S.me),own=w>=45,e=[v[0]>=7&&'Strength 7: the traders pay you for every raider you drive off.',v[1]>=7&&'Wits 7: you read a fire well, so smelting is easier.',v[2]>=7&&'Charm 7: traders give in more often.'].filter(Boolean);
   return `<div class="lg"><p class="pts"><span>Where you stand</span><b>${own?'Mine owner':e.length?'Skilled man':'Digger'}</b></p><p>${own?'Your father left you a mine.':e.length?'No mine yet, but you are good at something.':'No money and no particular skill. You dig for the chief until you can do better.'}</p>${e.length?`<ul class="tr">${e.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`}
@@ -437,7 +427,7 @@ function fate(){const q=S.fate,h=q.h,n=Math.max(1,q.n),line=[];if(!S.fame)S.fame
   <div class="lg"><p class="pts"><span>Your estate</span><b>${rank(S.estate)}</b></p><p>Your sons will split it.</p></div>
   <div class="lg"><p class="pts"><span>Status</span><b>${tierName(add4(S.fame))}</b></p>${statusBar(S.fame)}<p>Women who admire what you are known for will say yes. The others expect a gift.</p></div>
   ${homeBox(S.gen,S.home||0,q.hb?'Newly yours. Your heir gets it whole.':'Your heir gets this whole, if he can afford to keep it.')}
-  ${q.res?`<div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Egg shield','Blocks one hit'],['scan','Scanner','Shows hidden traits'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>`:''}
+  ${q.res?`<div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Swarm shield','Blocks one hit'],['scan','Scanner','Shows hidden gates'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>`:''}
   <button class="go" id="mateGo">${n>1?`Meet women (${n} matings)`:'Meet a woman (1 mating)'}</button>`);
   const paint=()=>document.querySelectorAll('#pk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.perk));if($('pk'))$('pk').onclick=v=>{const b=v.target.closest('button');if(b){S.perk=b.dataset.k;paint()}};paint();
   $('mateGo').onclick=()=>{S.total=S.left=n;S.off=null;S.fate0=S.fate.res;S.lock0=S.fate.lock;S.fate=null;S.women=S.news=S.raised=null;S.lost=[];mates()}}
@@ -449,7 +439,7 @@ function quick(){S.at='season';S.kids=[];S.perks=S.queue=S.town=null;save();cons
   <p class="note">This era has no first-person part yet. For now, just pick a result.</p>
   <div class="opts" id="lv">${[['Rough',1],['Decent',3],['Great',5]].map(([n,c],i)=>`<button data-i="${i}"><b>${n}</b>${mateCount(i)} mating${mateCount(i)>1?'s':''}</button>`).join('')}</div>
   <p id="story"></p>
-  <div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Egg shield','Blocks one hit'],['scan','Scanner','Shows hidden traits'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>
+  <div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Swarm shield','Blocks one hit'],['scan','Scanner','Shows hidden gates'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>
   <button class="go" id="mateGo">Go find a woman</button>`;
   const paint=()=>{document.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S.season));document.querySelectorAll('#pk button').forEach(b=>{b.disabled=!S.season;b.setAttribute('aria-pressed',!!S.season&&b.dataset.k===S.perk)});$('story').textContent=e[4+S.season]+(S.season?'':' No reward.')};
   $('lv').onclick=v=>{const b=v.target.closest('button');if(b){S.season=+b.dataset.i;paint()}};
@@ -471,7 +461,7 @@ function gossip(w){const out=[],pr=price(w);if(pr){S.estate=Math.max(0,(S.estate
   const p=S.women.filter(o=>!o.left&&o.n);if(p.length&&R()<.5){const o=pick(p),r=pick(E[S.gen][3].m.filter(n=>n!==S.me.name));o.love-=16;if(o.love<=0){o.left=1;out.push(`${r} listened to ${o.name}. She went with him.`)}else out.push(`${r} has been very attentive to ${o.name}.`)}S.news=out}
 const feel=w=>w.left?'Gone':w.love<30?'Has had enough of you':w.love<50?'Restless':w.love>70?'Fond of you':'Interested';
 function courts(){S.at='mates';const ws=circle();save();
-  fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.kids.length?'Again?':ws.length>1?'Who will it be?':'One woman is available'}</h2></div>${(S.news||[]).map(x=>`<p>${x}</p>`).join('')}<div class="lg">${statusBar(S.fame)}</div><p>${S.kids.length?'Stay with her or spread it around. They talk.':'Her traits turn up more often in the swarm.'}</p>
+  fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.kids.length?'Again?':ws.length>1?'Who will it be?':'One woman is available'}</h2></div>${(S.news||[]).map(x=>`<p>${x}</p>`).join('')}<div class="lg">${statusBar(S.fame)}</div><p>${S.kids.length?'Stay with her or spread it around. They talk.':'Her traits turn up more often on the gates, and what she is best at changes the race.'}</p>
   ${ws.map((m,i)=>`<button class="card" data-i="${i}" ${fine(m)?'':'disabled'}><div class="pic">${face(m,S.gen)}</div><div><h3>${m.name}</h3><p class="note"><b>${feel(m)}</b>${m.n?`, ${m.n} son${m.n>1?'s':''} with you`:''}</p><p class="adm">${admires(m)}</p><ul class="tr">${li(m.t[0],0,0,0)}${li(m.t[1],1,0,0)}<li class="h">Something she would rather not discuss</li></ul></div>${quip(m,i)?`<q class="full">${quip(m,i)}</q>`:''}${fine(m)?`<span class="pick full">${m.n?'Stay with':'Choose'} ${m.name}${price(m)?` (gift: ${price(m)} of your ${S.estate})`:taken(m)&&!m.n?': she says yes':''}</span>`:okay(m)?`<span class="note full">She expects a gift worth ${price(m)}. You have ${S.estate||0}.</span>`:''}</button>`).join('')}${skipBtn()}`);if($('luck'))$('luck').onclick=chance;
   document.querySelectorAll('#mates .card').forEach(b=>b.onclick=()=>{if(b.disabled)return;const w=S.women[+b.dataset.i];S.mate=w;gossip(w);play()})}
 const RISK=[0,0,.26,.24,.22,.2,.2,.18,.11,.02];
@@ -483,12 +473,12 @@ function raise(){S.at='heirs';save();const n=S.kids.length,cost=Math.min(n*3,Mat
   const go=c=>{if(c)S.estate-=cost;S.lost=[];const live=S.kids.filter(k=>{const d=R()<risk(k,c);if(d)S.lost.push(k.name);return!d});if(!live.length){const k=pick(S.kids);live.push(k);S.lost=S.lost.filter(x=>x!==k.name)}S.kids=live;S.raised=1;save();heirs()};
   if(can)$('care').onclick=()=>go(1);$('fend').onclick=()=>go(0)}
 function mates(){if(later())return courts();S.at='mates';if(S.queue?.length)S.off=S.queue;if(!S.off){S.off=[mkMate()];if(S.season){let m;do m=mkMate();while(m.name===S.off[0].name);S.off.push(m)}}save();
-  fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.queue?.length?(S.queue.length>1?'Who is next?':`Just ${S.queue[0].name} left`):S.season?'Who will it be?':'One woman is available'}</h2></div><p>Her traits turn up more often in the swarm.</p>
+  fill('mates',`<div><p class="era">Mating ${S.total-S.left+1} of ${S.total}</p><h2>${S.queue?.length?(S.queue.length>1?'Who is next?':`Just ${S.queue[0].name} left`):S.season?'Who will it be?':'One woman is available'}</h2></div><p>Her traits turn up more often on the gates, and what she is best at changes the race.</p>
   ${S.off.map((m,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(m,S.gen)}</div><div><h3>${m.name}</h3><ul class="tr">${li(m.t[0],0,0,0)}${li(m.t[1],1,0,0)}<li class="h">Something she would rather not discuss</li></ul></div><span class="pick full">${S.season?'Choose '+m.name:'Fine. '+m.name+'.'}</span></button>`).join('')}${skipBtn()}`);if($('luck'))$('luck').onclick=chance;
   document.querySelectorAll('#mates .card').forEach(b=>b.onclick=()=>{S.mate=S.off[+b.dataset.i];if(S.queue)S.queue=S.queue.filter(m=>m!==S.mate);play()})}
 /* one son from one sperm: its traits, plus maybe one of yours */
 function makeKid(sp){
-  const t=[];sp.t.forEach(x=>add(t,x.n));const fam=S.me.t.filter(n=>!t.some(m=>T[m].g===T[n].g));if(fam.length&&R()<.75)t.push(pick(fam));
+  const t=[];sp.t.forEach(x=>sp.all?t.push(x.n):add(t,x.n));const fam=S.me.t.filter(n=>!t.some(m=>T[m].g===T[n].g));if(fam.length&&R()<.75)t.push(pick(fam));
   const used=S.kids.map(k=>k.name).concat(S.me.name),kid={name:pick(E[S.gen][3].m.filter(n=>!used.includes(n)))||'Junior',t,k:mix(S.me.k,S.mate.k),by:S.mate.name};
   return kid}
 /* skip the remaining matings: each one ends with whatever happened to get through */
@@ -501,15 +491,15 @@ function birth(sp){
   const kid=makeKid(sp),t=kid.t;
   const hid=sp.t.filter(x=>x.hid).map(x=>x.n),fromMe=n=>!sp.t.some(x=>x.n===n);
   const rp=S.day-day0,kp=kidPts(t);pts(kp);S.kids.push(kid);S.shot+=G.kills;if(!live){bank();S.left--;S.off=null;S.at=S.left?'mates':'heirs';save()}
-  const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),lost=G.best?`You shot down ${G.kills}, including one with "${G.best.n}."`:`You shot down ${G.kills}.`;
+  const good=t.reduce((a,n)=>a+(T[n].good?1:-1)*T[n].tier,0),how=G.lost?'Your swarm ran out, so a red one got to the egg first. He is still your son.':G.up?`${G.left} swimmers made it. With 60 or more, the best one wins: ${G.up}.`:`${G.left} swimmer${G.left===1?'':'s'} made it. Bring 60 and one trait goes up a step.`;
   fill('birth',`<div class="card"><h2>${good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
-  <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}<p class="note center">You held out ${Math.round(G.t)} seconds. ${lost}</p>
-  <div><p class="pts"><span>Sperm rejected</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
+  <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}<p class="note center">${how}</p>
+  <div><p class="pts"><span>The race</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
   <button class="go" id="next">${live?['Back to the valley','Back to the farm','Back to the village'][S.gen]:S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
   $('next').onclick=()=>{if(live){const f=live;live=null;show(null);G.mode='idle';valley.resume();f(kid)}else S.left?mates():heirs()}}
 const fit=(k,a)=>{const x=stats(k)[a];return x>=7?`<p class="fit ok">Lives up to the name: ${AREA[a]} ${x}</p>`:x<=5?`<p class="fit no">Does not match the name: ${AREA[a]} ${x}</p>`:`<p class="fit">Could go either way: ${AREA[a]} ${x}</p>`};
 function heirs(){if(later()&&!S.raised&&S.kids.length>1)return raise();S.at='heirs';save();const rep=legacyOf(S.fame),kn=knownFor(rep),n=S.kids.length,each=Math.round((S.estate||0)*share(n)),hm=S.home||0,[keep,hm2]=passOn(each,hm);
-  fill('heirs',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${n>1?`${n} sons. One heir.`:'Your only option'}</h2></div><p>${n>1?'You continue as the one you pick. His traits change how you shoot.':'No choices this time. A better season gets you more.'}</p>
+  fill('heirs',`<div><p class="era">${E[S.gen][0]}, ${E[S.gen][1]}</p><h2>${n>1?`${n} sons. One heir.`:'Your only option'}</h2></div><p>${n>1?'You continue as the one you pick. His traits change how your swarm swims and shoots.':'No choices this time. A better season gets you more.'}</p>
   ${(S.lost||[]).length?`<p>${S.lost.length>1?S.lost.slice(0,-1).join(', ')+' and '+S.lost[S.lost.length-1]:S.lost[0]} did not live to grow up.</p>`:''}
   ${S.gen<E.length-1?`<div class="lg"><p class="pts"><span>${n>1?'Each son inherits':'He inherits'}</span><b>${rank(each)}</b></p><p>${n>1?`Your estate was ${rank(S.estate||0).toLowerCase()}. Split ${n} ways, each son gets ${Math.round(share(n)*100)}% of it.`:'An only son gets all of it.'}</p>${hm?`<p>${hm2===hm?`Your heir also keeps <b>${HOMES[S.gen][hm].toLowerCase()}</b>. Upkeep leaves him ${rank(keep).toLowerCase()}.`:`He cannot afford the upkeep on <b>${HOMES[S.gen][hm].toLowerCase()}</b>, so he will have to move somewhere smaller.`}</p>`:''}</div>`:''}
   ${S.gen<E.length-1&&add4(rep)>=3?`<div class="lg"><p class="pts"><span>The name he carries</span></p>${statusBar([0,0,0,0],rep)}<p>About a quarter of your status goes with him. ${kn>=0?`People will expect ${AREA[kn]}.`:'It is not much of a name yet.'}</p></div>`:''}
@@ -518,125 +508,38 @@ function heirs(){if(later()&&!S.raised&&S.kids.length>1)return raise();S.at='hei
 function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s.reduce((a,b)=>a+b),tier=sum<17?0:sum<27?1:2;
   const job=[['Professional mattress tester','Regional sales manager','Firefighter calendar, all twelve months'],['Forwards chain emails','Adjunct professor','Nobel laureate, unbearable'],['Local radio, overnight','Real estate agent on every bench','Beloved movie star'],['Medical curiosity','Owns a standing desk','Runs ultramarathons, mentions it']][hi][tier];
   const bp=sum*PTS.stat;if(!S.paid){S.paid=true;S.day=0;pts(bp);bank()}save();const record=S.score>best&&!S.test;if(S.score>=best&&!S.test){best=S.score;try{localStorage.setItem('sgt-best',best)}catch{}}
-  const txt=`Survival of the Flirtiest\nScore: ${fmt(S.score)}\n12,000 years of evolution produced ${S.me.name}: ${job}.\nLives in: ${HOMES[9][S.home||0].toLowerCase()}.\nTraits: ${S.me.t.join(', ')}.\nSperm rejected along the way: ${S.shot}.`;
-  fill('end',`<div><p class="era">12,000 years later</p><h2>${S.me.name}: ${job}</h2></div><div><p class="lab">Final score</p><p id="final">${fmt(S.score)}</p><p>${record?'Your best yet.':`Your best is ${fmt(best)}.`} That includes ${fmt(bp)} for how ${S.me.name} turned out.</p></div><p>It took ${S.line.length-1} generations and ${S.shot} rejected sperm to get here.</p>
+  const txt=`Survival of the Flirtiest\nScore: ${fmt(S.score)}\n12,000 years of evolution produced ${S.me.name}: ${job}.\nLives in: ${HOMES[9][S.home||0].toLowerCase()}.\nTraits: ${S.me.t.join(', ')}.\nRed sperm shot along the way: ${S.shot}.`;
+  fill('end',`<div><p class="era">12,000 years later</p><h2>${S.me.name}: ${job}</h2></div><div><p class="lab">Final score</p><p id="final">${fmt(S.score)}</p><p>${record?'Your best yet.':`Your best is ${fmt(best)}.`} That includes ${fmt(bp)} for how ${S.me.name} turned out.</p></div><p>It took ${S.line.length-1} generations and ${S.shot} red sperm to get here.</p>
   ${homeBox(9,S.home||0,'Twelve thousand years of saving up.')}
   <div class="tree">${S.line.map((p,i)=>`<div class="pic">${face(p,Math.max(0,i-1))}<b>${p.name}</b>${p.t.slice(0,2).join(', ')}</div>`).join('')}</div>
   <button class="go" id="copy">Copy my result</button><button class="quiet" id="again">Start a new bloodline</button>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch{$('copy').textContent='Copying is blocked here'}};$('again').onclick=()=>start()}
 
-/* ---------- THE SHOOTER ---------- */
-const cv=$('game'),c=cv.getContext('2d'),W=400;let H=700,sc=1;
-function size(){const h=innerHeight,w=Math.min(innerWidth,h*.72),d=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*d;cv.height=h*d;sc=w*d/W;H=h*W/w}
-addEventListener('resize',size);size();
-const ER=430,egY=()=>H-150+ER,dome=x=>egY()-Math.sqrt(ER*ER-(x-200)**2);
-let G={mode:'demo'},keys={},hold=false;
-const fresh=mode=>({mode,t:0,sp:[],b:[],p:[],x:200,tx:200,cd:0,next:.4,kills:0,best:null,shield:false,wave:1,flash:0,msg:'',msgT:0});
+/* ---------- THE SPERM ROUND. The race itself is in swarm.js; this sets it up from the life you lived. ---------- */
+let G={mode:'demo'};
+const ROUND={level:1,perEra:.15,start:12};   // difficulty in the Ice Age, added per era, swimmers for a nobody
 const perk=k=>S.perks?!!S.perks[k]:!!S.season&&S.perk===k;
-function play(){const me=S.me;if(!live)S.day=0;day0=S.day||0;G=fresh('play');G.shield=perk('shield')||fx(me,'shield');G.scan=perk('scan')||fx(me,'scan');
-  G.rate=TUNE.fire/((S.perks?1:1+(S.wealth||0)*.002)*(perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1));G.v=TUNE.ship*(fx(me,'fast')?1.5:fx(me,'slow')?.5:1);G.shaky=fx(me,'shaky');G.blind=fx(me,'blind');
-  G.msg='Hold and drag to shoot';G.msgT=3;hold=false;show(null)}
+/* status right now: on foot it is the day so far, otherwise what this life earned */
+const standing=()=>live?valley.dbg().V.status:Math.min(100,add4(f4(S.fame)));
+function play(){const me=S.me,ms=stats(S.mate),hi=Math.max(...ms);if(!live)S.day=0;day0=S.day||0;show(null);G={mode:'play'};const soft=S.perks?0:(S.wealth||0)*.002;
+  swarm.run({T,beep,pts,mom:hi>=7?ms.indexOf(hi):-1,kin:[...S.mate.t,...me.t],level:ROUND.level+S.gen*ROUND.perEra,first:!S.shot,
+    start:ROUND.start+stats(me)[3]*.5+Math.min(10,standing()/10),shield:perk('shield')||fx(me,'shield'),scan:perk('scan')||fx(me,'scan'),
+    rate:(1+soft)*(perk('rapid')?1.3:1)*(fx(me,'rapid')?1.25:1),turn:fx(me,'fast')?1.5:fx(me,'slow')?.5:1,shaky:fx(me,'shaky'),blind:fx(me,'blind'),soft:soft*.5,
+    done:x=>{G={mode:'idle',...x};birth({all:1,t:x.traits.map(n=>({n}))})}})}
+/* random traits for a son left to chance. w is how late in the round he would have come */
 function traits(w,mine){const out=[],n=w<3?1:w<6?1+(R()<.5):2+(R()<.35),max=Math.min(4,1+(w/2|0));
-  for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&(mine||G.mode==='play')&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
-  return out.map((t,i)=>({n:t.n,good:t.good,g:t.g,tier:t.tier,hid:w>2&&R()<.26}))}
-function spawn(o={}){const w=G.wave,t=o.t||traits(w),top=Math.max(...t.map(x=>x.tier)),bad=t.filter(x=>!x.good).length,good=t.length-bad;
-  const s={t,bad,good,r:o.r||11+top*2.2,x:o.x??30+R()*340,y:o.y??-30,ph:R()*9,hp:o.hp||(top>2?2:1),v:.85+R()*.35,wob:18+R()*22,born:G.t,hit:0};
-  if(w>3&&!o.t){const r=R();if(bad>good&&r<.35){s.wob=75;s.zig=1}else if(bad&&r<.6)s.split=1;else if(r>.82){s.hp+=2;s.bub=1}}
-  s.x0=s.x;G.sp.push(s);return s}
-const burst=(x,y,col,n)=>{for(let i=0;i<n&&G.p.length<160;i++){const a=R()*6.28,v=30+R()*130;G.p.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+R()*.3,col,r:1.5+R()*3})}};
-const known=s=>{const v=s.t.filter(t=>!t.hid||G.scan||s===G.win);return{good:v.filter(t=>t.good).length,bad:v.filter(t=>!t.good).length}};
-const tint=q=>{const s=known(q);return !s.good&&!s.bad?'#f3d9c4':s.good&&s.bad?'#ffe9b8':s.bad?'#ff9440':'#a9f2dc'};
-function step(d){
-  G.t+=d;G.msgT-=d;G.flash=Math.max(0,G.flash-d*2);
-  if(G.mode==='hit'){G.hitT+=d;if(G.hitT>1.5){const s=G.win;G.mode='idle';birth(s)}return}
-  if(G.mode==='idle')return;
-  const demo=G.mode==='demo';
-  if(!demo){const w=1+(G.t/TUNE.waveLen|0);if(w>G.wave){G.wave=w;G.msg=['','','Wave 2','Wave 3: some hide things','Wave 4: they fight dirty now','Wave 5','Wave 6: legends and disasters'][w]||['Getting crowded','This is not going well','Pick one and pray','Honestly impressive'][(w-7)%4];G.msgT=2}}
-  G.next-=d;if(G.next<=0){G.next=demo?.9:TUNE.gap/(1+G.t/TUNE.gapRamp)*(.7+R()*.6);const s=spawn();
-    if(!demo&&G.wave>3&&s.good&&!s.bad&&R()<.25){const t=drawT(Math.min(4,G.wave/2+1|0),false);spawn({x:s.x,y:s.y-46,t:[{...t,hid:false}]}).tail=1}}
-  const sp=(demo||S.perks?1:1+(S.wealth||0)*.002)*TUNE.speed*H*(1+(demo?0:G.t)/TUNE.speedRamp);
-  for(const s of G.sp){s.y+=sp*s.v*d;s.ph+=d;const k=clamp((s.y+30)/200,0,1);s.px=s.x;s.x=clamp(s.x0+Math.sin(s.ph*(s.zig?3.2:1.6))*s.wob*k,22,378);s.hit=Math.max(0,s.hit-d*6)}
-  if(!demo){
-    const kd=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);if(kd)G.tx=clamp(G.x+kd*60,16,384);else if(G.kb&&!hold)G.tx=G.x;G.kb=kd;
-    G.x+=clamp(G.tx-G.x,-G.v*d,G.v*d);G.cd-=d;
-    if((hold||keys[' '])&&G.cd<=0){G.cd=G.rate;G.b.push({x:G.x,y:dome(G.x)-40,vx:G.shaky?(R()-.5)*150:0});beep(620,240,.07)}
-    for(const b of G.b){b.y-=760*d;b.x+=b.vx*d}
-    for(const s of [...G.sp])for(const b of G.b){if(b.dead||s.dead||Math.abs(b.x-s.x)>s.r+5||Math.abs(b.y-s.y)>s.r+11)continue;b.dead=1;s.hp--;s.hit=1;
-      if(s.hp<=0){s.dead=1;G.kills++;pts(G.wave);burst(s.x,s.y,tint(s),10);beep(180,60,.13,'triangle',.08);const g=s.t.filter(t=>t.good).sort((a,b)=>b.tier-a.tier)[0];if(g&&g.tier>2&&g.tier>(G.best?.tier||0))G.best=g;
-        if(s.split){const t=[s.t.find(x=>!x.good)];for(const q of[-1,1]){const n=spawn({x:clamp(s.x+q*30,24,376),y:s.y-6,t,r:11,hp:1});n.wob=8;n.ph=0}}}
-      else beep(300,280,.05,'square',.03)}
-    G.b=G.b.filter(b=>!b.dead&&b.y>-20)}
-  G.sp=G.sp.filter(s=>!s.dead);
-  for(const s of G.sp)if(s.y+s.r>dome(s.x)){if(demo){s.dead=1;continue}
-    if(G.shield){G.shield=false;G.flash=1;G.msg='Shield gone';G.msgT=1.6;for(const o of G.sp)if(o.y>H*.45){o.dead=1;burst(o.x,o.y,tint(o),6)}beep(900,120,.4,'sawtooth',.06);break}
-    G.mode='hit';G.hitT=0;G.win=s;G.flash=1;hold=false;beep(120,700,.5,'triangle',.12);break}
-  G.sp=G.sp.filter(s=>!s.dead);
-  for(const p of G.p){p.x+=p.vx*d;p.y+=p.vy*d;p.l-=d}G.p=G.p.filter(p=>p.l>0)}
-
-/* ---------- DRAWING ---------- */
-const veins=Array.from({length:7},(_,i)=>({x:i*70-10,a:20+R()*30,f:R()*6,w:16+R()*26}));
-function swimmer(q0,lab){
-  const s={...q0,...known(q0)},r=s.r,col=tint(q0),n=11,sw=Math.cos(s.ph*(s.zig?3.2:1.6))*s.wob*.004;
-  c.save();c.translate(s.x,s.y);
-  c.lineCap='round';c.strokeStyle=col;let lx=0,ly=-r*.8;for(let i=1;i<=n;i++){const x=Math.sin(s.ph*13-i*.65)*i*.95-sw*i*22,y=-r*.8-i*r*.36;c.lineWidth=Math.max(1.3,r*.42*(1-i/n));c.beginPath();c.moveTo(lx,ly);c.lineTo(x,y);c.stroke();lx=x;ly=y}
-  c.rotate(-sw*2);const sx=r*.86,sy=r*1.12;
-  const head=()=>{c.beginPath();c.ellipse(0,0,sx,sy,0,0,7)};
-  c.fillStyle=s.hit>.3?'#fff':s.good?'#a9f2dc':s.bad?'#ff9440':'#f3d9c4';head();c.fill();
-  if(s.good&&s.bad&&s.hit<=.3){c.fillStyle='#ff9440';c.beginPath();c.ellipse(0,0,sx,sy,0,-1.57,1.57);c.fill()}
-  c.fillStyle='#2c0a1230';c.beginPath();c.ellipse(0,0,sx,sy,0,.5,2.64);c.fill();
-  c.fillStyle='#fff';for(const q of[-1,1]){c.beginPath();c.arc(q*r*.34,r*.12,r*.27,0,7);c.fill()}
-  c.fillStyle='#2c0a12';for(const q of[-1,1]){c.beginPath();c.arc(q*r*.34,r*.2,r*.13,0,7);c.fill()}
-  c.strokeStyle='#2c0a12';c.lineWidth=1.8;c.beginPath();
-  if(s.bad){c.moveTo(-r*.6,-r*.32);c.lineTo(-r*.14,-r*.08);if(!s.good||s.bad){c.moveTo(r*.6,-r*.32);c.lineTo(r*.14,-r*.08)}c.stroke()}
-  c.beginPath();if(s.bad>s.good)c.arc(0,r*.82,r*.24,3.5,5.9);else c.arc(0,r*.52,r*.26,.3,2.84);c.stroke();
-  if(s.bub&&s.hp>1){c.strokeStyle='#ffffffcc';c.fillStyle='#ffffff1c';c.lineWidth=2.5;c.beginPath();c.arc(0,0,r*1.5,0,7);c.fill();c.stroke()}
-  c.restore();
-  if(lab){c.font='700 13px Rubik,sans-serif';c.textAlign='center';c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#260610';
-    s.t.forEach((t,i)=>{const hid=t.hid&&!G.scan,far=G.blind&&s.y<H*.42,x0=hid?'? ? ?':far?'~~~~~':(t.good?'+ ':'\u2212 ')+t.n,w=x0.length*3.7,x=clamp(s.x,w+4,396-w),y=s.y+r*1.15+15+i*15;c.strokeText(x0,x,y);c.fillStyle=hid||far?'#fbe9cb':t.good?'#a9f2dc':'#ffb070';c.fillText(x0,x,y)})}
-}
-function draw(now){
-  c.setTransform(sc,0,0,sc,0,0);
-  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3b0c18');g.addColorStop(.75,'#8d2230');g.addColorStop(1,'#b83a3c');c.fillStyle=g;c.fillRect(0,0,W,H);
-  if(G.mode==='hit'&&!calm){const k=Math.min(1,G.hitT*1.6),z=1+k*k*(3-2*k)*1.1,s=G.win;c.translate(200+(s.x-200)*(1-k),H*.5+(s.y-H*.5)*(1-k));c.scale(z,z);c.translate(-s.x,-s.y);c.fillStyle='#8d2230';c.fillRect(-300,-300,1000,H*.4+300)}
-  for(const v of veins){c.strokeStyle='#e8604c1c';c.lineWidth=v.w;c.beginPath();for(let y=-20;y<=H;y+=40){const x=v.x+Math.sin(y*.011+v.f+now*.00025)*v.a;y<0?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}
-  const ey=egY();
-  c.fillStyle='#ffce6b2e';c.beginPath();c.arc(200,ey,ER+20+Math.sin(now*.002)*3,0,7);c.fill();
-  const e=c.createRadialGradient(150,ey-ER+120,10,200,ey-ER+160,330);e.addColorStop(0,'#fff0bd');e.addColorStop(.45,'#ffce6b');e.addColorStop(1,'#e88f3c');c.fillStyle=e;c.beginPath();c.arc(200,ey,ER,0,7);c.fill();
-  c.fillStyle='#e8604c55';c.beginPath();c.ellipse(200,H-50,64,38,0,0,7);c.fill();c.fillStyle='#e8604c';c.beginPath();c.ellipse(192,H-54,34,21,0,0,7);c.fill();c.fillStyle='#ffd9b0';c.beginPath();c.ellipse(182,H-61,10,5,-.4,0,7);c.fill();
-  if(G.shield){c.strokeStyle='#a9f2dc';c.lineWidth=5;c.setLineDash([22,9]);c.lineDashOffset=-now*.02;c.beginPath();c.arc(200,ey,ER+9,0,7);c.stroke();c.setLineDash([])}
-  const lab=G.mode==='play'||G.mode==='hit';
-  c.fillStyle='#fff6e0';for(const b of G.b||[]){c.beginPath();c.ellipse(b.x,b.y,3.2,10,0,0,7);c.fill()}
-  const l=[...(G.sp||[])].sort((a,b)=>a.y-b.y);for(const s of l)if(s!==G.win)swimmer(s,G.mode==='play');if(G.mode==='hit')swimmer(G.win,false);
-  for(const p of G.p||[]){c.globalAlpha=clamp(p.l*2,0,1);c.fillStyle=p.col;c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill()}c.globalAlpha=1;
-  if(G.mode==='play'){const x=G.x,y=dome(x)-24;c.save();c.translate(x,y);c.rotate((x-200)/ER+clamp((G.tx-x)*.004,-.25,.25));
-    c.fillStyle='#26061066';c.beginPath();c.ellipse(0,20,22,5,0,0,7);c.fill();
-    c.fillStyle='#fbe9cb';c.beginPath();c.roundRect(-5,-20,10,20,4);c.fill();c.fillStyle='#d9b98a';c.fillRect(1,-18,4,16);
-    c.fillStyle='#fbe9cb';c.beginPath();c.moveTo(-22,14);c.quadraticCurveTo(-20,-8,0,-9);c.quadraticCurveTo(20,-8,22,14);c.closePath();c.fill();c.fillStyle='#d9b98a';c.beginPath();c.moveTo(4,14);c.quadraticCurveTo(16,4,8,-7);c.quadraticCurveTo(20,-6,22,14);c.closePath();c.fill();
-    c.fillStyle='#2c0a12';c.beginPath();c.ellipse(-1,2,9,6,0,0,7);c.fill();c.fillStyle='#a9f2dc';c.beginPath();c.ellipse(-3,0,4,2.4,0,0,7);c.fill();c.restore();
-    c.textAlign='left';c.fillStyle='#fbe9cb';c.font='400 20px "Bowlby One",sans-serif';c.fillText('Wave '+G.wave,14,82);c.font='500 14px Rubik,sans-serif';c.fillText(G.kills+' rejected',14,101);
-    if(G.msgT>0){c.textAlign='center';c.globalAlpha=clamp(G.msgT*2,0,1);c.font='400 22px "Bowlby One",sans-serif';c.lineWidth=6;c.strokeStyle='#260610';c.strokeText(G.msg,200,H*.4,380);c.fillStyle='#ffce6b';c.fillText(G.msg,200,H*.4,380);c.globalAlpha=1}}
-  c.setTransform(sc,0,0,sc,0,0);if(G.flash>0){c.fillStyle=`rgba(255,240,200,${G.flash*(calm?.2:.6)})`;c.fillRect(0,0,W,H)}
-}
-
-/* ---------- INPUT ---------- */
-let last=0,px=0;const vx=e=>e.clientX*W/cv.clientWidth;
-cv.addEventListener('pointerdown',e=>{if(G.mode!=='play')return;hold=true;px=vx(e);try{cv.setPointerCapture(e.pointerId)}catch{}if(e.pointerType==='mouse')G.tx=clamp(vx(e)-cv.offsetLeft*W/cv.clientWidth,16,384)});
-cv.addEventListener('pointermove',e=>{if(G.mode!=='play')return;if(e.pointerType==='mouse')G.tx=clamp(vx(e)-cv.offsetLeft*W/cv.clientWidth,16,384);else if(hold){G.tx=clamp(G.tx+(vx(e)-px)*1.35,16,384);px=vx(e)}});
-for(const n of['pointerup','pointercancel'])addEventListener(n,()=>hold=false);
-for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length)hold=false},{capture:true,passive:true});cv.addEventListener('touchstart',e=>{if(G.mode==='play'&&e.cancelable)e.preventDefault()},{passive:false});
-addEventListener('keydown',e=>{keys[e.key]=1;if(G.mode==='play'&&/^Arrow| /.test(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=0);
-addEventListener('blur',()=>{keys={};hold=false});
-function frame(n){const d=Math.min(.034,(n-last)/1000||0);last=n;if(!document.hidden&&!window.paused&&!window.valley?.on){step(d);draw(n)}requestAnimationFrame(frame)}
-G=fresh('demo');for(let i=0;i<7;i++){spawn({y:H*(.36+i*.06),x:40+(i*137)%330})}
-window.game={step,play,houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join('')).join(''),get G(){return G},get S(){return S},hold:v=>hold=v,TUNE};
+  for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&mine&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
+  return out.map(t=>({n:t.n,good:t.good,g:t.g,tier:t.tier}))}
+let last=0;function frame(n){const d=Math.min(.034,(n-last)/1000||0);last=n;if(!document.hidden&&!window.paused&&!window.valley?.on){swarm.step(d);swarm.draw(n)}requestAnimationFrame(frame)}
+window.game={play,houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join('')).join(''),get G(){return G},get S(){return S}};
 
 /* ---------- TRAIT GUIDE: [on foot in the Ice Age, in the sperm rounds, choosing a season result in later eras] ---------- */
-const DOES={fast:['You run faster.','Your gun moves faster.'],slow:['You walk slower.','Your gun moves at half speed.'],rapid:['You throw faster.','You shoot faster.'],scan:['You spot people and animals from farther away.','Hidden traits are always visible.'],blind:['Anything far away is a blur.','You can only read traits in the lower part of the screen.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','The egg survives one hit each round.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
+const DOES={fast:['You run faster.','Your swarm steers faster.'],slow:['You walk slower.','Your swarm steers at half speed.'],rapid:['You throw faster.','Your swarm shoots faster.'],scan:['You spot people and animals from farther away.','Hidden gates are always visible.'],blind:['Anything far away is a blur.','You can only read gates up close.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','Your swarm shrugs off one hit each race.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
 const NAMES=['Strength','Wits','Charm','Health'],SIZE=['','Minor','Solid','Major','Extreme'];let flt='all';
 function guide(){const mine=S?.me?.t||[];$('flt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===flt));
   const l=all.filter(t=>flt==='all'||(flt==='fx'?t.fx:t.good===(flt==='good'))).sort((a,b)=>mine.includes(b.n)-mine.includes(a.n)||b.good-a.good||a.tier-b.tier);
   $('tl').innerHTML=l.map(t=>{const d=DOES[t.fx],st=t.s.map((v,i)=>v?`${v>0?'+':'\u2212'}${Math.abs(v)} ${NAMES[i]}`:'').filter(Boolean).join(', ');
-    return `<li class="${t.good?'':'b'}${mine.includes(t.n)?' mine':''}"><div class="n"><span>${t.good?'+':'\u2212'} ${t.n}</span><small>${mine.includes(t.n)?'You have this':SIZE[t.tier]}</small></div><div>${d?'':t.d+' '}<span class="s">${st}</span></div>${d?`<div class="e">${[['On foot',d[0]],['Sperm rounds',d[1]],['Later eras',d[2]]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${x[1]}</div>`).join('')}</div>`:''}</li>`}).join('')}
+    return `<li class="${t.good?'':'b'}${mine.includes(t.n)?' mine':''}"><div class="n"><span>${t.good?'+':'\u2212'} ${t.n}</span><small>${mine.includes(t.n)?'You have this':SIZE[t.tier]}</small></div><div>${d?'':t.d+' '}<span class="s">${st}</span></div>${d?`<div class="e">${[['On foot',d[0]],['The race',d[1]],['Later eras',d[2]]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${x[1]}</div>`).join('')}</div>`:''}</li>`}).join('')}
 $('info').onclick=()=>{dispatchEvent(new Event('blur'));try{document.exitPointerLock?.()}catch{}window.paused=true;flt='all';guide();$('guide').classList.add('on');$('guide').scrollTop=0};
 const shut=()=>{window.paused=false;$('guide').classList.remove('on')};$('shut').onclick=shut;
 $('flt').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;guide();$('guide').scrollTop=0}};
