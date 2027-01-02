@@ -22,7 +22,7 @@ const S={swing(){hiss(900,1.2,.13,.1,2600)},hit(){hiss(1700,.7,.09,.34);thud(190
 
 function start(H,o){const V=H.V(),el=H.el,C=FOES[o.lv],W=WEAR[o.lv];
   if(!css){css=1;const s=document.createElement('style');s.textContent=`
-body.cine :is(#info,#mute,#score,.hud){visibility:hidden!important}#val.cine>:not(#vf){visibility:hidden!important}
+body.cine :is(#info,#mute,#score,.hud){visibility:hidden!important}#val.cine>:not(#vf):not(#vwar){visibility:hidden!important}
 #vf{position:absolute;inset:0;z-index:6;color:#fff;font-family:Rubik,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;background:#14030a;overflow:hidden}#vf>canvas{position:absolute;inset:0;width:100%;height:100%}
 #vf .top{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 46px 1fr;gap:5px;max-width:900px;margin:auto;align-items:start}#vf.vs :is(.top,.pad,.quit,.tip){opacity:0}#vf .top,#vf .pad,#vf .quit{transition:opacity .25s}
 #vf .sd{display:grid;min-width:0;grid-template-columns:44px minmax(0,1fr);gap:5px;align-items:center}#vf .sd.r{grid-template-columns:minmax(0,1fr) 44px;text-align:right}#vf .sd.r>div{grid-column:1;grid-row:1}#vf .sd>div{min-width:0}#vf .sd canvas{position:static;width:44px;height:44px;border:3px solid #fff;border-radius:8px;background:#7a1a2a;display:block}#vf .sd.r canvas{transform:scaleX(-1);background:#1d3a6a;grid-column:2;grid-row:1}
@@ -202,5 +202,5 @@ body.cine :is(#info,#mute,#score,.hud){visibility:hidden!important}#val.cine>:no
   function end(win,quit){if(!F||F.ph==='over')return;F.ph='over';for(const n of[['keydown',kd],['keyup',ku]])removeEventListener(n[0],n[1],true);removeEventListener('touchend',allUp,true);removeEventListener('touchcancel',allUp,true);removeEventListener('blur',allUp);ui.remove();cv.width=cv.height=off.width=off.height=1;H.cine(null);V.hurt=0;const cl=F.clean,left=E.hp/E.max;F=null;o.done(win,win&&cl,quit,left)}
   window.valley.fighting.press=(k,on)=>{if(k==='l'||k==='r')keys[k]=+on;else if(k==='block'&&!on)keys.block=0;else press(k)};
   setBar(0,100);setBar(1,0);setBar(2,100);setBar(3,0);H.cine({step,draw})}
-window.valley.fight=start;window.valley.fighting={MOVES,FOES,SPECIAL,press:null,get F(){return F}};
+window.valley.fight=start;window.valley.fighting={S,MOVES,FOES,SPECIAL,press:null,get F(){return F}};
 })();
