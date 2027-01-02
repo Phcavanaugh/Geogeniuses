@@ -87,7 +87,7 @@ body:has(#val.on) #info{top:60px;right:8px}
 <section class="screen on" id="title"><div class="in">
 <div><h1>Survival of the Flirtiest</h1><p>12,000 Years of Bad Decisions</p></div>
 <div class="foot"><p>In the race to the egg, drag your blue swarm left and right. It shoots by itself. Shoot a gate to make it better. You only get through one gate of each pair, and the other closes. When the track forks, the risky path has more reds and a much bigger prize. Survive it and the next fork offers the legendary path: hit every ring, or end up cursed. When you reach the egg, fertilize it or keep going for more. Keyboard: arrows.</p>
-<button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="jump">Test: jump to First farms</button><button class="quiet" id="jump4">Test: jump to the Bronze Age</button><button class="quiet" id="jump5">Test: Bronze Age, born rich and famous</button><button class="quiet" id="jump3">Test: jump to the Copper Age</button><button class="quiet" id="jump2">Test: First farms, born rich and famous</button></div>
+<button class="go" id="start">Start in the Ice Age</button><button class="quiet" id="resume" hidden>Continue my bloodline</button><button class="quiet" id="replay">Replay an era</button></div>
 </div></section>
 <style>
 .era{font-weight:500;color:var(--egg)}
@@ -128,6 +128,7 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 .tree{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px}
 .tree div{font-size:13px;line-height:1.25}
 .tree b{display:block;margin-top:5px;font-size:14px}
+.er{grid-template-columns:112px minmax(0,1fr);align-items:center}.er .pic svg{border-radius:12px}.er .era{color:#a8321a}.er p{margin:0}.er .go{grid-column:1/-1;padding:13px 16px;font-size:17px}
 </style>
 <section class="screen solid" id="season"><div class="in" id="seasonIn"></div></section>
 <section class="screen solid" id="mates"><div class="in" id="matesIn"></div></section>
@@ -136,15 +137,18 @@ button.card:active{transform:translateY(4px);box-shadow:0 1px 0 #a8804f}
 <style>#fork{position:fixed;inset:auto 0 0;z-index:4;padding:12px;max-height:calc(100% - 70px);overflow:auto}#fork[hidden]{display:none}#fork .card{max-width:440px;margin:auto;display:flex;flex-direction:column;gap:10px}#fork .tr li{opacity:1;animation:none}#fork .tr small{display:none}#fork #deeper{background:#b3121f;color:#fff;box-shadow:0 5px 0 #6d0b14}#fork button:disabled{opacity:.5}</style>
 <div id="fork" role="dialog" aria-label="Checkpoint" hidden></div>
 <section class="screen solid" id="dusk"><div class="in" id="duskIn"></div></section>
+<section class="screen solid" id="eras"><div class="in" id="erasIn"></div></section>
 <section class="screen solid" id="end"><div class="in" id="endIn"></div></section>
 <script src="three.min.js?v=128" async id="three"></script>
-<script src="valley.js?v=17"></script>
-<script src="fightart.js?v=17"></script>
-<script src="fight.js?v=17"></script>
-<script src="farm.js?v=17"></script>
-<script src="copper.js?v=17"></script>
-<script src="bronze.js?v=17"></script>
-<script src="swarm.js?v=17"></script>
+<script src="valley.js?v=18"></script>
+<script src="fightart.js?v=18"></script>
+<script src="fight.js?v=18"></script>
+<script src="farm.js?v=18"></script>
+<script src="copper.js?v=18"></script>
+<script src="bronze.js?v=18"></script>
+<script src="war.js?v=18"></script>
+<script src="iron.js?v=18"></script>
+<script src="swarm.js?v=18"></script>
 <script>
 {
 const $=i=>document.getElementById(i),R=Math.random,pick=a=>a[R()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -275,6 +279,7 @@ const PTS={yes:100,again:40,stay:60,feed:10,rabbit:25,elk:50,bear:150,mammoth:25
   home1:40,home2:80,home3:140,home4:220,  // a better place, by level
   dig:5,smelt:30,trade:20,fish:8,claim:80,wheel:100,well:100,wrestle:50,lion:250,  // Copper Age
   cast:30,champion:600,  // Bronze Age
+  steel:120,race:60,racegold:250,boast:120,war1:60,war2:100,war3:160,war4:260,highking:800,  // Iron Age
   work:[0,60,150],  // a rough, decent or great life in the later eras
   good:[0,20,80,180,320,800],bad:[0,10,30,60,100],   // per trait in a kid, by size: minor, solid, major, extreme, legend
   stat:50};                                      // per point of the final descendant's four scores
@@ -287,7 +292,7 @@ const RANKS=[[70,'Rich'],[45,'Wealthy'],[20,'Comfortable'],[-1,'Poor']],rank=w=>
 const estate=(status,goods)=>Math.min(100,Math.round(status*.55+goods+(S.wealth||0)*.3));   // old money fades: only 30% survives a generation
 const share=n=>1/(1+.2*(Math.max(1,n)-1));                                               // split between sons: 1 son 100%, 2 83%, 3 71%, 5 56%
 function legacy(){const w=S.wealth||0;if(!S.gen)return '';const live=S.gen<SEASON.length,up=[],dn=[];
-  if(w>=20){if(live){if(S.gen===1)up.push(`You start with ${Math.round(w/14)} extra grain`);else if(S.gen===3)up.push(`You start with ${Math.round(w/14)} extra silver`);else if(Math.round(w/40))up.push(`You start with ${Math.round(w/40)} copper${w>=45?' and a mine of your own':''}`);dn.push(`Everything you do earns ${Math.round(w*.3)}% less status. You were born with it.`,'Your rival makes his move sooner.');if(w>=45)dn.push('Women know what you can afford. Each one wants one more of whatever she asks for.');if(w>=45)dn.push(w>=70?'Thieves come after your things, often.':'A thief will come after your things.')}
+  if(w>=20){if(live){if(S.gen===1)up.push(`You start with ${Math.round(w/14)} extra grain`);else if(S.gen>2)up.push(`You start with ${Math.round(w/14)} extra ${S.gen>3?'iron':'silver'}`);else if(Math.round(w/40))up.push(`You start with ${Math.round(w/40)} copper${w>=45?' and a mine of your own':''}`);dn.push(`Everything you do earns ${Math.round(w*.3)}% less status. You were born with it.`,'Your rival makes his move sooner.');if(w>=45)dn.push('Women know what you can afford. Each one wants one more of whatever she asks for.');if(w>=45)dn.push(w>=70?'Thieves come after your things, often.':'A thief will come after your things.')}
     else{up.push(`Better swimmers: they shoot ${Math.round(w*.2)}% faster.`);dn.push(`Soft living: the race runs ${Math.round(w*.1)}% faster.`)}}
   return `<div class="lg"><p class="pts"><span>Your inheritance</span><b>${rank(w)}</b></p>${w<20?'<p>Your father left you his name and a stick. Nobody expects much of you.</p>':`<ul class="tr">${up.map(x=>`<li>${x}</li>`).join('')}${dn.map(x=>`<li class="b">${x}</li>`).join('')}</ul>`}</div>`}
 const kidPts=t=>t.reduce((a,n)=>a+(T[n].good?PTS.good[T[n].tier]:-PTS.bad[T[n].tier]),0),sign=n=>(n<0?'\u2212':'+')+fmt(Math.abs(n));
@@ -297,13 +302,39 @@ let S=null;const KEY='sgt-1';
 /* legends ever earned on this phone, across every game */
 const LEGENDS=all.filter(t=>t.tier===5).map(t=>t.n);let found=[];try{found=(JSON.parse(localStorage.getItem('sgt-legends'))||[]).filter(n=>LEGENDS.includes(n))}catch{}
 const earn=n=>{if(!LEGENDS.includes(n)||found.includes(n))return false;found.push(n);try{localStorage.setItem('sgt-legends',JSON.stringify(found))}catch{}return true};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const save=()=>{if(S.replay)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const show=id=>{document.querySelectorAll('.screen:not(#guide)').forEach(e=>e.classList.toggle('on',e.id===id));if(id){$(id).scrollTop=0}paintScore()};
 function fill(id,html){$(id+'In').innerHTML=html;show(id)}
 const drawT=(max,good)=>{const c=all.filter(t=>t.good===good&&t.tier<=max),w=c.map(t=>[1,1.6,2.2,2][t.tier-1]*(t.tier>=max-1?1.7:.5));let r=R()*w.reduce((a,b)=>a+b);return c[w.findIndex(x=>(r-=x)<0)]||c[0]};
 const add=(list,n)=>{if(!list.some(m=>T[m].g===T[n].g))list.push(n)};
+/* ---------- REPLAY. Every time a man starts an era, this keeps a copy of him as he was. Title screen: play any era again on the side,
+   without touching the bloodline in progress. Heir screen: take this era again from the top. ---------- */
+let eras={snap:{},best:{}};try{const q=JSON.parse(localStorage.getItem('sgt-eras'));if(q?.snap)eras={snap:q.snap,best:q.best||{}}}catch{}
+const keep_=()=>{try{localStorage.setItem('sgt-eras',JSON.stringify(eras))}catch{}},clone=x=>JSON.parse(JSON.stringify(x));
+const snapNow=()=>{const q=clone(S);Object.assign(q,{at:'season',kids:[],town:null,fate:null,women:null,news:null,raised:null,lost:[],queue:null,off:null,fame:null,day:0,left:0,total:0,replay:0,era0:S.score});delete q.stn;return q};
+function enter(){S.era0=S.score;if(!S.replay){eras.snap[S.gen]=snapNow();keep_()}season()}
+const sameMan=q=>q&&q.me?.name===S.me.name&&q.line?.length===S.line.length&&q.score<=S.score;
+const eraPts=()=>Math.max(0,S.score-(S.era0??S.score)),eraBest=()=>{const n=eraPts(),was=eras.best[S.gen]||0;if(n>was&&n){eras.best[S.gen]=n;keep_()}return n>was};
+/* what this try began from */
+let try0=null;
+function replayEra(g){const q=eras.snap[g];if(q){S=clone(q);S.test=q.test}else{start0(g)}S.replay=1;S.era0=S.score;try0=clone(S);G={mode:'idle'};live=null;season()}
+const saved=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s?.v===1&&s.me?s:null}catch{return null}};
+function backToMain(){const s=saved();if(s){S=s;go()}else location.reload()}
+function eraList(){const m=saved();fill('eras',`<div><h2>Replay an era</h2></div><p>Play any era on its own. ${m?'Your bloodline stays exactly where you left it.':'If you have been there, you start as the man you were.'}</p>
+  ${E.map((e,g)=>{const q=eras.snap[g],b=eras.best[g];return `<div class="card er"><div class="pic">${house(g,q?.home||(q?0:2))}</div><div><p class="era">${e[0]}</p><h3>${e[1]}</h3><p class="note">${q?`As ${q.me.name}, ${rank(q.wealth||0).toLowerCase()}`:'You have not been here yet. You start as a stranger.'}</p>${b?`<p class="note">Best: <b>${fmt(b)}</b> points</p>`:''}${g>=SEASON.length?'<p class="note">Quick choices only, for now</p>':''}</div><button class="go" data-g="${g}">${q?'Replay':'Play'} ${e[1]}</button></div>`}).join('')}
+  <button class="quiet" id="erasBack">Back</button>`);document.querySelectorAll('#eras [data-g]').forEach(b=>b.onclick=()=>replayEra(+b.dataset.g));$('erasBack').onclick=()=>{if(S)backToMain();else show('title')}}
+/* the end of a replay: he picked an heir, nothing is saved until he says so */
+function replayDone(carry){const n=eraPts(),rec=eraBest(),g=S.gen,m=saved();
+  fill('eras',`<div><p class="era">${E[g][0]}, ${E[g][1]}</p><h2>${rec?'Your best yet':'Era finished'}</h2></div><p id="final">${fmt(n)}</p><p>${rec?'':`Your best here is ${fmt(eras.best[g]||0)} points. `}${S.me.name} had ${S.kids.length} son${S.kids.length>1?'s':''} and finished ${rank(S.estate||0).toLowerCase()}.</p>
+  <button class="go" id="reAgain">Play this era again</button><button class="go" id="rePick">Pick another era</button>${m?`<button class="quiet" id="reMain">Back to my bloodline</button>`:''}<button class="quiet" id="reCarry">${g<E.length-1?'Carry on from here':'See how it ends'}${m?' (replaces my bloodline)':''}</button>`);
+  $('reAgain').onclick=()=>{S=clone(try0);season()};$('rePick').onclick=eraList;if(m)$('reMain').onclick=backToMain;
+  let sure=!m;$('reCarry').onclick=()=>{if(!sure){sure=true;$('reCarry').textContent='Tap again to replace your bloodline';return}S.replay=0;carry()}}
+/* on the heir and nightfall screens: this era again, from the top */
+const redoBtn=()=>S.replay||sameMan(eras.snap[S.gen])?`<button class="quiet" id="redo">Replay this era</button>`:'';
+function redoHook(){const b=$('redo');if(!b)return;let sure=0;b.onclick=()=>{if(!sure){sure=1;b.textContent='Tap again: these sons will be forgotten';return}eraBest();G={mode:'idle'};live=null;if(S.replay)S=clone(try0);else{S=clone(eras.snap[S.gen]);S.era0=S.score}season()}}
+function start0(g){const t=[];add(t,drawT(2,true).n);add(t,drawT(2,false).n);S={v:1,men:1,gen:g,test:1,me:{name:pick(E[g][3].m),t,k:newLook()},line:[],kids:[],left:0,total:0,season:1,perk:'shield',at:'season',shot:0,score:0,day:0};S.line.push(S.me)}
 function start(g,w=0){const t=[];add(t,drawT(2,true).n);add(t,drawT(2,false).n);
-  S={v:1,men:1,gen:0,me:{name:pick(N1.m),t,k:newLook()},line:[],kids:[],left:0,total:0,season:1,perk:'shield',at:'season',shot:0,score:0,day:0};if(g){S.gen=g;S.test=1;S.wealth=w;if(w)S.dad=[15,3,4,2];S.me.name=pick(E[g][3].m)}S.line.push(S.me);season()}
+  S={v:1,men:1,gen:0,me:{name:pick(N1.m),t,k:newLook()},line:[],kids:[],left:0,total:0,season:1,perk:'shield',at:'season',shot:0,score:0,day:0};if(g){S.gen=g;S.test=1;S.wealth=w;if(w)S.dad=[15,3,4,2];S.me.name=pick(E[g][3].m)}S.line.push(S.me);enter()}
 /* ---------- STATUS in four parts, matching the traits. S.fame: what this man earned, by area. S.dad: what he starts with from his father.
    Old saves have neither; f4() fills in zeros. ---------- */
 const AREA=['Strength','Wits','Charm','Health'],HUE=['#ff7a5c','#6fc3ff','#ff9ed0','#8fe07a'],TOWN=['#c23a1e','#1f6ea8','#b03672','#3b7d2c'],FAME=42,LEGENDARY=80,PASS=.25;
@@ -328,14 +359,19 @@ const SEASON=[
  {h:'The same valley. Now there is money.',p:['Somebody noticed that green rock turns into copper if you cook it. You have one day, about four minutes, and five new women to win over.','<b>All you really need is copper.</b> Dig ore, smelt it at the furnace, and trade for what people want. In the chief\'s mine he keeps two of every three pieces. Buy your own and you keep it all, and men will dig for you.','<b>Everything else is up to you:</b> fish, make things at the anvil, wrestle, finish the well, or deal with the lion.','Wrestling, raiders and the lion are for Strength. Smelting, making things and owning a mine are for Wits. Haggling, jokes and gifts are for Charm. The well, sharing food and staying unhurt are for Health.'],
   perk:{shield:'for killing the lion. Blocks one hit each round.',scan:'for inventing the wheel. Shows hidden gates.',rapid:'for driving off four raiders. You shoot quicker.'}},
  {h:'Someone built a city on your valley.',p:['There is a king now, and taxes, and a line for everything. You have one day, about four minutes, and five new women to win over.','<b>All you really need is silver.</b> Haul bricks for it, or buy tin from the ship, dig copper, and pour them together at the forge. Bronze sells for more than either.','<b>Everything else is up to you:</b> fight in the yard, guard a caravan, learn to write, clear the canal, talk your way into the palace, break the bandit camp, or buy an estate and hire men and guards.','Fights, bandits and caravans are for Strength. Bronze, writing and owning land are for Wits. Haggling, jokes, gifts and the palace are for Charm. The canal, sharing bread and staying unhurt are for Health.','<b>If you think you are good:</b> beat three men in the yard and the king\'s champion will fight you. He hits very hard and almost never leaves an opening. Win, and every race that day opens with the legendary path.'],
-  perk:{shield:'for breaking the bandit camp. Blocks one hit each round.',scan:'for learning to write. Shows hidden gates.',rapid:'for driving off five bandits. You shoot quicker.',legend:'for beating the king\'s champion. The legendary path is open from the first fork.'}}];
+  perk:{shield:'for breaking the bandit camp. Blocks one hit each round.',scan:'for learning to write. Shows hidden gates.',rapid:'for driving off five bandits. You shoot quicker.',legend:'for beating the king\'s champion. The legendary path is open from the first fork.'}},
+ {h:'The city fell down. Nobody knows why.',p:['Everyone lives in round huts again, and everyone has a grudge. You have one day, about four minutes, and five new women to win over.','<b>All you really need is iron.</b> Dig ore at the bog and hammer it at the forge. Iron buys food, gifts, swords and men.','<b>The big one is war.</b> The High King has a fort over the hill. Gather men at the banner and march on it. There are four lines to break. After each one, take the loot home or push on. If your line breaks, you get nothing.','<b>Everything else is up to you:</b> ride a wild horse, race it round the valley, out-boast the hall, answer the druid, build the wall, or hunt the great boar.','War, raiders and the boar are for Strength. Iron, steel and riddles are for Wits. Horses, boasting, haggling and jokes are for Charm. Feasts, the wall and staying unhurt are for Health.','<b>If you think you are good:</b> break all four lines and the High King comes out himself. Or hammer four perfect blows in a row and make steel. Or ride the race without a mistake.'],
+  perk:{shield:'for breaking the High King\'s gate. Blocks one hit each round.',scan:'for answering the druid. Shows hidden gates.',rapid:'for a fast ride. You shoot quicker.',legend:'for beating the High King. The legendary path is open from the first fork.'}}];
 /* Bronze Age stations. Money or a skill of 7 opens one; with neither he is a serf. */
 const STNS={lord:['Lord','Wealthy. You own an estate, with two workers and two guards. Bandits come in bigger groups.',(w,v)=>w>=45],soldier:['Soldier','Strength 7. You start with a sword, and the army pays you for bandits and caravans.',(w,v)=>v[0]>=7],smith:['Bronze smith','Wits 7. You start with copper and tin, and pouring is easier.',(w,v)=>v[1]>=7],trader:['Merchant','Charm 7. You start with silver, tin is half price, and traders give in more often.',(w,v)=>v[2]>=7],free:['Free man','You keep what you earn. Nothing special, but nobody owns you.',(w,v)=>w>=20||v.some(x=>x>=7)],serf:['Serf','No money and no particular skill. The lord keeps two of every three silver you earn. Buy your freedom for 6 silver, or win it in the yard.',()=>true]};
-const stations=()=>{const w=S.wealth||0,v=stats(S.me),o=Object.keys(STNS).filter(k=>STNS[k][2](w,v));return o.length>1?o.filter(k=>k!=='serf'):o};
+/* Iron Age stations, same idea */
+const STNS4={chief:['Chieftain','Wealthy. Two men follow you from the start, and you can have eight. Raiders come in bigger groups.',(w,v)=>w>=45],spear:['Spearman','Strength 7. You start with a sword, and two extra men join you in any war.',(w,v)=>v[0]>=7],smith:['Ironsmith','Wits 7. You start with ore, and hammering is easier.',(w,v)=>v[1]>=7],horse:['Horse trader','Charm 7. You start on a horse, and traders give in more often.',(w,v)=>v[2]>=7],free:STNS.free,serf:['Serf','No money and no particular skill. The lord keeps half of what you earn. Buy your freedom for 6 iron, or kill the great boar.',()=>true]};
+const stnOf=()=>S.gen===4?STNS4:STNS;
+const stations=()=>{const w=S.wealth||0,v=stats(S.me),X=stnOf(),o=Object.keys(X).filter(k=>X[k][2](w,v));return o.length>1?o.filter(k=>k!=='serf'):o};
 function station3(){const o=stations();if(!o.includes(S.stn))S.stn=o[0];
-  return `<div class="lg"><p class="pts"><span>${o.length>1?'Choose your station':'Where you stand'}</span></p><div class="jobs" id="stn">${o.map(k=>o.length>1?`<button data-k="${k}" aria-pressed="${k===S.stn}"><b>${STNS[k][0]}</b><span>${STNS[k][1]}</span></button>`:`<div><b>${STNS[k][0]}</b><p>${STNS[k][1]}</p></div>`).join('')}</div></div>`}
+  return `<div class="lg"><p class="pts"><span>${o.length>1?'Choose your station':'Where you stand'}</span></p><div class="jobs" id="stn">${o.map(k=>o.length>1?`<button data-k="${k}" aria-pressed="${k===S.stn}"><b>${stnOf()[k][0]}</b><span>${stnOf()[k][1]}</span></button>`:`<div><b>${stnOf()[k][0]}</b><p>${stnOf()[k][1]}</p></div>`).join('')}</div></div>`}
 /* where a man starts in the Copper Age. Money makes an owner; a skill of 7 gives an edge; otherwise he digs for someone else. */
-function station(){if(S.gen===3)return station3();if(S.gen!==2)return '';const w=S.wealth||0,v=stats(S.me),own=w>=45,e=[v[0]>=7&&'Strength 7: the traders pay you for every raider you drive off.',v[1]>=7&&'Wits 7: you read a fire well, so smelting is easier.',v[2]>=7&&'Charm 7: traders give in more often.'].filter(Boolean);
+function station(){if(S.gen===3||S.gen===4)return station3();if(S.gen!==2)return '';const w=S.wealth||0,v=stats(S.me),own=w>=45,e=[v[0]>=7&&'Strength 7: the traders pay you for every raider you drive off.',v[1]>=7&&'Wits 7: you read a fire well, so smelting is easier.',v[2]>=7&&'Charm 7: traders give in more often.'].filter(Boolean);
   return `<div class="lg"><p class="pts"><span>Where you stand</span><b>${own?'Mine owner':e.length?'Skilled man':'Digger'}</b></p><p>${own?'Your father left you a mine.':e.length?'No mine yet, but you are good at something.':'No money and no particular skill. You dig for the chief until you can do better.'}</p>${e.length?`<ul class="tr">${e.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`}
 /* five women who do not all admire the same thing */
 function mkFolk(){let best,bs=-9;for(let k=0;k<25;k++){const t=mkFolk1(),a=t.folk.map(admire),n=new Set(a.flat()).size-Math.max(0,a.filter(x=>!x.length).length-1)*2;if(n>bs){bs=n;best=t}}return best}
@@ -357,7 +393,7 @@ function liveMate(m,luck,perks,back){S.mate=m;S.perks=perks;if(luck){const kid=m
   live=back;valley.hold();play()}
 function dusk(r){if(S.kids.length)pts(PTS.stay*r.won.length);const won=bank();if(S.gen===0)S.painted=!!r.perks.scan;if(S.gen===1)S.circle=!!r.perks.scan;if(r.perks.legend){champs++;try{localStorage.setItem('sgt-champ',champs)}catch{}}S.estate=estate(r.status,r.goods+r.won.length*3);S.home=r.home||0;S.fame=f4(r.fame);S.town=null;const n=S.kids.length,w=r.won.length,lost=S.lost||[];S.perks=r.perks;S.queue=null;S.off=null;
   if(n){S.left=S.total=0;S.at='heirs'}else{S.season=0;S.total=S.left=1;S.at='mates'}save();
-  fill('dusk',`<div><p class="era">${['Nightfall','After the harvest','Sundown','The gates close'][S.gen]||'Nightfall'}</p><h2>${n>3?'Quite a family':n>1?`${n} sons`:n?'One son':'No sons'}</h2></div>
+  fill('dusk',`<div><p class="era">${['Nightfall','After the harvest','Sundown','The gates close','The fires burn low'][S.gen]||'Nightfall'}</p><h2>${n>3?'Quite a family':n>1?`${n} sons`:n?'One son':'No sons'}</h2></div>
   <p>You finished as ${r.tier==='Nobody'?'a nobody':r.tier==='Legend'?'a Legend':r.tier}, with status ${r.status}. ${r.tally?r.tally[0].toUpperCase()+r.tally.slice(1)+'. ':''}${w>1?`${w} women are still with you, which counts for something.`:w?`${r.won[0].name} is still with you.`:n?(n>1?'Nobody is with you now, but the boys are yours.':'Nobody is with you now, but the boy is yours.'):''}</p>
   ${lost.length?`<p>${lost.length>1?lost.slice(0,-1).join(', ')+' and '+lost[lost.length-1]:lost[0]} did not live to grow up.</p>`:''}
   ${n?`<div class="tree">${S.kids.map(m=>`<div class="pic">${face(m,S.gen)}<b>${m.name}</b>${m.t.slice(0,2).join(', ')}</div>`).join('')}</div>`:'<p>There is one woman who missed the whole thing and has not heard about you.</p>'}
@@ -365,7 +401,7 @@ function dusk(r){if(S.kids.length)pts(PTS.stay*r.won.length);const won=bank();if
   <p class="pts"><span>Points earned</span><b>${sign(won)}</b></p>
   <div class="lg"><p class="pts"><span>Your estate</span><b>${rank(S.estate)}</b></p><p>It comes from your status and whatever you still own. Your sons split it, so more sons means less for each.</p></div>
   ${homeBox(S.gen,S.home,'Your heir gets this whole, if he can afford to keep it.')}
-  <button class="go" id="bed">${n?'Choose your heir':'Meet her'}</button>`);$('bed').onclick=n?heirs:mates}
+  <button class="go" id="bed">${n?'Choose your heir':'Meet her'}</button>${redoBtn()}`);redoHook();$('bed').onclick=n?heirs:mates}
 /* what the family name is worth at the start of a life */
 function repBox(txt){const d=f4(S.dad),n=add4(d),kn=knownFor(d);if(n<3)return '';
   return `<div class="lg"><p class="pts"><span>The family name</span></p>${statusBar([0,0,0,0],d)}<p>${txt}</p>${kn>=0?`<p>Your father was known for ${AREA[kn]}. Fail at that and it costs you extra. His name also makes everything you do count ${Math.round(n*.4)}% less.</p>`:''}</div>`}
@@ -458,7 +494,7 @@ function quick(){S.at='season';S.kids=[];S.perks=S.queue=S.town=null;save();cons
   $('seasonIn').innerHTML=`<div><p class="era">${e[0]}, ${e[1]}</p><h2>How did your season go?</h2></div>
   <div class="me"><div class="pic">${face(S.me,S.gen)}</div><div><h3>${S.me.name}</h3><ul class="tr">${S.me.t.map((n,i)=>li(n,i,0,!!T[n].fx)).join('')}</ul></div></div>
   ${legacy()}
-  <p class="note">This era has no first-person part yet. For now, just pick a result.</p>
+  <p class="note">Skipping the day. Pick how it went.</p>
   <div class="opts" id="lv">${[['Rough',1],['Decent',3],['Great',5]].map(([n,c],i)=>`<button data-i="${i}"><b>${n}</b>${mateCount(i)} mating${mateCount(i)>1?'s':''}</button>`).join('')}</div>
   <p id="story"></p>
   <div><p class="lab">Your reward</p><div class="opts" id="pk">${[['shield','Swarm shield','Blocks one hit'],['scan','Scanner','Shows hidden gates'],['rapid','Fast gun','Shoots quicker']].map(([k,n,d])=>`<button data-k="${k}"><b>${n}</b>${d}</button>`).join('')}</div></div>
@@ -519,7 +555,7 @@ function birth(sp){
   fill('birth',`<div class="card"><h2>${lg?'A legend is born':good>4?'Well, look at that':good>0?'Could be worse':good===0?'It is a boy':good>-4?'Oh no':'We love him anyway'}</h2><div class="pic">${face(kid,S.gen)}</div><h3 class="center">Meet ${kid.name}</h3>
   <ul class="tr">${t.map((n,i)=>li(n,i,hid.includes(n)).replace('</li>',fromMe(n)?'<small>Got this from you.</small></li>':'</li>')).join('')}</ul>${bars(kid)}${extra}<p class="note center">${how}</p>
   <div><p class="pts"><span>The race</span><b>${sign(rp)}</b></p><p class="pts"><span>${kid.name}'s traits</span><b>${sign(kp)}</b></p></div>
-  <button class="go" id="next">${live?['Back to the valley','Back to the farm','Back to the village','Back to the city'][S.gen]:S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
+  <button class="go" id="next">${live?['Back to the valley','Back to the farm','Back to the village','Back to the city','Back to the hill'][S.gen]:S.left?`Next mating (${S.left} left)`:'Choose your heir'}</button>${skipBtn()}</div>`);if($('luck'))$('luck').onclick=chance;
   $('next').onclick=()=>{if(live){const f=live;live=null;show(null);G.mode='idle';valley.resume();f(kid)}else S.left?mates():heirs()}}
 const fit=(k,a)=>{const x=stats(k)[a];return x>=7?`<p class="fit ok">Lives up to the name: ${AREA[a]} ${x}</p>`:x<=5?`<p class="fit no">Does not match the name: ${AREA[a]} ${x}</p>`:`<p class="fit">Could go either way: ${AREA[a]} ${x}</p>`};
 function heirs(){if(later()&&!S.raised&&S.kids.length>1)return raise();S.at='heirs';save();const rep=legacyOf(S.fame),kn=knownFor(rep),n=S.kids.length,each=Math.round((S.estate||0)*share(n)),hm=S.home||0,[keep,hm2]=passOn(each,hm);
@@ -527,8 +563,8 @@ function heirs(){if(later()&&!S.raised&&S.kids.length>1)return raise();S.at='hei
   ${(S.lost||[]).length?`<p>${S.lost.length>1?S.lost.slice(0,-1).join(', ')+' and '+S.lost[S.lost.length-1]:S.lost[0]} did not live to grow up.</p>`:''}
   ${S.gen<E.length-1?`<div class="lg"><p class="pts"><span>${n>1?'Each son inherits':'He inherits'}</span><b>${rank(each)}</b></p><p>${n>1?`Your estate was ${rank(S.estate||0).toLowerCase()}. Split ${n} ways, each son gets ${Math.round(share(n)*100)}% of it.`:'An only son gets all of it.'}</p>${hm?`<p>${hm2===hm?`Your heir also keeps <b>${HOMES[S.gen][hm].toLowerCase()}</b>. Upkeep leaves him ${rank(keep).toLowerCase()}.`:`He cannot afford the upkeep on <b>${HOMES[S.gen][hm].toLowerCase()}</b>, so he will have to move somewhere smaller.`}</p>`:''}</div>`:''}
   ${S.gen<E.length-1&&add4(rep)>=3?`<div class="lg"><p class="pts"><span>The name he carries</span></p>${statusBar([0,0,0,0],rep)}<p>About a quarter of your status goes with him. ${kn>=0?`People will expect ${AREA[kn]}.`:'It is not much of a name yet.'}</p></div>`:''}
-  ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3>${kn>=0&&S.gen<E.length-1?fit(k,kn):''}<p class="note">Mother: ${k.by}${k.luck?'. Left to chance':''}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}`);
-  document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{S.me=S.kids[+b.dataset.i];S.women=S.news=S.raised=null;S.lost=[];S.wealth=keep;S.home=hm2;S.dad=rep;S.fame=null;S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;season()}})}
+  ${S.kids.map((k,i)=>`<button class="card" data-i="${i}"><div class="pic">${face(k,S.gen)}</div><div><h3>${k.name}</h3>${kn>=0&&S.gen<E.length-1?fit(k,kn):''}<p class="note">Mother: ${k.by}${k.luck?'. Left to chance':''}</p></div><ul class="tr full">${k.t.map((t,j)=>li(t,j)).join('')}</ul>${bars(k)}<span class="pick full">Continue as ${k.name}</span></button>`).join('')}${redoBtn()}`);redoHook();
+  document.querySelectorAll('#heirs .card').forEach(b=>b.onclick=()=>{const k=S.kids[+b.dataset.i],on=()=>{S.me=k;S.women=S.news=S.raised=null;S.lost=[];S.wealth=keep;S.home=hm2;S.dad=rep;S.fame=null;S.line.push(S.me);if(S.gen>=E.length-1)end();else{S.gen++;enter()}};if(S.replay)replayDone(on);else{eraBest();on()}})}
 function end(){S.at='end';const s=stats(S.me),hi=s.indexOf(Math.max(...s)),sum=s.reduce((a,b)=>a+b),tier=sum<17?0:sum<27?1:2;
   const job=[['Professional mattress tester','Regional sales manager','Firefighter calendar, all twelve months'],['Forwards chain emails','Adjunct professor','Nobel laureate, unbearable'],['Local radio, overnight','Real estate agent on every bench','Beloved movie star'],['Medical curiosity','Owns a standing desk','Runs ultramarathons, mentions it']][hi][tier];
   const bp=sum*PTS.stat;if(!S.paid){S.paid=true;S.day=0;pts(bp);bank()}save();const record=S.score>best&&!S.test;if(S.score>=best&&!S.test){best=S.score;try{localStorage.setItem('sgt-best',best)}catch{}}
@@ -564,7 +600,7 @@ function traits(w,mine){const out=[],n=w<3?1:w<6?1+(R()<.5):2+(R()<.35),max=Math
   for(let i=0;i<n*3&&out.length<n;i++){let t;const r=R();if(S&&mine&&r<.38){t=T[pick(r<.27?S.mate.t:S.me.t)];if(t.tier>max+1)t=null}t??=drawT(max,R()<.5);if(!out.some(o=>o.g===t.g))out.push(t)}
   return out.map(t=>({n:t.n,good:t.good,g:t.g,tier:t.tier}))}
 let last=0;function frame(n){const d=Math.min(.034,(n-last)/1000||0);last=n;if(!document.hidden&&!window.paused&&!window.valley?.on){swarm.step(d);swarm.draw(n)}requestAnimationFrame(frame)}
-window.game={play,houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join('')).join(''),get G(){return G},get S(){return S}};
+window.game={play,start,replayEra,eraList,get eras(){return eras},houses:()=>HOMES.map((h,g)=>h.map((x,t)=>house(g,t)).join('')).join(''),get G(){return G},get S(){return S}};
 
 /* ---------- TRAIT GUIDE: [on foot in the Ice Age, in the sperm rounds, choosing a season result in later eras] ---------- */
 const DOES={fast:['You run faster.','Your swarm steers faster.'],slow:['You walk slower.','Your swarm steers at half speed.'],rapid:['You throw faster.','Your swarm shoots faster.'],scan:['You spot people and animals from farther away.','Hidden gates are always visible.'],blind:['Anything far away is a blur.','You can only read gates up close.'],shaky:['Your throws stray.','Your shots stray.'],shield:['Getting trampled costs you less daylight.','Your swarm shrugs off one hit each race.'],charm:['Women are much easier to win over.','','One extra mating.'],ugh:['Women are much harder to win over.','','One less mating.']};
@@ -582,9 +618,9 @@ addEventListener('keydown',e=>{if(window.paused){if(e.key==='Escape')shut();e.st
 const tidy=()=>{S.dad=f4(S.dad);if(S.fame)S.fame=f4(S.fame);else if(['mates','heirs'].includes(S.at))S.fame=natural().map(x=>Math.round(x+(S.estate||20)*.12));if(S.men)return;S.men=1;const fem=[N1,N2,N3,N4,N5].flatMap(n=>n.f),all5=g=>E[Math.min(g,9)][3];
   S.line.forEach((p,j)=>{if(fem.includes(p.name))p.name=pick(all5(Math.max(0,j-1)).m)});if(S.line.length)S.me=S.line[S.line.length-1];S.kids.forEach(p=>{if(fem.includes(p.name))p.name=pick(all5(S.gen).m)});
   S.town=null;for(const m of [...(S.off||[]),...(S.queue||[])]){m.k={...m.k,beard:false,f:1};if(!fem.includes(m.name))m.name=pick(all5(S.gen).f)}};
-const go=()=>(tidy(),({season,mates,heirs,end}[S.at]||season)());
-$('start').onclick=()=>start(0);$('jump').onclick=()=>start(1);$('jump2').onclick=()=>start(1,85);$('jump3').onclick=()=>start(2);$('jump4').onclick=()=>start(3);$('jump5').onclick=()=>start(3,85);
-function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}if(champs){const p=document.createElement('p');p.textContent=`King's champion beaten: ${champs} time${champs>1?'s':''}`;$('start').before(p)}if(deep){const p=document.createElement('p');p.textContent=`Deepest race: checkpoint ${deep}`;$('start').before(p)}if(found.length){const p=document.createElement('p');p.textContent=`Legends found: ${found.length} of ${LEGENDS.length}`;$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
+const go=()=>(tidy(),S.at==='season'&&!S.fate&&!sameMan(eras.snap[S.gen])&&(S.era0=S.score,eras.snap[S.gen]=snapNow(),keep_()),({season,mates,heirs,end}[S.at]||season)());
+$('start').onclick=()=>start(0);$('replay').onclick=eraList;
+function boot(d){if(best){const p=document.createElement('p');p.textContent='Your best score: '+fmt(best);$('start').before(p)}if(champs){const p=document.createElement('p');p.textContent=`Champions beaten: ${champs}`;$('start').before(p)}if(deep){const p=document.createElement('p');p.textContent=`Deepest race: checkpoint ${deep}`;$('start').before(p)}if(found.length){const p=document.createElement('p');p.textContent=`Legends found: ${found.length} of ${LEGENDS.length}`;$('start').before(p)}let s=d?.S;if(s?.v===1){S=s;go()}else{try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.v===1&&s.me){$('resume').hidden=false;$('resume').onclick=()=>{S=s;go()}}}requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>
